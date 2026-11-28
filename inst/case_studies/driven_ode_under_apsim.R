@@ -20,7 +20,10 @@
 #
 # REQUIREMENTS
 #   * R packages: PESTO, apsimR (>= 0.3.2), data.table, jsonlite
-#   * APSIM Next Generation, found by apsimR (apsimR::apsim_available())
+#   * APSIM Next Generation, found by apsimR (apsimR::apsim_available()).
+#     The results quoted below came from build 2026.5.8046.0 with apsimR
+#     0.3.2.9000 under R 4.6.1, on one machine only; other builds of APSIM
+#     may give other numbers.
 #
 # USAGE
 #   Rscript driven_ode_under_apsim.R [output_dir] [n_real] [arms]
@@ -28,9 +31,11 @@
 #     n_real      ensemble size (default 6)
 #     arms        "both" (default), "two_level" or "expensive"
 #
-# Each APSIM run of one season takes a few seconds; the default design makes
-# about 40 of them. Output: <output_dir>/driven_ode_under_apsim_result.rds and
-# two CSV tables beside it.
+# Timing, as measured on that machine: one APSIM run of the season took
+# 12.4 s, and the default design (both arms, n_real = 6) took about 6
+# minutes, 237 s for APSIM alone and 109 s for the two-level arm. Output:
+# <output_dir>/driven_ode_under_apsim_result.rds and two CSV tables beside
+# it.
 # -----------------------------------------------------------------------------
 
 suppressMessages({
@@ -52,10 +57,15 @@ args_cl <- commandArgs(trailingOnly = TRUE)
 dir_out <- if (length(args_cl) >= 1L) args_cl[[1L]] else tempdir()
 n_real  <- if (length(args_cl) >= 2L) as.integer(args_cl[[2L]]) else 6L
 arms    <- if (length(args_cl) >= 3L) args_cl[[3L]] else "both"
-if (!dir.exists(dir_out)) stop("output_dir does not exist: ", dir_out)
-if (is.na(n_real) || n_real < 3L) stop("n_real must be an integer >= 3")
+if (!dir.exists(dir_out)) {
+  stop("output_dir does not exist: ", dir_out, call. = FALSE)
+}
+if (is.na(n_real) || n_real < 3L) {
+  stop("n_real must be an integer >= 3", call. = FALSE)
+}
 if (!arms %in% c("both", "two_level", "expensive")) {
-  stop("arms must be \"both\", \"two_level\" or \"expensive\"")
+  stop("arms must be \"both\", \"two_level\" or \"expensive\"",
+       call. = FALSE)
 }
 SEED <- 20261128L
 set.seed(SEED)
@@ -105,7 +115,7 @@ set_nodes <- function(node) {
 json <- set_nodes(json)
 if (n_report != 1L || n_clock != 1L) {
   stop("expected one Report and one Clock node; found ", n_report, " and ",
-       n_clock)
+       n_clock, call. = FALSE)
 }
 file_base <- file.path(tempdir(), "wheat_one_season_daily.apsimx")
 jsonlite::write_json(json, file_base, auto_unbox = TRUE, pretty = TRUE,
@@ -126,10 +136,12 @@ daily_of <- function(rue) {
                                  each = nrow(d)), "_", seq_len(nrow(d))))
     }
   )
-  if (apsimR::is_apsim_abstention(fm_raw)) stop("APSIM abstained")
+  if (apsimR::is_apsim_abstention(fm_raw)) {
+    stop("APSIM abstained", call. = FALSE)
+  }
   apsim_calls$n <- apsim_calls$n + 1L
   v <- as.numeric(fm_raw(matrix(rue, 1L)))
-  if (anyNA(v)) stop("the APSIM run at RUE = ", rue, " failed")
+  if (anyNA(v)) stop("the APSIM run at RUE = ", rue, " failed", call. = FALSE)
   matrix(v, ncol = 5L, dimnames = list(NULL, c("LAI", "Biomass", "MeanT",
                                                "Radn", "Fw")))
 }
@@ -143,7 +155,7 @@ day_emerge <- which(ref[, "LAI"] > 0)[1L]
 day_last   <- max(which(ref[, "LAI"] > 0))
 if (is.na(day_emerge) || day_last - day_emerge < 60L) {
   stop("the reference season has no usable crop (emergence ", day_emerge,
-       ", last green day ", day_last, ")")
+       ", last green day ", day_last, ")", call. = FALSE)
 }
 rows_season <- seq(day_emerge, day_last)
 drivers <- data.frame(
@@ -163,12 +175,12 @@ fit_cheap <- function() {
       times = t_daily, drivers = drivers, on_failure = "na", n_steps = 1L,
       s_switch = function(tsum) 1 / (1 + exp(-(tsum - p[[8L]]) / 80))
     )
-    out <- pesto_evaluate(fm, matrix(p[1:7], 1L, dimnames = list(
+    out <- pesto_evaluate(fm, matrix(p[seq_len(7L)], 1L, dimnames = list(
       NULL, c("c1", "c2", "c3", "d1", "d2", "l0", "w0"))))
     if (anyNA(out)) return(1e10)
     n <- length(t_daily) - 1L
-    sum(((out[1:n] - lai_ref[-1L]) / sd_lai)^2) +
-      sum(((out[n + 1:n] - bio_ref[-1L]) / sd_biomass)^2)
+    sum(((out[seq_len(n)] - lai_ref[-1L]) / sd_lai)^2) +
+      sum(((out[n + seq_len(n)] - bio_ref[-1L]) / sd_biomass)^2)
   }
   start <- log(c(0.25, 0.05, 0.08, 1.5, 0.01, max(lai_ref[1L], 1e-3),
                  max(bio_ref[1L], 0.1), 1100))
@@ -176,7 +188,7 @@ fit_cheap <- function() {
   list(par = exp(opt$par), value = opt$value, convergence = opt$convergence)
 }
 cheap_fit <- fit_cheap()
-p_fit <- stats::setNames(cheap_fit$par[1:7],
+p_fit <- stats::setNames(cheap_fit$par[seq_len(7L)],
                          c("c1", "c2", "c3", "d1", "d2", "l0", "w0"))
 switch_mid <- cheap_fit$par[[8L]]
 
@@ -215,7 +227,7 @@ expensive <- pesto_forward_model(
 two_level <- pesto_multifidelity_model(levels = list(cheap, expensive),
                                        costs = c(1, 1000))
 
-# ---- Twin experiment ----------------------------------------------------------
+# ---- Twin experiment ---------------------------------------------------------
 y_true <- as.numeric(pesto_evaluate(expensive, matrix(rue_truth, 1L)))
 obs_sd <- c(rep(sd_lai, n_obs_t), rep(sd_biomass, n_obs_t))
 y_obs <- y_true + stats::rnorm(length(y_true), sd = obs_sd)
@@ -239,7 +251,7 @@ if (arms %in% c("both", "expensive")) res$expensive <- run_arm(expensive, NULL)
 if (arms %in% c("both", "two_level")) res$two_level <- run_arm(two_level,
                                                                schedule)
 
-# ---- Results --------------------------------------------------------------------
+# ---- Results ---------------------------------------------------------------
 tab_arms <- data.table::rbindlist(lapply(names(res), function(a) {
   post <- as.numeric(res[[a]]$fit$par_ensemble$rue)
   data.table::data.table(
@@ -260,8 +272,10 @@ tab_fit <- data.table::data.table(
             max(abs(gap_cheap[seq_len(n_obs_t)])),
             max(abs(gap_cheap[n_obs_t + seq_len(n_obs_t)])))
 )
-data.table::fwrite(tab_arms, file.path(dir_out, "driven_ode_under_apsim_arms.csv"))
-data.table::fwrite(tab_fit, file.path(dir_out, "driven_ode_under_apsim_fit.csv"))
+data.table::fwrite(tab_arms,
+                   file.path(dir_out, "driven_ode_under_apsim_arms.csv"))
+data.table::fwrite(tab_fit,
+                   file.path(dir_out, "driven_ode_under_apsim_fit.csv"))
 saveRDS(list(arms = tab_arms, fit = tab_fit, obs = y_obs, prior = prior,
              drivers = drivers, results = res, session = utils::sessionInfo()),
         file.path(dir_out, "driven_ode_under_apsim_result.rds"))
