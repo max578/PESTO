@@ -645,6 +645,43 @@ r0_post <- post_seir[["beta"]] / post_seir[["gamma"]]
 round(c(R0_truth = r0_truth, R0_posterior = r0_post), 2)
 ```
 
+A crop responds to its weather, so a crop equation usually needs inputs that
+change through the season. `ode_forward_model()` takes them as `drivers`: a
+table with a `time` column and one column per driver. The derivative
+function then has a fourth argument, the drivers at the current time,
+interpolated linearly between the grid points. Here the relative growth rate
+of the logistic curve scales with a daily temperature series.
+
+```{r ode-drivers}
+season <- 0:120
+weather <- data.frame(
+  time = season,
+  temp = 14 + 6 * sin(2 * pi * (season - 30) / 240)
+)
+
+driven <- ode_forward_model(
+  derivs = function(t, y, theta, u) {
+    theta[["r"]] * u[["temp"]] / 20 * y * (1 - y / theta[["b_max"]])
+  },
+  y0          = function(theta) c(B = theta[["b0"]]),
+  times       = times,
+  param_names = c("r", "b_max", "b0"),
+  drivers     = weather
+)
+biomass_driven <- as.numeric(pesto_evaluate(
+  driven, matrix(theta_crop, nrow = 1L,
+                 dimnames = list(NULL, names(theta_crop)))
+))
+round(rbind(constant = biomass, driven = biomass_driven))
+```
+
+The series stays below 20 degrees for most of the season, so the driven
+curve grows more slowly at first and lags the constant-rate curve to the
+end. With daily drivers and observations every 15 days, the default
+`n_steps = 10L` puts some of the solver's sub-steps between grid points; a
+multiple of 15 puts all of them on the grid, which is where the scheme is
+most accurate.
+
 Because both templates return a `pesto_forward_model()`, the coarse and fine
 fidelity trick from the previous section applies verbatim: build one
 template at a coarse `n_steps` and one at a fine `n_steps`, stack them in a

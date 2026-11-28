@@ -14,13 +14,16 @@ ode_forward_model(
   n_steps = 10L,
   desolve_method = "lsoda",
   n_obs = NA_integer_,
+  drivers = NULL,
   ...
 )
 }
 \arguments{
-\item{derivs}{Function \verb{function(t, y, theta) -> dydt}. The ODE right
-hand side; returns a numeric vector the same length as the state
-\code{y}. \code{theta} is the named parameter vector for one realisation.}
+\item{derivs}{Function \verb{function(t, y, theta) -> dydt}, or
+\verb{function(t, y, theta, u) -> dydt} when \code{drivers} is supplied. The
+ODE right hand side; returns a numeric vector the same length as the
+state \code{y}. \code{theta} is the named parameter vector for one realisation
+and \code{u} the named vector of driver values at time \code{t}.}
 
 \item{y0}{Numeric vector, or \verb{function(theta) -> numeric}. The initial
 state at \code{times[1]}. A function form lets the initial condition
@@ -51,6 +54,12 @@ Larger values trade speed for integration accuracy.}
 
 \item{n_obs}{Integer or \code{NA}. Known observation dimensionality. \code{NA}
 (default) infers it from the first successful realisation.}
+
+\item{drivers}{A data frame or matrix of driver series, or \code{NULL}
+(default, no drivers). It holds a numeric \code{time} column, strictly
+increasing and covering \code{times[1]} to \code{times[length(times)]}, and one
+or more further named numeric columns, one per driver. Values between
+grid points are interpolated linearly; no value is extrapolated.}
 
 \item{...}{Further policy arguments forwarded to
 \code{\link[=pesto_forward_model]{pesto_forward_model()}} (for example \code{on_failure}, \code{parallel},
@@ -93,6 +102,17 @@ map \code{observe} has signature \verb{function(traj, theta) -> obs}, where
 integration time (column order matching \code{y0}); the default reads the
 first state variable at every time after the first.
 
+Time-varying inputs (weather, irrigation, a management schedule) enter
+through \code{drivers}, a table with a numeric \code{time} column and one named
+column per driver. When \code{drivers} is supplied, \code{derivs} takes a fourth
+argument, \verb{function(t, y, theta, u) -> dydt}, where \code{u} is the named
+numeric vector of driver values at time \code{t}, interpolated linearly
+between the grid points of \code{drivers}. Both solvers see the same
+interpolant. The RK4 solver is most accurate when its sub-steps fall on
+the driver grid (for a daily grid and observations every ten days, the
+default \code{n_steps = 10L} does this), because the interpolant has a kink
+at every grid point.
+
 Two integrators are available. The default \code{solver = "rk4"} is a
 self-contained classical fourth-order Runge-Kutta with \code{n_steps}
 fixed sub-steps between successive observation times -- no external
@@ -116,6 +136,20 @@ fm <- ode_forward_model(
 )
 theta <- matrix(c(0.5, 1.0), ncol = 1L, dimnames = list(NULL, "k"))
 pesto_evaluate(fm, theta)
+
+# The same decay driven by a daily temperature series: the rate scales
+# with temperature, interpolated linearly between days.
+weather <- data.frame(time = 0:4, temp = c(10, 14, 18, 16, 12))
+fm_driven <- ode_forward_model(
+  derivs      = function(t, y, theta, u) {
+    -theta[["k"]] * u[["temp"]] / 20 * y
+  },
+  y0          = c(y = 1),
+  times       = seq(0, 4, by = 1),
+  param_names = "k",
+  drivers     = weather
+)
+pesto_evaluate(fm_driven, theta)
 }
 \references{
 Soetaert, K., Petzoldt, T. & Setzer, R. W. (2010). Solving

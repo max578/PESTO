@@ -50,6 +50,17 @@
 #' integration time (column order matching `y0`); the default reads the
 #' first state variable at every time after the first.
 #'
+#' Time-varying inputs (weather, irrigation, a management schedule) enter
+#' through `drivers`, a table with a numeric `time` column and one named
+#' column per driver. When `drivers` is supplied, `derivs` takes a fourth
+#' argument, `function(t, y, theta, u) -> dydt`, where `u` is the named
+#' numeric vector of driver values at time `t`, interpolated linearly
+#' between the grid points of `drivers`. Both solvers see the same
+#' interpolant. The RK4 solver is most accurate when its sub-steps fall on
+#' the driver grid (for a daily grid and observations every ten days, the
+#' default `n_steps = 10L` does this), because the interpolant has a kink
+#' at every grid point.
+#'
 #' Two integrators are available. The default `solver = "rk4"` is a
 #' self-contained classical fourth-order Runge-Kutta with `n_steps`
 #' fixed sub-steps between successive observation times -- no external
@@ -63,9 +74,11 @@
 #' [pesto_evaluate()] and [pesto_ies_callback()] handle under their
 #' failure policy.
 #'
-#' @param derivs Function `function(t, y, theta) -> dydt`. The ODE right
-#'   hand side; returns a numeric vector the same length as the state
-#'   `y`. `theta` is the named parameter vector for one realisation.
+#' @param derivs Function `function(t, y, theta) -> dydt`, or
+#'   `function(t, y, theta, u) -> dydt` when `drivers` is supplied. The
+#'   ODE right hand side; returns a numeric vector the same length as the
+#'   state `y`. `theta` is the named parameter vector for one realisation
+#'   and `u` the named vector of driver values at time `t`.
 #' @param y0 Numeric vector, or `function(theta) -> numeric`. The initial
 #'   state at `times[1]`. A function form lets the initial condition
 #'   depend on calibrated parameters.
@@ -88,6 +101,11 @@
 #'   `solver = "desolve"` (default `"lsoda"`). Ignored for `"rk4"`.
 #' @param n_obs Integer or `NA`. Known observation dimensionality. `NA`
 #'   (default) infers it from the first successful realisation.
+#' @param drivers A data frame or matrix of driver series, or `NULL`
+#'   (default, no drivers). It holds a numeric `time` column, strictly
+#'   increasing and covering `times[1]` to `times[length(times)]`, and one
+#'   or more further named numeric columns, one per driver. Values between
+#'   grid points are interpolated linearly; no value is extrapolated.
 #' @param ... Further policy arguments forwarded to
 #'   [pesto_forward_model()] (for example `on_failure`, `parallel`,
 #'   `n_cores`, `fidelity`, `label`).
@@ -114,6 +132,20 @@
 #' )
 #' theta <- matrix(c(0.5, 1.0), ncol = 1L, dimnames = list(NULL, "k"))
 #' pesto_evaluate(fm, theta)
+#'
+#' # The same decay driven by a daily temperature series: the rate scales
+#' # with temperature, interpolated linearly between days.
+#' weather <- data.frame(time = 0:4, temp = c(10, 14, 18, 16, 12))
+#' fm_driven <- ode_forward_model(
+#'   derivs      = function(t, y, theta, u) {
+#'     -theta[["k"]] * u[["temp"]] / 20 * y
+#'   },
+#'   y0          = c(y = 1),
+#'   times       = seq(0, 4, by = 1),
+#'   param_names = "k",
+#'   drivers     = weather
+#' )
+#' pesto_evaluate(fm_driven, theta)
 #' @export
 ode_forward_model <- function(derivs,
                               y0,
@@ -124,6 +156,7 @@ ode_forward_model <- function(derivs,
                               n_steps = 10L,
                               desolve_method = "lsoda",
                               n_obs = NA_integer_,
+                              drivers = NULL,
                               ...) {
   solver <- match.arg(solver)
   .check_ode_inputs(derivs, y0, times, observe, n_steps, solver)
@@ -131,6 +164,15 @@ ode_forward_model <- function(derivs,
   times       <- as.numeric(times)
   param_names <- as.character(param_names)
   if (is.null(observe)) observe <- .ode_default_observe
+
+  # Driver series: bind the interpolant into a three-argument right-hand
+  # side, so both integrators see one signature.
+  rhs <- derivs
+  if (!is.null(drivers)) {
+    interp <- .ode_driver_interpolator(.check_ode_drivers(drivers, times))
+    .check_driven_derivs(derivs)
+    rhs <- function(t, y, theta) derivs(t, y, theta, interp(t))
+  }
 
   # Build the per-realisation forward map -------------------------------
   # The closure resolves the initial state (constant or theta-dependent),
@@ -145,7 +187,7 @@ ode_forward_model <- function(derivs,
       theta_i <- .ode_named_theta(theta[i, , drop = FALSE], param_names)
       rows[[i]] <- tryCatch({
         y0_i <- if (is.function(y0)) as.numeric(y0(theta_i)) else as.numeric(y0)
-        traj <- .ode_integrate(derivs, y0_i, times, theta_i, solver,
+        traj <- .ode_integrate(rhs, y0_i, times, theta_i, solver,
                                as.integer(n_steps), desolve_method)
         obs  <- as.numeric(observe(traj, theta_i))
         if (length(obs) == 0L || !all(is.finite(obs))) NULL else obs
@@ -381,6 +423,99 @@ seir_forward_model <- function(times,
         "`solver = \"desolve\"` requires the 'deSolve' package. ",
         "Install it, or use the default solver = \"rk4\"."
       ),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
+
+# Internal: driver series -----------------------------------------------
+
+#' Validate a driver table and return its grid and value matrix
+#'
+#' Returns `list(time, values)`: the numeric time grid and a numeric
+#' matrix with one named column per driver.
+#'
+#' @noRd
+#' @keywords internal
+.check_ode_drivers <- function(drivers, times) {
+  if (!is.data.frame(drivers) && !is.matrix(drivers)) {
+    stop("`drivers` must be a data frame or a matrix, or NULL.",
+         call. = FALSE)
+  }
+  drivers <- as.data.frame(drivers)
+  if (!"time" %in% names(drivers)) {
+    stop("`drivers` must have a numeric `time` column.", call. = FALSE)
+  }
+  driver_names <- setdiff(names(drivers), "time")
+  if (length(driver_names) == 0L || any(!nzchar(driver_names))) {
+    stop("`drivers` must have at least one named driver column besides `time`.",
+         call. = FALSE)
+  }
+  numeric_cols <- vapply(drivers, is.numeric, logical(1L))
+  if (!all(numeric_cols)) {
+    stop(
+      sprintf("`drivers` columns must be numeric; not numeric: %s.",
+              paste(names(drivers)[!numeric_cols], collapse = ", ")),
+      call. = FALSE
+    )
+  }
+
+  grid <- as.numeric(drivers[["time"]])
+  values <- as.matrix(drivers[, driver_names, drop = FALSE])
+  storage.mode(values) <- "double"
+  if (length(grid) < 2L || any(!is.finite(grid)) || any(diff(grid) <= 0)) {
+    stop("`drivers$time` must be strictly increasing, finite, length >= 2.",
+         call. = FALSE)
+  }
+  if (any(!is.finite(values))) {
+    stop("`drivers` holds a missing or non-finite value.", call. = FALSE)
+  }
+  if (grid[1L] > times[1L] || grid[length(grid)] < times[length(times)]) {
+    stop(
+      sprintf(
+        paste0("`drivers$time` spans [%g, %g] but `times` spans [%g, %g]; ",
+               "the driver grid must cover every integration time."),
+        grid[1L], grid[length(grid)], times[1L], times[length(times)]
+      ),
+      call. = FALSE
+    )
+  }
+  list(time = grid, values = values)
+}
+
+
+#' Build the linear interpolant of a validated driver table
+#'
+#' Returns `function(t) -> named numeric`, the driver values at `t`.
+#'
+#' @noRd
+#' @keywords internal
+.ode_driver_interpolator <- function(drv) {
+  grid   <- drv$time
+  values <- drv$values
+  slopes <- diff(values) / diff(grid)
+  driver_names <- colnames(values)
+  function(t) {
+    i <- findInterval(t, grid, rightmost.closed = TRUE, all.inside = TRUE)
+    u <- values[i, , drop = TRUE] + (t - grid[i]) * slopes[i, , drop = TRUE]
+    names(u) <- driver_names
+    u
+  }
+}
+
+
+#' Check that a driven right-hand side accepts the driver argument
+#'
+#' @noRd
+#' @keywords internal
+.check_driven_derivs <- function(derivs) {
+  args <- names(formals(derivs))
+  if (length(args) < 4L && !"..." %in% args) {
+    stop(
+      paste0("With `drivers`, `derivs` must have the signature ",
+             "function(t, y, theta, u)."),
       call. = FALSE
     )
   }

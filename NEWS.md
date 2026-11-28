@@ -1,5 +1,12 @@
 # PESTO (development version)
 
+* `ode_forward_model()` takes driver series (weather, irrigation, a
+  management schedule) through a new `drivers` argument: a table with a
+  `time` column and one column per driver. The derivative function then
+  receives the drivers at the current time, interpolated linearly between
+  grid points, as a fourth argument, with both the built-in RK4 solver and
+  `deSolve`. Calls without `drivers` are unchanged.
+
 * The package has a logo.
 
 * README lists related packages and has a pkgdown badge.

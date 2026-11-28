@@ -45,6 +45,153 @@ test_that("the rk4 and desolve solvers agree on a smooth system", {
                tolerance = 1e-2)
 })
 
+# Driver series ---------------------------------------------------------
+
+# A piecewise-linear driver on an irregular grid. For dy/dt = -k u(t) y the
+# exact solution of the interpolated problem is y0 exp(-k U(t)), where U is
+# the integral of the interpolant: the cumulative trapezoid of the knots,
+# evaluated between knots by integrating the linear segment.
+driver_grid <- c(0, 1.5, 2, 4, 5.5, 7, 8)
+driver_vals <- c(1.0, 2.2, 0.4, 1.8, 3.0, 0.9, 1.5)
+driver_integral <- function(t) {
+  vapply(t, function(s) {
+    i  <- findInterval(s, driver_grid, rightmost.closed = TRUE,
+                       all.inside = TRUE)
+    knots_area <- c(0, cumsum(diff(driver_grid) *
+                                (head(driver_vals, -1L) + driver_vals[-1L]) / 2))
+    slope <- (driver_vals[i + 1L] - driver_vals[i]) /
+      (driver_grid[i + 1L] - driver_grid[i])
+    dt <- s - driver_grid[i]
+    knots_area[i] + driver_vals[i] * dt + slope * dt^2 / 2
+  }, numeric(1L))
+}
+driven_decay <- function(times, solver, n_steps = 10L) {
+  ode_forward_model(
+    derivs      = function(t, y, theta, u) -theta[["k"]] * u[["u"]] * y,
+    y0          = c(y = 2),
+    times       = times,
+    param_names = "k",
+    solver      = solver,
+    n_steps     = n_steps,
+    drivers     = data.frame(time = driver_grid, u = driver_vals),
+    on_failure  = "stop"
+  )
+}
+
+test_that("a driven ODE matches its closed form with the RK4 solver", {
+  # With every sub-step on a straight segment of the driver, the only error
+  # left is RK4 truncation: it falls by 2^4 when the step halves, and is
+  # below 1e-6 at 64 sub-steps per observation interval.
+  times <- c(0, 2, 4, 7, 8)
+  theta <- matrix(0.3, nrow = 1L, dimnames = list(NULL, "k"))
+  exact <- 2 * exp(-0.3 * driver_integral(times[-1L]))
+  rel_err <- function(n_steps) {
+    out <- as.numeric(pesto_evaluate(driven_decay(times, "rk4", n_steps),
+                                     theta))
+    max(abs(out - exact) / exact)
+  }
+  expect_lt(rel_err(64L), 1e-6)
+  order_ratio <- rel_err(8L) / rel_err(16L)
+  expect_gt(order_ratio, 12)
+  expect_lt(order_ratio, 20)
+})
+
+test_that("a driven ODE matches its closed form with deSolve", {
+  skip_if_not_installed("deSolve")
+  times <- c(0, 2, 4, 7, 8)
+  fm    <- driven_decay(times, "desolve")
+  theta <- matrix(0.3, nrow = 1L, dimnames = list(NULL, "k"))
+  out   <- as.numeric(pesto_evaluate(fm, theta))
+  exact <- 2 * exp(-0.3 * driver_integral(times[-1L]))
+  expect_lt(max(abs(out - exact) / exact), 1e-4)
+
+  rk4 <- as.numeric(pesto_evaluate(driven_decay(times, "rk4", 64L), theta))
+  expect_lt(max(abs(out - rk4) / rk4), 1e-4)
+})
+
+test_that("RK4 sub-steps off the driver grid stay close to the closed form", {
+  # Steps of 0.7 days straddle the knots; accuracy drops but stays small.
+  times <- seq(0, 7, by = 3.5)
+  fm    <- driven_decay(times, "rk4", n_steps = 5L)
+  theta <- matrix(0.3, nrow = 1L, dimnames = list(NULL, "k"))
+  out   <- as.numeric(pesto_evaluate(fm, theta))
+  exact <- 2 * exp(-0.3 * driver_integral(times[-1L]))
+  expect_lt(max(abs(out - exact) / exact), 1e-2)
+})
+
+test_that("a linear driver reproduces the quadratic closed form", {
+  # dy/dt = u(t) with u(t) = t: the interpolant is exact, y = y0 + t^2 / 2.
+  fm <- ode_forward_model(
+    derivs  = function(t, y, theta, u) u[["u"]],
+    y0      = c(y = 1),
+    times   = c(0, 1, 3, 6),
+    drivers = data.frame(time = c(0, 6), u = c(0, 6))
+  )
+  out <- as.numeric(pesto_evaluate(fm, matrix(0, nrow = 1L)))
+  expect_equal(out, 1 + c(1, 3, 6)^2 / 2, tolerance = 1e-10)
+})
+
+test_that("drivers reach derivs by name at the current time", {
+  seen <- new.env()
+  fm <- ode_forward_model(
+    derivs = function(t, y, theta, u) {
+      seen$names <- names(u)
+      seen$ok <- c(seen$ok, isTRUE(all.equal(u[["b"]], 10 * t)))
+      0 * y
+    },
+    y0      = c(y = 0),
+    times   = c(0, 1, 2),
+    n_steps = 3L,
+    drivers = cbind(time = c(0, 2), a = c(1, 1), b = c(0, 20))
+  )
+  pesto_evaluate(fm, matrix(0, nrow = 1L))
+  expect_identical(seen$names, c("a", "b"))
+  expect_true(all(seen$ok))
+})
+
+test_that("ode_forward_model rejects malformed drivers", {
+  d4 <- function(t, y, theta, u) -y
+  expect_error(
+    ode_forward_model(d4, c(y = 1), c(0, 1), drivers = list(time = 0:1)),
+    "data frame"
+  )
+  expect_error(
+    ode_forward_model(d4, c(y = 1), c(0, 1),
+                      drivers = data.frame(t = 0:1, u = 1)),
+    "`time` column"
+  )
+  expect_error(
+    ode_forward_model(d4, c(y = 1), c(0, 1),
+                      drivers = data.frame(time = 0:1)),
+    "driver column"
+  )
+  expect_error(
+    ode_forward_model(d4, c(y = 1), c(0, 1),
+                      drivers = data.frame(time = c(0, 0, 1), u = 1)),
+    "strictly increasing"
+  )
+  expect_error(
+    ode_forward_model(d4, c(y = 1), c(0, 2),
+                      drivers = data.frame(time = 0:1, u = 1)),
+    "cover"
+  )
+  expect_error(
+    ode_forward_model(d4, c(y = 1), c(0, 1),
+                      drivers = data.frame(time = 0:1, u = c(1, NA))),
+    "non-finite"
+  )
+  expect_error(
+    ode_forward_model(d4, c(y = 1), c(0, 1),
+                      drivers = data.frame(time = 0:1, u = c("a", "b"))),
+    "numeric"
+  )
+  expect_error(
+    ode_forward_model(function(t, y, theta) -y, c(y = 1), c(0, 1),
+                      drivers = data.frame(time = 0:1, u = 1)),
+    "function\\(t, y, theta, u\\)"
+  )
+})
+
 # Validation ------------------------------------------------------------
 
 test_that("ode_forward_model rejects malformed inputs", {
