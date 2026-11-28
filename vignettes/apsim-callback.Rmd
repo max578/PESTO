@@ -699,6 +699,16 @@ given on the help page, and each can be replaced by a function of one
 number. It observes $L$ and then $W$ at every time after the first, and
 calibrates the five rates and the two starting values.
 
+All seven parameters must be non-negative, but the smoother does not know
+that: an update can move a member below zero, where the equations have no
+meaning. On its natural scale the template refuses such a member with an
+error that names the parameter. With `scale = "log"` the calibration works
+on the logarithms of the parameters instead, so every member maps to a valid
+parameter vector; the prior ensemble, the posterior ensemble and any
+parameter matrix passed to `pesto_evaluate()` are then logarithms. The fit
+below uses the log scale, with a prior uniform on the logarithm between half
+and one and a half times a reference value.
+
 ```{r ode-lai-biomass}
 day <- 0:150
 weather_season <- data.frame(
@@ -709,22 +719,26 @@ weather_season <- data.frame(
 )
 times_lw <- seq(0, 150, by = 10)
 crop_lw <- crop_lai_biomass_forward_model(times = times_lw,
-                                          drivers = weather_season)
+                                          drivers = weather_season,
+                                          scale = "log")
 
 theta_lw <- c(c1 = 0.25, c2 = 0.05, c3 = 0.08, d1 = 1.5, d2 = 0.01,
               l0 = 0.05, w0 = 5)
 n_lw <- length(times_lw) - 1L
 sd_lw <- c(rep(0.1, n_lw), rep(10, n_lw))
 y_lw <- as.numeric(pesto_evaluate(
-  crop_lw, matrix(theta_lw, nrow = 1L, dimnames = list(NULL, names(theta_lw)))
+  crop_lw,
+  matrix(log(theta_lw), nrow = 1L, dimnames = list(NULL, names(theta_lw)))
 )) + rnorm(2L * n_lw, sd = sd_lw)
 names(y_lw) <- c(paste0("L", times_lw[-1L]), paste0("W", times_lw[-1L]))
 
-prior_lw <- vapply(theta_lw, function(p) runif(100L, 0.5 * p, 1.5 * p),
+prior_lw <- vapply(theta_lw,
+                   function(p) runif(100L, log(0.5 * p), log(1.5 * p)),
                    numeric(100L))
 fit_lw <- pesto_ies_callback(crop_lw, prior_lw, y_lw, obs_sd = sd_lw,
                              noptmax = 6L, seed = 42L, verbose = FALSE)
-post_lw <- as.matrix(fit_lw$par_ensemble[, -1L])[, names(theta_lw)]
+# Back to the natural scale for the table.
+post_lw <- exp(as.matrix(fit_lw$par_ensemble[, -1L])[, names(theta_lw)])
 ```
 
 ```{r ode-lai-biomass-table, echo = FALSE}
@@ -732,7 +746,7 @@ knitr::kable(
   data.frame(
     Parameter = names(theta_lw),
     Truth = as.numeric(theta_lw),
-    `Prior mean` = colMeans(prior_lw),
+    `Prior mean` = colMeans(exp(prior_lw)),
     `Posterior mean` = colMeans(post_lw),
     `Posterior SD` = apply(post_lw, 2L, sd),
     check.names = FALSE,
@@ -752,9 +766,9 @@ so the data say little about it and its posterior stays near the prior.
 
 This template stops at the first realisation whose integration fails, with
 an error that names its parameter vector and the solver's message, so a
-calibration cannot lose members without saying so. Pass
-`on_failure = "na"` to record such realisations as rows of missing values
-instead; the result's `n_failures` then counts them.
+calibration cannot lose members without saying so; one failing member ends
+the whole run. Pass `on_failure = "na"` to record such realisations as rows
+of missing values instead; the result's `n_failures` then counts them.
 
 Because every template returns a `pesto_forward_model()`, the coarse and fine
 fidelity trick from the previous section applies verbatim: build one

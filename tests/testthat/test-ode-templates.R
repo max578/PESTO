@@ -844,7 +844,7 @@ test_that("the log scale gives the natural-scale trajectory", {
 
 test_that("a wide prior completes on the log scale and stops on the natural", {
   skip_on_cran()
-  # The reviewer's design: data at the reference parameters, eight seeds, a
+  # Design: data at the reference parameters, eight seeds, a
   # prior with a coefficient of variation of 40 per cent. On the natural
   # scale that prior, N(p, 0.4 p), holds negative members, which the domain
   # check refuses; on the log scale its counterpart is N(log p, 0.4), and
