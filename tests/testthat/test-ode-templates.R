@@ -332,3 +332,141 @@ test_that("ODE templates compose into a multi-fidelity stack", {
   expect_length(lo, length(times) - 1L)
   expect_equal(lo, hi, tolerance = 0.05 * max(hi))
 })
+
+# Weather-driven leaf-area and biomass template ---------------------------
+
+crop_weather <- function() {
+  day <- 0:150
+  data.frame(
+    time     = day,
+    temp     = 10 + 10 * day / 150,
+    radn     = 10 + 8 * day / 150,
+    moisture = 0.9 - 0.4 * day / 150
+  )
+}
+crop_par_ref <- c(c1 = 0.25, c2 = 0.05, c3 = 0.08, d1 = 1.5, d2 = 0.01,
+                  l0 = 0.05, w0 = 5)
+crop_theta <- function(p = crop_par_ref) {
+  matrix(p, nrow = 1L, dimnames = list(NULL, names(p)))
+}
+
+test_that("the driven crop template returns L then W at every later time", {
+  times <- seq(0, 150, by = 15)
+  fm <- crop_lai_biomass_forward_model(times = times, drivers = crop_weather())
+  expect_true(S7::S7_inherits(fm, pesto_forward_model))
+  expect_identical(fm@param_names, names(crop_par_ref))
+  expect_identical(fm@n_obs, 2L * (length(times) - 1L))
+  expect_identical(fm@on_failure, "stop")
+
+  out <- as.numeric(pesto_evaluate(fm, crop_theta()))
+  lai <- out[seq_len(length(times) - 1L)]
+  biomass <- out[-seq_len(length(times) - 1L)]
+  expect_true(all(lai > 0))
+  expect_true(all(biomass > 0))
+  # The canopy expands, then senesces once the temperature sum passes the
+  # switch; biomass rises through the expansion phase.
+  peak <- which.max(lai)
+  expect_gt(peak, 1L)
+  expect_lt(peak, length(lai))
+  expect_true(all(diff(biomass[seq_len(peak)]) > 0))
+})
+
+test_that("the crop template matches closed forms when reduced", {
+  # With c2 = c3 = d2 = 0, M = 1 and f_T = 1, L = l0 exp(c1 t) and
+  # W = w0 + d1 R int_0^t (1 - exp(-0.5 L(s))) ds; the integral is taken by
+  # adaptive quadrature, independently of the ODE solver.
+  day <- 0:40
+  drv <- data.frame(time = day, temp = 20, radn = 12, moisture = 1)
+  times <- c(0, 10, 25, 40)
+  p <- c(c1 = 0.1, c2 = 0, c3 = 0, d1 = 1.4, d2 = 0, l0 = 0.2, w0 = 3)
+  fm <- crop_lai_biomass_forward_model(times = times, drivers = drv,
+                                       f_temp = function(temp) 1,
+                                       n_steps = 40L)
+  out <- as.numeric(pesto_evaluate(fm, crop_theta(p)))
+  lai_exact <- p[["l0"]] * exp(p[["c1"]] * times[-1L])
+  w_exact <- vapply(times[-1L], function(tt) {
+    p[["w0"]] + p[["d1"]] * 12 * stats::integrate(
+      function(s) 1 - exp(-0.5 * p[["l0"]] * exp(p[["c1"]] * s)),
+      lower = 0, upper = tt, rel.tol = 1e-10
+    )$value
+  }, numeric(1L))
+  expect_lt(max(abs(out - c(lai_exact, w_exact)) / c(lai_exact, w_exact)),
+            1e-6)
+})
+
+test_that("the crop template agrees across the two solvers", {
+  skip_if_not_installed("deSolve")
+  times <- seq(0, 150, by = 15)
+  rk4 <- crop_lai_biomass_forward_model(times = times,
+                                        drivers = crop_weather(),
+                                        n_steps = 15L)
+  ds <- crop_lai_biomass_forward_model(times = times,
+                                       drivers = crop_weather(),
+                                       solver = "desolve")
+  a <- as.numeric(pesto_evaluate(rk4, crop_theta()))
+  b <- as.numeric(pesto_evaluate(ds, crop_theta()))
+  expect_lt(max(abs(a - b) / pmax(abs(a), 1)), 1e-3)
+})
+
+test_that("response functions can be replaced", {
+  times <- seq(0, 150, by = 30)
+  base <- crop_lai_biomass_forward_model(times = times,
+                                         drivers = crop_weather())
+  no_senescence <- crop_lai_biomass_forward_model(
+    times = times, drivers = crop_weather(), s_switch = function(tsum) 0
+  )
+  a <- as.numeric(pesto_evaluate(base, crop_theta()))
+  b <- as.numeric(pesto_evaluate(no_senescence, crop_theta()))
+  n_t <- length(times) - 1L
+  # Without senescence the canopy ends larger.
+  expect_gt(b[n_t], a[n_t])
+  expect_error(
+    crop_lai_biomass_forward_model(times = times, drivers = crop_weather(),
+                                   q_resp = 2),
+    "q_resp"
+  )
+})
+
+test_that("the crop template rejects incomplete or out-of-range drivers", {
+  drv <- crop_weather()
+  expect_error(
+    crop_lai_biomass_forward_model(times = c(0, 10),
+                                   drivers = drv[, c("time", "temp")]),
+    "radn, moisture"
+  )
+  bad <- drv
+  bad$moisture[3L] <- 1.2
+  expect_error(crop_lai_biomass_forward_model(times = c(0, 10), drivers = bad),
+               "between 0 and 1")
+  bad <- drv
+  bad$radn[3L] <- -1
+  expect_error(crop_lai_biomass_forward_model(times = c(0, 10), drivers = bad),
+               "non-negative")
+  expect_error(crop_lai_biomass_forward_model(times = c(0, 200), drivers = drv),
+               "cover")
+})
+
+test_that("the crop template recovers a known truth", {
+  # Data set 1 of the twenty-set recovery study. Across the twenty sets the
+  # largest relative error of c1 to d2 was 0.28, so 0.30 is the bound here.
+  # Initial biomass is not asserted: with W measured to sd 10, w0 near 5 is
+  # not identified.
+  set.seed(1L)
+  times <- seq(0, 150, by = 10)
+  fm <- crop_lai_biomass_forward_model(times = times, drivers = crop_weather())
+  truth <- crop_par_ref * stats::runif(length(crop_par_ref), 0.75, 1.25)
+  n_t <- length(times) - 1L
+  obs_sd <- c(rep(0.1, n_t), rep(10, n_t))
+  y <- as.numeric(pesto_evaluate(fm, crop_theta(truth))) +
+    stats::rnorm(2L * n_t, sd = obs_sd)
+  names(y) <- paste0("o", seq_along(y))
+  prior <- vapply(crop_par_ref,
+                  function(p) stats::runif(100L, 0.5 * p, 1.5 * p),
+                  numeric(100L))
+  fit <- pesto_ies_callback(fm, prior, y, obs_sd = obs_sd, noptmax = 6L,
+                            seed = 1001L, verbose = FALSE)
+  post <- colMeans(as.matrix(fit$par_ensemble[, -1L]))[names(crop_par_ref)]
+  rel <- abs(post - truth) / truth
+  expect_true(all(rel[c("c1", "c2", "c3", "d1", "d2")] < 0.30))
+  expect_lt(mean(rel), mean(abs(colMeans(prior) - truth) / truth))
+})

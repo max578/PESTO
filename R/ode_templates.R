@@ -282,6 +282,163 @@ crop_growth_forward_model <- function(times,
 }
 
 
+#' Weather-Driven Leaf-Area and Biomass Forward Model
+#'
+#' A two-state crop template driven by daily weather, beside the
+#' single-state [crop_growth_forward_model()]. Leaf area index \eqn{L}
+#' and above-ground biomass \eqn{W} follow
+#' \deqn{\frac{dL}{dt} = c_1 f_T L M - c_2 f_T L^2 - c_3 s(I) L,}
+#' \deqn{\frac{dW}{dt} = d_1 R \left(1 - e^{-0.5 L}\right) M - d_2 q(T) W,}
+#' where \eqn{T} is the mean air temperature, \eqn{R} the incident solar
+#' radiation and \eqn{M} a soil-moisture index between 0 and 1, all three
+#' supplied as drivers, and \eqn{I} is the temperature sum accumulated
+#' from `times[1]`, \eqn{dI/dt = g(T)}. Leaves expand at a temperature-
+#' and moisture-limited rate with a self-shading ceiling and senesce once
+#' the temperature sum passes a threshold; biomass grows with the
+#' radiation intercepted by the canopy (Beer's law with an extinction
+#' coefficient of 0.5) and loses a temperature-dependent
+#' maintenance fraction.
+#'
+#' @details
+#' The calibration parameters are `c1` (leaf expansion rate, per day),
+#' `c2` (self-shading, per day per unit leaf area), `c3` (senescence rate,
+#' per day), `d1` (radiation-use efficiency, biomass per unit intercepted
+#' radiation), `d2` (maintenance respiration rate, per day, at the
+#' reference temperature of `q_resp`) and the starting values `l0` and
+#' `w0`.
+#'
+#' The four response functions each take one number and return one
+#' number. Their defaults are:
+#' * `f_temp`, the cardinal-temperature beta function of Yan & Hunt (1999)
+#'   with minimum 0, optimum 25 and maximum 35 degrees C:
+#'   \eqn{f_T = \frac{35 - T}{10} \left(\frac{T}{25}\right)^{2.5}} on
+#'   \eqn{0 < T < 35}, and 0 outside. It lies between 0 and 1.
+#' * `s_switch`, a logistic switch on the temperature sum,
+#'   \eqn{s(I) = 1 / (1 + e^{-(I - 1100) / 80})}, so senescence starts
+#'   near 1100 degree-days.
+#' * `q_resp`, a Q10 response, \eqn{q(T) = 2^{(T - 20) / 10}}.
+#' * `g_rate`, the thermal-time rate above a base of 0 degrees C,
+#'   \eqn{g(T) = \max(T, 0)}.
+#'
+#' Supply a function to any of them to replace the default; it is called
+#' with the driver value at the current time.
+#'
+#' The forward map returns \eqn{L} at every time after the first,
+#' followed by \eqn{W} at the same times, so `n_obs` is
+#' `2 * (length(times) - 1)`. Units follow the drivers: with `radn` in MJ
+#' per square metre per day and `d1` in grams per MJ, \eqn{W} is in grams
+#' per square metre.
+#'
+#' A realisation whose integration fails stops the evaluation by default
+#' (`on_failure = "stop"`), with an error that names the parameter vector.
+#' Set `on_failure = "na"` to record such a realisation as an `NA` row
+#' instead.
+#'
+#' @param times Numeric vector of strictly increasing observation times in
+#'   days, length at least two. The first entry is the initial time.
+#' @param drivers A data frame with a numeric `time` column (days) and the
+#'   driver columns `temp` (mean air temperature, degrees C), `radn`
+#'   (incident radiation, non-negative) and `moisture` (soil-moisture
+#'   index between 0 and 1). The `time` column must cover `times`; further
+#'   columns are ignored.
+#' @param f_temp,s_switch,q_resp,g_rate Functions of one number, or `NULL`
+#'   (default) for the default forms given in Details: the temperature
+#'   response of leaf expansion, the senescence switch on the temperature
+#'   sum, the temperature response of respiration and the thermal-time
+#'   rate.
+#' @param solver Character. `"rk4"` (default) or `"desolve"`, as in
+#'   [ode_forward_model()].
+#' @param n_steps Integer. Fixed RK4 sub-steps between observation times
+#'   (default `10L`).
+#' @param on_failure Character. `"stop"` (default) stops on the first
+#'   realisation whose integration fails; `"na"` records it as an `NA`
+#'   row.
+#' @param ... Further policy arguments forwarded to
+#'   [pesto_forward_model()] via [ode_forward_model()] (for example
+#'   `parallel`, `fidelity`, `label`).
+#'
+#' @return A [pesto_forward_model()] S7 object with `param_names`
+#'   `c("c1", "c2", "c3", "d1", "d2", "l0", "w0")` and
+#'   `n_obs = 2 * (length(times) - 1)`.
+#' @references
+#' Yan, W. & Hunt, L. A. (1999). An equation for modelling the
+#' temperature response of plants using only the cardinal temperatures.
+#' *Annals of Botany*, 84(5), 607--614. \doi{10.1006/anbo.1999.0955}
+#' @seealso [crop_growth_forward_model()] for the single-state logistic
+#'   template; [ode_forward_model()] for the generic builder and its
+#'   `drivers`; [pesto_ies_callback()] for calibration.
+#' @examples
+#' # A synthetic 150-day season: warming, brightening, moisture falling.
+#' day <- 0:150
+#' weather <- data.frame(
+#'   time     = day,
+#'   temp     = 10 + 10 * day / 150,
+#'   radn     = 10 + 8 * day / 150,
+#'   moisture = 0.9 - 0.4 * day / 150
+#' )
+#' fm <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 15),
+#'                                      drivers = weather)
+#' truth <- matrix(c(0.25, 0.05, 0.08, 1.5, 0.01, 0.05, 5), nrow = 1L,
+#'                 dimnames = list(NULL, fm@param_names))
+#' out <- pesto_evaluate(fm, truth)
+#' round(matrix(out, ncol = 2L, dimnames = list(NULL, c("L", "W"))), 2)
+#' @export
+crop_lai_biomass_forward_model <- function(times,
+                                           drivers,
+                                           f_temp = NULL,
+                                           s_switch = NULL,
+                                           q_resp = NULL,
+                                           g_rate = NULL,
+                                           solver = c("rk4", "desolve"),
+                                           n_steps = 10L,
+                                           on_failure = "stop",
+                                           ...) {
+  solver <- match.arg(solver)
+  times  <- as.numeric(times)
+  .check_crop_drivers(drivers)
+  f_temp   <- .crop_response(f_temp, .crop_f_temp, "f_temp")
+  s_switch <- .crop_response(s_switch, .crop_s_switch, "s_switch")
+  q_resp   <- .crop_response(q_resp, .crop_q_resp, "q_resp")
+  g_rate   <- .crop_response(g_rate, .crop_g_rate, "g_rate")
+
+  # State order is (L, W, I); I is the temperature sum, integrated with
+  # the crop states and not observed.
+  derivs <- function(t, y, theta, u) {
+    lai  <- y[[1L]]
+    w    <- y[[2L]]
+    tsum <- y[[3L]]
+    temp <- u[["temp"]]
+    m    <- u[["moisture"]]
+    ft   <- f_temp(temp)
+    c(
+      theta[["c1"]] * ft * lai * m - theta[["c2"]] * ft * lai^2 -
+        theta[["c3"]] * s_switch(tsum) * lai,
+      theta[["d1"]] * u[["radn"]] * (1 - exp(-0.5 * lai)) * m -
+        theta[["d2"]] * q_resp(temp) * w,
+      g_rate(temp)
+    )
+  }
+
+  observe_lai_biomass <- function(traj, theta) {
+    c(traj[-1L, 1L], traj[-1L, 2L])
+  }
+
+  ode_forward_model(
+    derivs      = derivs,
+    y0          = function(theta) c(L = theta[["l0"]], W = theta[["w0"]], I = 0),
+    times       = times,
+    param_names = c("c1", "c2", "c3", "d1", "d2", "l0", "w0"),
+    observe     = observe_lai_biomass,
+    solver      = solver,
+    n_steps     = as.integer(n_steps),
+    n_obs       = 2L * (length(times) - 1L),
+    drivers     = drivers,
+    on_failure  = on_failure,
+    ...
+  )
+}
+
+
 #' SEIR Compartmental Forward Model
 #'
 #' A ready-to-use [ode_forward_model()] specialisation for the classic
@@ -520,6 +677,89 @@ seir_forward_model <- function(times,
     )
   }
   invisible(TRUE)
+}
+
+
+# Internal: the weather-driven crop template ----------------------------
+
+#' Check the driver columns the leaf-area and biomass template needs
+#'
+#' @noRd
+#' @keywords internal
+.check_crop_drivers <- function(drivers) {
+  if (!is.data.frame(drivers) && !is.matrix(drivers)) {
+    stop("`drivers` must be a data frame or a matrix.", call. = FALSE)
+  }
+  drivers <- as.data.frame(drivers)
+  needed  <- c("time", "temp", "radn", "moisture")
+  absent  <- setdiff(needed, names(drivers))
+  if (length(absent) > 0L) {
+    stop(
+      sprintf("`drivers` lacks the column(s): %s.",
+              paste(absent, collapse = ", ")),
+      call. = FALSE
+    )
+  }
+  moisture <- drivers[["moisture"]]
+  if (is.numeric(moisture) && any(moisture < 0 | moisture > 1, na.rm = TRUE)) {
+    stop("`drivers$moisture` must lie between 0 and 1.", call. = FALSE)
+  }
+  radn <- drivers[["radn"]]
+  if (is.numeric(radn) && any(radn < 0, na.rm = TRUE)) {
+    stop("`drivers$radn` must be non-negative.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+
+#' Resolve a user response function, or fall back to the default form
+#'
+#' @noRd
+#' @keywords internal
+.crop_response <- function(fn, default, name) {
+  if (is.null(fn)) return(default)
+  if (!is.function(fn)) {
+    stop(sprintf("`%s` must be a function of one number, or NULL.", name),
+         call. = FALSE)
+  }
+  fn
+}
+
+
+#' Default temperature response: cardinal beta function (0, 25, 35 C)
+#'
+#' @noRd
+#' @keywords internal
+.crop_f_temp <- function(temp) {
+  if (temp <= 0 || temp >= 35) return(0)
+  (35 - temp) / 10 * (temp / 25)^2.5
+}
+
+
+#' Default senescence switch: logistic on the temperature sum
+#'
+#' @noRd
+#' @keywords internal
+.crop_s_switch <- function(tsum) {
+  1 / (1 + exp(-(tsum - 1100) / 80))
+}
+
+
+#' Default respiration response: Q10 of 2 about 20 C
+#'
+#' @noRd
+#' @keywords internal
+.crop_q_resp <- function(temp) {
+  2^((temp - 20) / 10)
+}
+
+
+#' Default thermal-time rate: degrees above a base of 0 C
+#'
+#' @noRd
+#' @keywords internal
+.crop_g_rate <- function(temp) {
+  max(temp, 0)
 }
 
 

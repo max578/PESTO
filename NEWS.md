@@ -7,6 +7,13 @@
   grid points, as a fourth argument, with both the built-in RK4 solver and
   `deSolve`. Calls without `drivers` are unchanged.
 
+* New `crop_lai_biomass_forward_model()`: a weather-driven crop template
+  with two states, leaf area index and above-ground biomass, driven by daily
+  temperature, radiation and a soil-moisture index. It calibrates five rates
+  and the two starting values; its temperature, senescence, respiration and
+  thermal-time responses have default forms that can be replaced. The
+  single-state `crop_growth_forward_model()` is unchanged.
+
 * The package has a logo.
 
 * README lists related packages and has a pkgdown badge.

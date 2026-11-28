@@ -48,6 +48,7 @@ reference:
   contents:
   - ode_forward_model
   - crop_growth_forward_model
+  - crop_lai_biomass_forward_model
   - seir_forward_model
 
 - title: In-process IES via R callback
