@@ -705,7 +705,9 @@ meaning. On its natural scale the template refuses such a member with an
 error that names the parameter. With `scale = "log"` the calibration works
 on the logarithms of the parameters instead, so every member maps to a valid
 parameter vector; the prior ensemble, the posterior ensemble and any
-parameter matrix passed to `pesto_evaluate()` are then logarithms. The fit
+parameter matrix passed to `pesto_evaluate()` are then logarithms, named
+`log_c1` to `log_w0` so that they cannot be mistaken for natural values.
+The natural scale is the default, and its names are `c1` to `w0`. The fit
 below uses the log scale, with a prior uniform on the logarithm between half
 and one and a half times a reference value.
 
@@ -724,21 +726,23 @@ crop_lw <- crop_lai_biomass_forward_model(times = times_lw,
 
 theta_lw <- c(c1 = 0.25, c2 = 0.05, c3 = 0.08, d1 = 1.5, d2 = 0.01,
               l0 = 0.05, w0 = 5)
+crop_lw@param_names
 n_lw <- length(times_lw) - 1L
 sd_lw <- c(rep(0.1, n_lw), rep(10, n_lw))
 y_lw <- as.numeric(pesto_evaluate(
   crop_lw,
-  matrix(log(theta_lw), nrow = 1L, dimnames = list(NULL, names(theta_lw)))
+  matrix(log(theta_lw), nrow = 1L, dimnames = list(NULL, crop_lw@param_names))
 )) + rnorm(2L * n_lw, sd = sd_lw)
 names(y_lw) <- c(paste0("L", times_lw[-1L]), paste0("W", times_lw[-1L]))
 
 prior_lw <- vapply(theta_lw,
                    function(p) runif(100L, log(0.5 * p), log(1.5 * p)),
                    numeric(100L))
+colnames(prior_lw) <- crop_lw@param_names
 fit_lw <- pesto_ies_callback(crop_lw, prior_lw, y_lw, obs_sd = sd_lw,
                              noptmax = 6L, seed = 42L, verbose = FALSE)
 # Back to the natural scale for the table.
-post_lw <- exp(as.matrix(fit_lw$par_ensemble[, -1L])[, names(theta_lw)])
+post_lw <- exp(as.matrix(fit_lw$par_ensemble[, -1L])[, crop_lw@param_names])
 ```
 
 ```{r ode-lai-biomass-table, echo = FALSE}
@@ -760,9 +764,27 @@ knitr::kable(
 )
 ```
 
-The five rates are recovered closely. The starting biomass `w0` is not: at
-about 5 grams per square metre it sits below the measurement error of 10,
-so the data say little about it and its posterior stays near the prior.
+The table reports natural values under the natural names, after `exp()`.
+The five rates are recovered closely. The two starting values are weakly
+identified at these noise levels. Over 20 simulated data sets of this
+design on the natural scale, the median relative error of the posterior mean of the starting
+biomass `w0` was 0.149, against 0.155 for the prior mean alone: at about
+5 grams per square metre it sits below the measurement error of 10, so the
+data add almost nothing. The starting leaf area `l0` was recovered only
+loosely, with a median relative error of 0.085, and 0.118 on the log scale
+with a wide prior. Fix both at measured values where they are known, or
+give them an informative prior.
+
+The design here is a single synthetic season, and so is the two-level
+example of the case study `driven_ode_under_apsim.R` (in
+`system.file("case_studies", package = "PESTO")`), where the template, fitted
+to one season of the APSIM Wheat example, is the cheap level beneath APSIM.
+Neither shows that the template reproduces APSIM across seasons. A held-out
+test against APSIM did not: with one parameter vector fitted to 14 seasons
+of that example, the efficiency of daily biomass on 9 held-out seasons was
+0.703 against a bound of 0.80, and of daily leaf area index 0.444 against
+0.50. Driven by another season's weather, the fitted model scored slightly
+better, so it barely varies between years.
 
 This template stops at the first realisation whose integration fails, with
 an error that names its parameter vector and the solver's message, so a

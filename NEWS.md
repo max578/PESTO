@@ -17,8 +17,14 @@
   seven parameters must be non-negative: a member outside that domain is
   refused with an error of class `pesto_domain_error` naming the
   parameter, and `scale = "log"` calibrates the logarithms of the
-  parameters, so that every member is valid. Driver columns it does not
-  use, of any type, are ignored. The single-state
+  parameters, so that every member is valid. The default is
+  `scale = "natural"`, with parameters `c1` to `w0`; on the log scale they
+  are named `log_c1` to `log_w0` in the forward model, the prior and
+  posterior ensembles and error messages, so that logarithms cannot be
+  read as natural values. The starting values `l0` and `w0` are weakly
+  identified at the noise levels studied (the help page gives the
+  numbers); fix them or give them an informative prior. Driver columns it
+  does not use, of any type, are ignored. The single-state
   `crop_growth_forward_model()` is unchanged.
 
 * A failed integration in the ODE templates is no longer silent. The ODE
@@ -28,8 +34,9 @@
   `ode_forward_model()`, and `"stop"` stops at the first failing realisation
   with an error that names it, its parameter vector and the solver's
   message; in a calibration one failing member therefore ends the run.
-  `crop_lai_biomass_forward_model()` uses `"stop"` by default. The existing
-  templates keep `"na"` by default and now warn once per evaluation that
+  `crop_lai_biomass_forward_model()` uses `"stop"` by default. The default
+  of the existing templates is unchanged: they keep `"na"` and now warn
+  once per evaluation that
   had a failure; set `on_failure = "na"` explicitly to drop failures
   without the warning. `on_failure` is now a named argument of
   `crop_growth_forward_model()` and `seir_forward_model()` too, with the
@@ -60,7 +67,10 @@
   weather-driven crop template, fitted to one season of the APSIM Next
   Generation Wheat example, serves as the cheap level beneath APSIM in a
   two-level calibration of APSIM's radiation-use efficiency, run through
-  the 'apsimR' package.
+  the 'apsimR' package. It illustrates one season only: in a held-out test
+  over 9 seasons of the same example the template did not reproduce APSIM
+  (efficiency of daily biomass 0.703 against a bound of 0.80, of leaf area
+  index 0.444 against 0.50).
 
 * The package has a logo.
 

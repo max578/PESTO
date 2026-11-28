@@ -432,11 +432,25 @@ crop_growth_forward_model <- function(times,
 #' names the parameter; it is not integrated. The ensemble smoother does
 #' not respect bounds, so an update can move a member below zero. With
 #' `scale = "log"` the calibrated vector holds the logarithms of the seven
-#' parameters, under the same names: the prior ensemble, the posterior
-#' ensemble and any parameter matrix passed to [pesto_evaluate()] are then
-#' on the log scale, and every member maps to a valid parameter vector.
+#' parameters, named `log_c1`, `log_c2`, `log_c3`, `log_d1`, `log_d2`,
+#' `log_l0` and `log_w0`: the prior ensemble, the posterior ensemble and
+#' any parameter matrix passed to [pesto_evaluate()] then hold logarithms
+#' under those names, and every member maps to a valid parameter vector.
 #' Error messages show the values the calibration holds, so on the log
-#' scale they show logarithms.
+#' scale they show the logarithms under their `log_` names. On the natural
+#' scale the names are `c1` to `w0`.
+#'
+#' The starting values are weakly identified by leaf-area and biomass data
+#' at the noise levels studied for this template (standard deviation 0.1
+#' for leaf area index and 10 grams per square metre for biomass, 15
+#' observations of each over a 150-day season). In 20 simulated data sets
+#' on the natural scale, the median relative error of the posterior mean
+#' of `w0` was 0.149, against 0.155 for the prior mean alone, so the data
+#' added almost nothing; `l0` was recovered only loosely, with a median
+#' relative error of 0.085 (0.118 on the log scale with a wide prior). The
+#' five rates were recovered with median errors between 0.025 and 0.061.
+#' Fix `l0` and `w0` at measured values where they are known, or give them
+#' an informative prior.
 #'
 #' A realisation whose integration fails, or that lies outside the domain,
 #' stops the evaluation by default (`on_failure = "stop"`), with an error
@@ -461,9 +475,10 @@ crop_growth_forward_model <- function(times,
 #'   [ode_forward_model()].
 #' @param n_steps Integer. Fixed RK4 sub-steps between observation times
 #'   (default `10L`).
-#' @param scale Character. `"natural"` (default) calibrates the
-#'   parameters as they are; `"log"` calibrates their logarithms. See
-#'   Details.
+#' @param scale Character. `"natural"` (the default) calibrates the
+#'   parameters as they are, under the names `c1` to `w0`; `"log"`
+#'   calibrates their logarithms, under the names `log_c1` to `log_w0`.
+#'   See Details.
 #' @param on_failure Character. `"stop"` (default) stops on the first
 #'   realisation whose integration fails or that lies outside the domain;
 #'   `"na"` records it as an `NA` row.
@@ -472,7 +487,8 @@ crop_growth_forward_model <- function(times,
 #'   `parallel`, `fidelity`, `label`).
 #'
 #' @return A [pesto_forward_model()] S7 object with `param_names`
-#'   `c("c1", "c2", "c3", "d1", "d2", "l0", "w0")` and
+#'   `c("c1", "c2", "c3", "d1", "d2", "l0", "w0")` on the natural scale
+#'   and the same names with the prefix `log_` on the log scale, and
 #'   `n_obs = 2 * (length(times) - 1)`.
 #' @references
 #' Yan, W. & Hunt, L. A. (1999). An equation for modelling the
@@ -497,10 +513,14 @@ crop_growth_forward_model <- function(times,
 #' out <- pesto_evaluate(fm, truth)
 #' round(matrix(out, ncol = 2L, dimnames = list(NULL, c("L", "W"))), 2)
 #'
-#' # On the log scale the same trajectory comes from log(truth).
+#' # On the log scale the same trajectory comes from log(truth), under the
+#' # names log_c1 to log_w0.
 #' fm_log <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 15),
 #'                                          drivers = weather, scale = "log")
-#' all.equal(pesto_evaluate(fm_log, log(truth))[], out[])
+#' fm_log@param_names
+#' log_truth <- log(truth)
+#' colnames(log_truth) <- fm_log@param_names
+#' all.equal(pesto_evaluate(fm_log, log_truth)[], out[])
 #' @export
 crop_lai_biomass_forward_model <- function(times,
                                            drivers,
@@ -545,13 +565,23 @@ crop_lai_biomass_forward_model <- function(times,
     c(traj[-1L, 1L], traj[-1L, 2L])
   }
 
+  # On the log scale the calibrated vector holds logarithms under log_
+  # names; the map returns the natural values under the names the
+  # equations use.
+  natural_names <- c("c1", "c2", "c3", "d1", "d2", "l0", "w0")
+  param_names <- natural_names
+  if (scale == "log") param_names <- paste0("log_", natural_names)
+  from_log <- function(theta) {
+    stats::setNames(exp(as.numeric(theta)), natural_names)
+  }
+
   .ode_build(
     derivs          = derivs,
     y0              = function(theta) {
       c(L = theta[["l0"]], W = theta[["w0"]], I = 0)
     },
     times           = times,
-    param_names     = c("c1", "c2", "c3", "d1", "d2", "l0", "w0"),
+    param_names     = param_names,
     observe         = observe_lai_biomass,
     solver          = solver,
     n_steps         = n_steps,
@@ -561,7 +591,7 @@ crop_lai_biomass_forward_model <- function(times,
     on_failure      = on_failure,
     warn_on_failure = FALSE,
     theta_check     = if (scale == "natural") .crop_check_domain,
-    theta_map       = if (scale == "log") exp,
+    theta_map       = if (scale == "log") from_log,
     ...
   )
 }

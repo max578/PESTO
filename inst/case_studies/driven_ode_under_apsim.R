@@ -18,6 +18,14 @@
 # factor depends on the crop, so for other RUE values the ODE sees the
 # reference season's stress: this is structure the cheap level lacks.
 #
+# This is a single-season illustration of the two-level mechanism. It does
+# not show that the ODE reproduces APSIM across seasons, and a held-out
+# test showed that it does not: with one parameter vector fitted to 14
+# seasons of the same example, the efficiency of daily biomass on 9
+# held-out seasons was 0.703 against a bound of 0.80, and of daily leaf
+# area index 0.444 against 0.50. Driven by another season's weather the
+# fitted ODE scored slightly better, so it barely varies between years.
+#
 # REQUIREMENTS
 #   * R packages: PESTO, apsimR (>= 0.3.2), data.table, jsonlite
 #   * APSIM Next Generation, found by apsimR (apsimR::apsim_available()).

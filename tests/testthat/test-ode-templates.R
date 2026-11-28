@@ -837,9 +837,52 @@ test_that("the log scale gives the natural-scale trajectory", {
   lg <- crop_lai_biomass_forward_model(times = times,
                                        drivers = crop_weather(),
                                        scale = "log")
-  expect_identical(lg@param_names, nat@param_names)
-  expect_equal(pesto_evaluate(lg, crop_theta(log(crop_par_ref)))[],
+  expect_identical(nat@param_names, names(crop_par_ref))
+  expect_identical(lg@param_names, paste0("log_", names(crop_par_ref)))
+  log_ref <- stats::setNames(log(crop_par_ref),
+                             paste0("log_", names(crop_par_ref)))
+  expect_equal(pesto_evaluate(lg, crop_theta(log_ref))[],
                pesto_evaluate(nat, crop_theta())[], tolerance = 1e-12)
+})
+
+test_that("natural-scale names are refused by the log-scale template", {
+  # A matrix of logarithms under natural names is the mistake the log_
+  # prefix exists to catch: it must not be read silently.
+  lg <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 15),
+                                       drivers = crop_weather(),
+                                       scale = "log")
+  expect_error(pesto_evaluate(lg, crop_theta(log(crop_par_ref))), "log_c1")
+})
+
+test_that("a log-scale calibration reports log_ names", {
+  times <- seq(0, 150, by = 15)
+  n_t <- length(times) - 1L
+  obs_sd <- c(rep(0.1, n_t), rep(10, n_t))
+  lg <- crop_lai_biomass_forward_model(times = times,
+                                       drivers = crop_weather(),
+                                       scale = "log")
+  log_ref <- stats::setNames(log(crop_par_ref),
+                             paste0("log_", names(crop_par_ref)))
+  set.seed(7L)
+  y_obs <- as.numeric(pesto_evaluate(lg, crop_theta(log_ref))) +
+    stats::rnorm(2L * n_t, sd = obs_sd)
+  prior <- vapply(log_ref, function(p) stats::rnorm(20L, p, 0.1),
+                  numeric(20L))
+  fit <- pesto_ies_callback(lg, prior, y_obs, obs_sd = obs_sd, noptmax = 1L,
+                            seed = 7L, verbose = FALSE)
+  expect_identical(names(fit$par_ensemble)[-1L], names(log_ref))
+})
+
+test_that("a failed log-scale integration names the logarithms", {
+  lg <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 15),
+                                       drivers = crop_weather(),
+                                       scale = "log")
+  bad <- stats::setNames(log(crop_par_ref),
+                         paste0("log_", names(crop_par_ref)))
+  bad[["log_c1"]] <- 10
+  err <- tryCatch(pesto_evaluate(lg, crop_theta(bad)), error = function(e) e)
+  expect_s3_class(err, "error")
+  expect_match(conditionMessage(err), "log_c1 = 10")
 })
 
 test_that("a wide prior completes on the log scale and stops on the natural", {
@@ -876,16 +919,18 @@ test_that("a wide prior completes on the log scale and stops on the natural", {
 
   rel <- matrix(NA_real_, nrow = 8L, ncol = length(crop_par_ref),
                 dimnames = list(NULL, names(crop_par_ref)))
+  log_names <- paste0("log_", names(crop_par_ref))
   for (s in seq_len(8L)) {
     set.seed(100L + s)
     y_obs <- y_true + stats::rnorm(2L * n_t, sd = obs_sd)
     prior_log <- vapply(crop_par_ref,
                         function(p) stats::rnorm(100L, log(p), 0.4),
                         numeric(100L))
+    colnames(prior_log) <- log_names
     fit <- pesto_ies_callback(lg, prior_log, y_obs, obs_sd = obs_sd,
                               noptmax = 6L, seed = 2000L + s,
                               verbose = FALSE)
-    post <- as.matrix(fit$par_ensemble[, -1L])[, names(crop_par_ref)]
+    post <- as.matrix(fit$par_ensemble[, -1L])[, log_names]
     rel[s, ] <- abs(exp(colMeans(post)) - crop_par_ref) / crop_par_ref
   }
   expect_false(anyNA(rel))
