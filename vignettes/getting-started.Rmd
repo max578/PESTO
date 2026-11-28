@@ -123,7 +123,7 @@ standard deviation.
 ```{r season}
 set.seed(20260902L)
 vec_times <- seq(0, 120, by = 10)
-crop <- crop_growth_forward_model(times = vec_times)
+crop <- crop_growth_forward_model(times = vec_times, on_failure = "na")
 # The template integrates from times[1] and reports the trajectory at every
 # later time, so the observations sit on days 10 to 120.
 vec_days <- vec_times[-1L]
@@ -198,9 +198,12 @@ knitr::kable(
 
 Not every realisation survives. The smoother is unbounded, so a member can
 be pushed to a parameter value the model cannot integrate; PESTO records
-those as failures rather than dropping them silently, and the default
+those as failures rather than dropping them silently, and
 `on_failure = "na"` carries them forward so the rest of the ensemble is not
-thrown away.
+thrown away. That is also the template's default, which in addition warns at
+each evaluation that had a failure; setting it explicitly, as above, keeps
+the behaviour and drops the warning. `on_failure = "stop"` stops at the
+first failure instead.
 
 ```{r failures}
 fit$failure_rate

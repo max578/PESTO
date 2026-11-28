@@ -14,6 +14,26 @@
   thermal-time responses have default forms that can be replaced. The
   single-state `crop_growth_forward_model()` is unchanged.
 
+* A failed integration in the ODE templates is no longer silent. The ODE
+  closure used to turn every integration error or non-finite output into an
+  `NA` row before the failure policy saw it, so even `on_failure = "stop"`
+  reported only a count. Now `on_failure` is an argument of
+  `ode_forward_model()`, and `"stop"` stops at the first failing realisation
+  with an error that names it, its parameter vector and the solver's
+  message. `crop_lai_biomass_forward_model()` uses `"stop"` by default. The
+  existing templates keep `"na"` by default and now warn once per
+  evaluation that had a failure; set `on_failure = "na"` explicitly to drop
+  failures without the warning.
+
+* `deSolve` runs that stop early, or reach a non-finite state, count as
+  failures. Before, the template read the matrix `deSolve` returned without
+  checking its status, so an early stop could come back as a row of finite
+  but wrong numbers with no failure counted.
+
+* `pesto_ies_callback()` and `pesto_ies_filter()` results carry
+  `n_failures`, the number of realisation-level evaluations that returned
+  `NA`, beside `failure_rate`.
+
 * The package has a logo.
 
 * README lists related packages and has a pkgdown badge.

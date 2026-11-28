@@ -111,6 +111,8 @@
 #'       deviation (the sd trace shows the posterior tightening), and
 #'       failure count.}
 #'     \item{runtime_seconds, n_forward_evals, failure_rate}{Run totals.}
+#'     \item{n_failures}{Total number of realisation-level evaluations that
+#'       returned NA, as in [pesto_ies_callback()].}
 #'     \item{fidelity}{Multi-fidelity provenance (or `NULL`), as in
 #'       [pesto_ies_callback()].}
 #'     \item{obs_perturbation}{Assimilation-scheme provenance: `scheme`, the
@@ -449,6 +451,7 @@ pesto_ies_filter <- function(forward_model,
     runtime_seconds = runtime,
     n_forward_evals = total_evals,
     failure_rate    = total_failures / total_evals,
+    n_failures      = as.integer(total_failures),
     fidelity        = fidelity_record,
     # Assimilation inputs preserved for as_manifest(). `iterations` is the
     # manifest-facing per-step record; for the filter, one entry per window,

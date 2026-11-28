@@ -116,6 +116,8 @@ mean phi, per-parameter ensemble mean and standard
 deviation (the sd trace shows the posterior tightening), and
 failure count.}
 \item{runtime_seconds, n_forward_evals, failure_rate}{Run totals.}
+\item{n_failures}{Total number of realisation-level evaluations that
+returned NA, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
 \item{fidelity}{Multi-fidelity provenance (or \code{NULL}), as in
 \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
 \item{obs_perturbation}{Assimilation-scheme provenance: \code{scheme}, the

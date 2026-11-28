@@ -255,7 +255,10 @@ test_that("crop_growth_forward_model produces a sigmoid that recovers", {
     b_max = stats::runif(nreal, 900, 2000),
     b0    = stats::runif(nreal, 5, 60)
   )
-  fit  <- pesto_ies_callback(fm, prior, obs, obs_sd = 20, noptmax = 8L,
+  # An update can move a realisation to a negative b0, which overflows;
+  # the test accepts that drop explicitly.
+  fm_na <- crop_growth_forward_model(times = times, on_failure = "na")
+  fit  <- pesto_ies_callback(fm_na, prior, obs, obs_sd = 20, noptmax = 8L,
                              verbose = FALSE)
   post <- colMeans(as.matrix(fit$par_ensemble[, -1L]))[names(truth_v)]
 
@@ -469,4 +472,137 @@ test_that("the crop template recovers a known truth", {
   rel <- abs(post - truth) / truth
   expect_true(all(rel[c("c1", "c2", "c3", "d1", "d2")] < 0.30))
   expect_lt(mean(rel), mean(abs(colMeans(prior) - truth) / truth))
+})
+
+# Failed integrations ---------------------------------------------------
+
+# A leaf expansion rate of 1e4 with no self-shading overflows L to Inf
+# within the first weeks, so the RK4 state becomes non-finite.
+crop_failing_theta <- function() {
+  bad <- crop_par_ref
+  bad[["c1"]] <- 1e4
+  bad[["c2"]] <- 0
+  th <- rbind(crop_par_ref, bad)
+  rownames(th) <- NULL
+  th
+}
+
+test_that("a failed integration stops the driven crop template by default", {
+  fm <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 15),
+                                       drivers = crop_weather())
+  expect_error(
+    pesto_evaluate(fm, crop_failing_theta()),
+    paste0("realisation 2 of 2 at theta = \\(c1 = 10000, c2 = 0, ",
+           "c3 = 0.08.*non-finite state at t = ")
+  )
+})
+
+test_that("a deSolve failure stops the run with the solver's message", {
+  skip_if_not_installed("deSolve")
+  fm <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 15),
+                                       drivers = crop_weather(),
+                                       solver = "desolve")
+  # Negative self-shading makes the canopy blow up in finite time; lsoda
+  # gives up and returns early.
+  bad <- crop_par_ref
+  bad[["c2"]] <- -1
+  th <- rbind(crop_par_ref, bad)
+  # lsoda prints its own diagnostics to the console; they are not R output
+  # the test needs.
+  utils::capture.output(
+    err <- tryCatch(pesto_evaluate(fm, th), error = function(e) e)
+  )
+  expect_s3_class(err, "error")
+  expect_match(conditionMessage(err), "c2 = -1")
+  expect_match(conditionMessage(err), "deSolve \\(lsoda\\) stopped at t = ")
+  expect_match(conditionMessage(err), "maxsteps")
+})
+
+test_that("the failure stops a calibration, not only an evaluation", {
+  fm <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 30),
+                                       drivers = crop_weather())
+  set.seed(3L)
+  prior <- crop_failing_theta()[c(1L, 1L, 1L, 2L), ] *
+    stats::runif(28L, 0.95, 1.05)
+  obs <- stats::setNames(as.numeric(pesto_evaluate(fm, crop_theta())),
+                         paste0("o", seq_len(10L)))
+  expect_error(
+    pesto_ies_callback(fm, prior, obs, obs_sd = 1, noptmax = 2L,
+                       verbose = FALSE),
+    "realisation 4 of 4 at theta"
+  )
+})
+
+test_that("on_failure = \"na\" still records the failure as an NA row", {
+  fm <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 15),
+                                       drivers = crop_weather(),
+                                       on_failure = "na")
+  expect_no_warning(out <- pesto_evaluate(fm, crop_failing_theta()))
+  expect_identical(attr(out, "n_failures"), 1L)
+  expect_true(all(is.na(out[2L, ])))
+  expect_true(all(is.finite(out[1L, ])))
+})
+
+test_that("the existing templates keep NA rows but warn at the default", {
+  times <- seq(0, 60, by = 10)
+  theta <- rbind(c(r = 0.06, b_max = 1400, b0 = 20),
+                 c(r = 50, b_max = 1400, b0 = 20))
+  expect_warning(
+    out <- pesto_evaluate(crop_growth_forward_model(times = times), theta),
+    "1 of 2 realisations failed.*theta = \\(r = 50"
+  )
+  expect_identical(attr(out, "n_failures"), 1L)
+  expect_no_warning(
+    pesto_evaluate(crop_growth_forward_model(times = times,
+                                             on_failure = "na"), theta)
+  )
+  expect_error(
+    pesto_evaluate(crop_growth_forward_model(times = times,
+                                             on_failure = "stop"), theta),
+    "realisation 2 of 2 at theta = \\(r = 50"
+  )
+})
+
+test_that("a short deSolve trajectory is a failure, not a recycled matrix", {
+  skip_if_not_installed("deSolve")
+  # dy/dt = a y^2 from y = 1 blows up at t = 1 / a; with a = 1 lsoda stops
+  # before t = 2, with a = 0 the state stays at 1.
+  fm <- ode_forward_model(
+    derivs      = function(t, y, theta) theta[["a"]] * y^2,
+    y0          = c(y = 1),
+    times       = c(0, 0.5, 2),
+    param_names = "a",
+    solver      = "desolve",
+    on_failure  = "na"
+  )
+  theta <- matrix(c(0, 1), ncol = 1L, dimnames = list(NULL, "a"))
+  utils::capture.output(out <- pesto_evaluate(fm, theta))
+  expect_equal(as.numeric(out[1L, ]), c(1, 1))
+  expect_true(all(is.na(out[2L, ])))
+})
+
+test_that("the calibration result counts the dropped rows", {
+  # Realisations with k < 0 fail at every evaluation and are carried
+  # forward unchanged, so each of the noptmax + 1 evaluations drops them.
+  fm <- ode_forward_model(
+    derivs = function(t, y, theta) {
+      if (theta[["k"]] < 0) stop("negative rate")
+      -theta[["k"]] * y
+    },
+    y0          = c(y = 1),
+    times       = c(0, 1, 2, 3),
+    param_names = "k",
+    on_failure  = "na"
+  )
+  set.seed(4L)
+  prior <- matrix(c(stats::runif(18L, 0.2, 0.8), -1, -2), ncol = 1L,
+                  dimnames = list(NULL, "k"))
+  obs <- stats::setNames(exp(-0.5 * (1:3)), paste0("o", 1:3))
+  fit <- pesto_ies_callback(fm, prior, obs, obs_sd = 0.01, noptmax = 3L,
+                            verbose = FALSE)
+  per_iter <- vapply(fit$iterations, function(it) it$n_failures, numeric(1L))
+  final_na <- sum(!stats::complete.cases(fit$obs_ensemble[, -1L]))
+  expect_identical(fit$n_failures, 2L * (3L + 1L))
+  expect_identical(fit$n_failures, as.integer(sum(per_iter) + final_na))
+  expect_equal(fit$failure_rate, fit$n_failures / fit$n_forward_evals)
 })

@@ -15,6 +15,7 @@ ode_forward_model(
   desolve_method = "lsoda",
   n_obs = NA_integer_,
   drivers = NULL,
+  on_failure = c("na", "stop"),
   ...
 )
 }
@@ -61,9 +62,14 @@ increasing and covering \code{times[1]} to \code{times[length(times)]}, and one
 or more further named numeric columns, one per driver. Values between
 grid points are interpolated linearly; no value is extrapolated.}
 
+\item{on_failure}{Character. \code{"na"} (default) records a failed
+realisation as an \code{NA} row, warning when the argument was left at its
+default; \code{"stop"} stops on the first failure with an error naming the
+parameter vector and the solver's message. See Details.}
+
 \item{...}{Further policy arguments forwarded to
-\code{\link[=pesto_forward_model]{pesto_forward_model()}} (for example \code{on_failure}, \code{parallel},
-\code{n_cores}, \code{fidelity}, \code{label}).}
+\code{\link[=pesto_forward_model]{pesto_forward_model()}} (for example \code{parallel}, \code{n_cores},
+\code{fidelity}, \code{label}).}
 }
 \value{
 A \code{\link[=pesto_forward_model]{pesto_forward_model()}} S7 object whose forward map
@@ -121,10 +127,17 @@ systems these templates target. \code{solver = "desolve"} delegates to
 \code{deSolve::ode()} (an optional \code{Suggests} dependency) with method
 \code{desolve_method}, which brings adaptive step control and stiff solvers
 (\code{"lsoda"}, the default, switches between non-stiff and stiff
-automatically). A realisation whose integration fails or returns a
-non-finite trajectory is reported as an \code{NA} row, which
-\code{\link[=pesto_evaluate]{pesto_evaluate()}} and \code{\link[=pesto_ies_callback]{pesto_ies_callback()}} handle under their
-failure policy.
+automatically).
+
+A realisation fails when its integration errors, when the state or the
+observation becomes non-finite, or when \code{deSolve} stops before the last
+time. With \code{on_failure = "stop"} the first failure stops the evaluation
+with an error naming the realisation, its parameter vector and the
+solver's message. With \code{on_failure = "na"} the realisation becomes an
+\code{NA} row, which the calibration drivers drop from the update and count
+in the \code{n_failures} of their result. Left at its default, \code{"na"} also
+warns once per evaluation that had a failure, naming the first one; set
+\code{on_failure = "na"} explicitly to drop failures without the warning.
 }
 \examples{
 # Exponential decay dy/dt = -k y, observed at five times. Calibrate k.

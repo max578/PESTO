@@ -573,7 +573,8 @@ starting biomass against an observed biomass series.
 
 ```{r ode-crop}
 times <- seq(0, 120, by = 15)
-crop <- crop_growth_forward_model(times = times)
+# Realisations the smoother pushes out of range become NA rows.
+crop <- crop_growth_forward_model(times = times, on_failure = "na")
 
 # Simulate a biomass series at a known parameter, then add field noise.
 theta_crop <- c(r = 0.06, b_max = 1400, b0 = 20)
@@ -748,6 +749,12 @@ knitr::kable(
 The five rates are recovered closely. The starting biomass `w0` is not: at
 about 5 grams per square metre it sits below the measurement error of 10,
 so the data say little about it and its posterior stays near the prior.
+
+This template stops at the first realisation whose integration fails, with
+an error that names its parameter vector and the solver's message, so a
+calibration cannot lose members without saying so. Pass
+`on_failure = "na"` to record such realisations as rows of missing values
+instead; the result's `n_failures` then counts them.
 
 Because every template returns a `pesto_forward_model()`, the coarse and fine
 fidelity trick from the previous section applies verbatim: build one

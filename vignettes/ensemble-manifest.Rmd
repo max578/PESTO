@@ -79,7 +79,8 @@ handover has something real to carry.
 set.seed(20260902L)
 vec_times <- seq(0, 120, by = 10)
 vec_days <- vec_times[-1L]
-crop <- crop_growth_forward_model(times = vec_times)
+# Realisations the smoother pushes out of range become NA rows.
+crop <- crop_growth_forward_model(times = vec_times, on_failure = "na")
 
 theta_true <- c(r = 0.065, b_max = 1450, b0 = 18)
 mat_true <- matrix(theta_true, nrow = 1L,

@@ -667,6 +667,9 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'     \item{n_forward_evals}{Total number of realisation-level forward
 #'       evaluations across all iterations (including the final refresh).}
 #'     \item{failure_rate}{Fraction of forward evaluations that returned NA.}
+#'     \item{n_failures}{Total number of realisation-level evaluations that
+#'       returned NA and were dropped from the update (or, in the final
+#'       refresh, returned as NA rows of `obs_ensemble`).}
 #'     \item{converged}{Logical: `TRUE` if the run stopped early on the
 #'       `phi_tol` convergence criterion; `FALSE` when `phi_tol` is `NULL` or
 #'       the full `noptmax` was reached.}
@@ -1049,6 +1052,7 @@ pesto_ies_callback <- function(forward_model,
     runtime_seconds = runtime,
     n_forward_evals = total_evals,
     failure_rate    = total_failures / total_evals,
+    n_failures      = as.integer(total_failures),
     converged       = converged,
     n_iterations    = n_iter_run,
     fidelity        = fidelity_record,

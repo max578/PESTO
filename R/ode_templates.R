@@ -69,10 +69,17 @@
 #' `deSolve::ode()` (an optional `Suggests` dependency) with method
 #' `desolve_method`, which brings adaptive step control and stiff solvers
 #' (`"lsoda"`, the default, switches between non-stiff and stiff
-#' automatically). A realisation whose integration fails or returns a
-#' non-finite trajectory is reported as an `NA` row, which
-#' [pesto_evaluate()] and [pesto_ies_callback()] handle under their
-#' failure policy.
+#' automatically).
+#'
+#' A realisation fails when its integration errors, when the state or the
+#' observation becomes non-finite, or when `deSolve` stops before the last
+#' time. With `on_failure = "stop"` the first failure stops the evaluation
+#' with an error naming the realisation, its parameter vector and the
+#' solver's message. With `on_failure = "na"` the realisation becomes an
+#' `NA` row, which the calibration drivers drop from the update and count
+#' in the `n_failures` of their result. Left at its default, `"na"` also
+#' warns once per evaluation that had a failure, naming the first one; set
+#' `on_failure = "na"` explicitly to drop failures without the warning.
 #'
 #' @param derivs Function `function(t, y, theta) -> dydt`, or
 #'   `function(t, y, theta, u) -> dydt` when `drivers` is supplied. The
@@ -106,9 +113,13 @@
 #'   increasing and covering `times[1]` to `times[length(times)]`, and one
 #'   or more further named numeric columns, one per driver. Values between
 #'   grid points are interpolated linearly; no value is extrapolated.
+#' @param on_failure Character. `"na"` (default) records a failed
+#'   realisation as an `NA` row, warning when the argument was left at its
+#'   default; `"stop"` stops on the first failure with an error naming the
+#'   parameter vector and the solver's message. See Details.
 #' @param ... Further policy arguments forwarded to
-#'   [pesto_forward_model()] (for example `on_failure`, `parallel`,
-#'   `n_cores`, `fidelity`, `label`).
+#'   [pesto_forward_model()] (for example `parallel`, `n_cores`,
+#'   `fidelity`, `label`).
 #'
 #' @return A [pesto_forward_model()] S7 object whose forward map
 #'   integrates the ODE system. Pass it to [pesto_ies_callback()] as
@@ -157,8 +168,11 @@ ode_forward_model <- function(derivs,
                               desolve_method = "lsoda",
                               n_obs = NA_integer_,
                               drivers = NULL,
+                              on_failure = c("na", "stop"),
                               ...) {
+  warn_on_failure <- missing(on_failure)
   solver <- match.arg(solver)
+  on_failure <- match.arg(on_failure)
   .check_ode_inputs(derivs, y0, times, observe, n_steps, solver)
 
   times       <- as.numeric(times)
@@ -176,27 +190,57 @@ ode_forward_model <- function(derivs,
 
   # Build the per-realisation forward map -------------------------------
   # The closure resolves the initial state (constant or theta-dependent),
-  # integrates with the chosen solver, and applies the observation map.
-  # Any failure collapses to NULL, which the bulk assembler renders as an
-  # NA row -- the same failure contract the apsimx adapter honours.
+  # integrates with the chosen solver, and applies the observation map. A
+  # failure either stops here, with the parameter vector in the message,
+  # or becomes NULL, which the assembler renders as an NA row.
   fn <- function(theta) {
     if (!is.matrix(theta)) theta <- as.matrix(theta)
     nreal <- nrow(theta)
     rows  <- vector("list", nreal)
+    first_failure <- NULL
+    n_failed <- 0L
     for (i in seq_len(nreal)) {
       theta_i <- .ode_named_theta(theta[i, , drop = FALSE], param_names)
-      rows[[i]] <- tryCatch({
+      result <- tryCatch({
         y0_i <- if (is.function(y0)) as.numeric(y0(theta_i)) else as.numeric(y0)
         traj <- .ode_integrate(rhs, y0_i, times, theta_i, solver,
                                as.integer(n_steps), desolve_method)
         obs  <- as.numeric(observe(traj, theta_i))
-        if (length(obs) == 0L || !all(is.finite(obs))) NULL else obs
-      }, error = function(e) NULL)
+        if (length(obs) == 0L) {
+          stop("the observation map returned no values.", call. = FALSE)
+        }
+        if (!all(is.finite(obs))) {
+          stop(sprintf("the observation map returned a non-finite value (%d in all).",
+                       sum(!is.finite(obs))), call. = FALSE)
+        }
+        obs
+      }, error = function(e) .ode_failure(i, nreal, theta_i, e))
+      if (!inherits(result, "pesto_ode_failure")) {
+        rows[[i]] <- result
+        next
+      }
+      if (on_failure == "stop") stop(result$message, call. = FALSE)
+      n_failed <- n_failed + 1L
+      if (is.null(first_failure)) first_failure <- result$message
     }
-    .ode_bind_rows(rows, nreal)
+    if (n_failed > 0L && warn_on_failure) {
+      warning(
+        sprintf(
+          paste0("%d of %d realisations failed and were returned as NA ",
+                 "rows, which the calibration drops. First failure: %s ",
+                 "Set `on_failure = \"stop\"` to stop on a failure, or ",
+                 "`on_failure = \"na\"` to drop failures without this ",
+                 "warning."),
+          n_failed, nreal, first_failure
+        ),
+        call. = FALSE
+      )
+    }
+    .ode_bind_rows(rows, nreal, first_failure)
   }
 
-  pesto_forward_model(fn = fn, n_obs = n_obs, param_names = param_names, ...)
+  pesto_forward_model(fn = fn, n_obs = n_obs, param_names = param_names,
+                      on_failure = on_failure, ...)
 }
 
 
@@ -695,7 +739,7 @@ seir_forward_model <- function(times,
   absent  <- setdiff(needed, names(drivers))
   if (length(absent) > 0L) {
     stop(
-      sprintf("`drivers` lacks the column(s): %s.",
+      sprintf("`drivers` lacks these columns: %s.",
               paste(absent, collapse = ", ")),
       call. = FALSE
     )
@@ -825,6 +869,10 @@ seir_forward_model <- function(times,
       k4 <- as.numeric(derivs(t + h, y + h * k3, theta))
       y <- y + (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
       t <- t + h
+      if (!all(is.finite(y))) {
+        stop(sprintf("the RK4 integration reached a non-finite state at t = %g.",
+                     t), call. = FALSE)
+      }
     }
     traj[k + 1L, ] <- y
   }
@@ -844,17 +892,71 @@ seir_forward_model <- function(times,
   rhs <- function(t, state, parms) {
     list(as.numeric(derivs(t, state, parms)))
   }
-  out <- deSolve::ode(
-    y      = y0,
-    times  = times,
-    func   = rhs,
-    parms  = theta,
-    method = desolve_method
+  # deSolve reports trouble as warnings and returns the rows it reached;
+  # both are collected so a short run is a failure with the solver's words.
+  solver_warnings <- character(0)
+  out <- withCallingHandlers(
+    deSolve::ode(
+      y      = y0,
+      times  = times,
+      func   = rhs,
+      parms  = theta,
+      method = desolve_method
+    ),
+    warning = function(w) {
+      solver_warnings <<- c(solver_warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
   )
+  istate <- attr(out, "istate")
+  short_run <- nrow(out) != length(times)
+  row_bad <- which(!is.finite(rowSums(out)))
+  not_finite <- length(row_bad) > 0L
+  if (short_run || not_finite || (!is.null(istate) && istate[1L] < 0L)) {
+    stop(
+      sprintf(
+        "deSolve (%s) %s at t = %g of %g: %s",
+        desolve_method,
+        if (not_finite) "reached a non-finite state" else "stopped",
+        if (not_finite) out[row_bad[1L], 1L] else out[nrow(out), 1L],
+        times[length(times)],
+        if (length(solver_warnings) > 0L) {
+          paste(unique(solver_warnings), collapse = " ")
+        } else {
+          "no message."
+        }
+      ),
+      call. = FALSE
+    )
+  }
   # deSolve returns a matrix whose first column is time; drop it to match
   # the RK4 path's (n_time x n_state) state-only trajectory.
   state <- out[, -1L, drop = FALSE]
   matrix(as.numeric(state), nrow = length(times))
+}
+
+
+# Internal: describe one failed realisation -----------------------------
+
+#' Record a failed realisation with its parameter vector and the message
+#'
+#' Returns a `pesto_ode_failure` list whose `message` names the
+#' realisation, its parameter vector and the condition's message.
+#'
+#' @noRd
+#' @keywords internal
+.ode_failure <- function(i, nreal, theta_i, condition) {
+  values_txt <- vapply(theta_i, function(v) format(signif(v, 6L)),
+                       character(1L))
+  theta_txt <- paste(sprintf("%s = %s", names(theta_i), values_txt),
+                     collapse = ", ")
+  structure(
+    list(message = sprintf(
+      "ODE integration failed for realisation %d of %d at theta = (%s): %s",
+      i, nreal, theta_txt, conditionMessage(condition)
+    )),
+    class = "pesto_ode_failure"
+  )
 }
 
 
@@ -879,14 +981,18 @@ seir_forward_model <- function(times,
 #'
 #' @noRd
 #' @keywords internal
-.ode_bind_rows <- function(rows, nreal) {
+.ode_bind_rows <- function(rows, nreal, first_failure = NULL) {
   widths <- vapply(rows,
                    function(v) if (is.null(v)) 0L else length(v),
                    integer(1L))
   nobs <- max(c(0L, widths))
   if (nobs == 0L) {
     stop(
-      "ode_forward_model: no realisation produced a usable output vector.",
+      paste(
+        "ode_forward_model: no realisation produced a usable output vector.",
+        if (is.null(first_failure)) "" else paste("First failure:",
+                                                    first_failure)
+      ),
       call. = FALSE
     )
   }

@@ -152,6 +152,9 @@ countermeasures are active.}
 \item{n_forward_evals}{Total number of realisation-level forward
 evaluations across all iterations (including the final refresh).}
 \item{failure_rate}{Fraction of forward evaluations that returned NA.}
+\item{n_failures}{Total number of realisation-level evaluations that
+returned NA and were dropped from the update (or, in the final
+refresh, returned as NA rows of \code{obs_ensemble}).}
 \item{converged}{Logical: \code{TRUE} if the run stopped early on the
 \code{phi_tol} convergence criterion; \code{FALSE} when \code{phi_tol} is \code{NULL} or
 the full \code{noptmax} was reached.}
