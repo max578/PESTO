@@ -117,3 +117,87 @@ test_that("driver honours the fidelity schedule and recovers truth", {
   est <- colMeans(as.matrix(fit$par_ensemble[, -1]))
   expect_equal(unname(est), c(1, -0.5, 2), tolerance = 0.25)
 })
+
+test_that("the driven crop ODE serves as the cheap level beneath a slower model", {
+  skip_on_cran()
+  # Expensive stand-in: the crop equations with the soil-moisture index seen
+  # through a first-order lag, dS/dt = (M - S) / 3, and a delay per run. At
+  # the truth its outputs differ from the cheap level's by up to one
+  # observation standard deviation.
+  day <- 0:150
+  weather <- data.frame(time = day, temp = 10 + 10 * day / 150,
+                        radn = 10 + 8 * day / 150,
+                        moisture = 0.6 + 0.3 * sin(2 * pi * day / 20))
+  times <- seq(0, 150, by = 10)
+  par_ref <- c(c1 = 0.25, c2 = 0.05, c3 = 0.08, d1 = 1.5, d2 = 0.01,
+               l0 = 0.05, w0 = 5)
+  cheap <- crop_lai_biomass_forward_model(times = times, drivers = weather)
+
+  derivs_lag <- function(t, y, theta, u) {
+    lai <- y[[1L]]
+    s   <- y[[4L]]
+    ft  <- .crop_f_temp(u[["temp"]])
+    c(
+      theta[["c1"]] * ft * lai * s - theta[["c2"]] * ft * lai^2 -
+        theta[["c3"]] * .crop_s_switch(y[[3L]]) * lai,
+      theta[["d1"]] * u[["radn"]] * (1 - exp(-0.5 * lai)) * s -
+        theta[["d2"]] * .crop_q_resp(u[["temp"]]) * y[[2L]],
+      .crop_g_rate(u[["temp"]]),
+      (u[["moisture"]] - s) / 3
+    )
+  }
+  inner <- ode_forward_model(
+    derivs = derivs_lag,
+    y0 = function(theta) {
+      c(L = theta[["l0"]], W = theta[["w0"]], I = 0, S = weather$moisture[1L])
+    },
+    times = times, param_names = names(par_ref),
+    observe = function(traj, theta) c(traj[-1L, 1L], traj[-1L, 2L]),
+    n_obs = 2L * (length(times) - 1L), drivers = weather, on_failure = "stop"
+  )
+  calls <- new.env()
+  calls$n <- 0L
+  expensive <- pesto_forward_model(
+    fn = function(theta) {
+      calls$n <- calls$n + nrow(theta)
+      Sys.sleep(0.002 * nrow(theta))
+      inner@fn(theta)
+    },
+    n_obs = inner@n_obs, param_names = names(par_ref), on_failure = "stop",
+    fidelity = 1L
+  )
+  mf <- pesto_multifidelity_model(levels = list(cheap, expensive),
+                                  costs = c(1, 50))
+
+  set.seed(20261128L)
+  n_t <- length(times) - 1L
+  obs_sd <- c(rep(0.1, n_t), rep(10, n_t))
+  truth <- matrix(par_ref, nrow = 1L, dimnames = list(NULL, names(par_ref)))
+  y <- as.numeric(pesto_evaluate(inner, truth)) +
+    stats::rnorm(2L * n_t, sd = obs_sd)
+  names(y) <- paste0("o", seq_along(y))
+  prior <- vapply(par_ref, function(p) stats::runif(100L, 0.5 * p, 1.5 * p),
+                  numeric(100L))
+
+  calls$n <- 0L
+  fit_exp <- pesto_ies_callback(expensive, prior, y, obs_sd = obs_sd,
+                                noptmax = 4L, seed = 7L, verbose = FALSE)
+  calls_exp <- calls$n
+  # Two cheap iterations, then two expensive ones and the expensive final
+  # refresh. With three cheap iterations of four the means drift further,
+  # up to 0.66 posterior standard deviations here.
+  calls$n <- 0L
+  fit_two <- pesto_ies_callback(mf, prior, y, obs_sd = obs_sd, noptmax = 4L,
+                                fidelity_schedule = c(0L, 0L, 1L, 1L),
+                                seed = 7L, verbose = FALSE)
+  calls_two <- calls$n
+
+  post_exp <- as.matrix(fit_exp$par_ensemble[, -1L])[, names(par_ref)]
+  post_two <- as.matrix(fit_two$par_ensemble[, -1L])[, names(par_ref)]
+  gap <- abs(colMeans(post_two) - colMeans(post_exp)) /
+    apply(post_exp, 2L, stats::sd)
+  expect_true(all(gap <= 0.5))
+  expect_identical(calls_exp, 500L)
+  expect_identical(calls_two, 300L)
+  expect_identical(fit_two$fidelity$schedule, c(0L, 0L, 1L, 1L))
+})
