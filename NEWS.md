@@ -34,6 +34,12 @@
   `n_failures`, the number of realisation-level evaluations that returned
   `NA`, beside `failure_rate`.
 
+* New case study `inst/case_studies/driven_ode_under_apsim.R`: the
+  weather-driven crop template, fitted to one season of the APSIM Next
+  Generation Wheat example, serves as the cheap level beneath APSIM in a
+  two-level calibration of APSIM's radiation-use efficiency, run through
+  the 'apsimR' package.
+
 * The package has a logo.
 
 * README lists related packages and has a pkgdown badge.
