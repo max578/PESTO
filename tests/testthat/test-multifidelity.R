@@ -118,7 +118,7 @@ test_that("driver honours the fidelity schedule and recovers truth", {
   expect_equal(unname(est), c(1, -0.5, 2), tolerance = 0.25)
 })
 
-test_that("the driven crop ODE serves as the cheap level beneath a slower model", {
+test_that("the driven crop ODE is the cheap level beneath a slower model", {
   skip_on_cran()
   # Expensive stand-in: the crop equations with the soil-moisture index seen
   # through a first-order lag, dS/dt = (M - S) / 3, and a delay per run. At
@@ -169,35 +169,45 @@ test_that("the driven crop ODE serves as the cheap level beneath a slower model"
   mf <- pesto_multifidelity_model(levels = list(cheap, expensive),
                                   costs = c(1, 50))
 
-  set.seed(20261128L)
   n_t <- length(times) - 1L
   obs_sd <- c(rep(0.1, n_t), rep(10, n_t))
   truth <- matrix(par_ref, nrow = 1L, dimnames = list(NULL, names(par_ref)))
-  y <- as.numeric(pesto_evaluate(inner, truth)) +
-    stats::rnorm(2L * n_t, sd = obs_sd)
-  names(y) <- paste0("o", seq_along(y))
-  prior <- vapply(par_ref, function(p) stats::runif(100L, 0.5 * p, 1.5 * p),
-                  numeric(100L))
+  # The schedule stated before the first run was three cheap iterations of
+  # four (0, 0, 0, 1); it failed the 0.5 tolerance, with gaps up to 0.66
+  # posterior standard deviations, and this test was then given two cheap
+  # iterations of four (0, 0, 1, 1), which passes. With the first seed the
+  # largest gap is 0.45, a margin of about 0.05; the second seed, added
+  # after the first, gives 0.44. The tolerance is the one stated before.
+  for (seeds in list(c(20261128L, 7L), c(20261129L, 8L))) {
+    set.seed(seeds[[1L]])
+    y <- as.numeric(pesto_evaluate(inner, truth)) +
+      stats::rnorm(2L * n_t, sd = obs_sd)
+    names(y) <- paste0("o", seq_along(y))
+    prior <- vapply(par_ref,
+                    function(p) stats::runif(100L, 0.5 * p, 1.5 * p),
+                    numeric(100L))
 
-  calls$n <- 0L
-  fit_exp <- pesto_ies_callback(expensive, prior, y, obs_sd = obs_sd,
-                                noptmax = 4L, seed = 7L, verbose = FALSE)
-  calls_exp <- calls$n
-  # Two cheap iterations, then two expensive ones and the expensive final
-  # refresh. With three cheap iterations of four the means drift further,
-  # up to 0.66 posterior standard deviations here.
-  calls$n <- 0L
-  fit_two <- pesto_ies_callback(mf, prior, y, obs_sd = obs_sd, noptmax = 4L,
-                                fidelity_schedule = c(0L, 0L, 1L, 1L),
-                                seed = 7L, verbose = FALSE)
-  calls_two <- calls$n
+    calls$n <- 0L
+    fit_exp <- pesto_ies_callback(expensive, prior, y, obs_sd = obs_sd,
+                                  noptmax = 4L, seed = seeds[[2L]],
+                                  verbose = FALSE)
+    calls_exp <- calls$n
+    # Two cheap iterations, then two expensive ones and the expensive final
+    # refresh.
+    calls$n <- 0L
+    fit_two <- pesto_ies_callback(mf, prior, y, obs_sd = obs_sd,
+                                  noptmax = 4L,
+                                  fidelity_schedule = c(0L, 0L, 1L, 1L),
+                                  seed = seeds[[2L]], verbose = FALSE)
+    calls_two <- calls$n
 
-  post_exp <- as.matrix(fit_exp$par_ensemble[, -1L])[, names(par_ref)]
-  post_two <- as.matrix(fit_two$par_ensemble[, -1L])[, names(par_ref)]
-  gap <- abs(colMeans(post_two) - colMeans(post_exp)) /
-    apply(post_exp, 2L, stats::sd)
-  expect_true(all(gap <= 0.5))
-  expect_identical(calls_exp, 500L)
-  expect_identical(calls_two, 300L)
-  expect_identical(fit_two$fidelity$schedule, c(0L, 0L, 1L, 1L))
+    post_exp <- as.matrix(fit_exp$par_ensemble[, -1L])[, names(par_ref)]
+    post_two <- as.matrix(fit_two$par_ensemble[, -1L])[, names(par_ref)]
+    gap <- abs(colMeans(post_two) - colMeans(post_exp)) /
+      apply(post_exp, 2L, stats::sd)
+    expect_true(all(gap <= 0.5))
+    expect_identical(calls_exp, 500L)
+    expect_identical(calls_two, 300L)
+    expect_identical(fit_two$fidelity$schedule, c(0L, 0L, 1L, 1L))
+  }
 })

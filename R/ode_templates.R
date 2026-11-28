@@ -56,10 +56,12 @@
 #' argument, `function(t, y, theta, u) -> dydt`, where `u` is the named
 #' numeric vector of driver values at time `t`, interpolated linearly
 #' between the grid points of `drivers`. Both solvers see the same
-#' interpolant. The RK4 solver is most accurate when its sub-steps fall on
-#' the driver grid (for a daily grid and observations every ten days, the
-#' default `n_steps = 10L` does this), because the interpolant has a kink
-#' at every grid point.
+#' interpolant. Outside the grid the first and last values are held
+#' constant; this matters for `deSolve`, which can evaluate the right-hand
+#' side slightly beyond the last time. The RK4 solver is most accurate
+#' when its sub-steps fall on the driver grid (for a daily grid and
+#' observations every ten days, the default `n_steps = 10L` does this),
+#' because the interpolant has a kink at every grid point.
 #'
 #' Two integrators are available. The default `solver = "rk4"` is a
 #' self-contained classical fourth-order Runge-Kutta with `n_steps`
@@ -75,11 +77,16 @@
 #' observation becomes non-finite, or when `deSolve` stops before the last
 #' time. With `on_failure = "stop"` the first failure stops the evaluation
 #' with an error naming the realisation, its parameter vector and the
-#' solver's message. With `on_failure = "na"` the realisation becomes an
-#' `NA` row, which the calibration drivers drop from the update and count
-#' in the `n_failures` of their result. Left at its default, `"na"` also
-#' warns once per evaluation that had a failure, naming the first one; set
+#' solver's message; in a calibration, one failing member therefore ends
+#' the run. With `on_failure = "na"` the realisation becomes an `NA` row,
+#' which the calibration drivers drop from the update and count in the
+#' `n_failures` of their result. Left at its default, `"na"` also warns
+#' once per evaluation that had a failure, naming the first one; set
 #' `on_failure = "na"` explicitly to drop failures without the warning.
+#' This holds on every evaluation path: serial, a `map_fn`, and forked
+#' workers under `parallel = "multicore"`. Warnings raised during a
+#' successful `deSolve` run, by the solver or by `derivs`, reach the
+#' caller.
 #'
 #' @param derivs Function `function(t, y, theta) -> dydt`, or
 #'   `function(t, y, theta, u) -> dydt` when `drivers` is supplied. The
@@ -112,7 +119,8 @@
 #'   (default, no drivers). It holds a numeric `time` column, strictly
 #'   increasing and covering `times[1]` to `times[length(times)]`, and one
 #'   or more further named numeric columns, one per driver. Values between
-#'   grid points are interpolated linearly; no value is extrapolated.
+#'   grid points are interpolated linearly; outside the grid the end values
+#'   are held constant.
 #' @param on_failure Character. `"na"` (default) records a failed
 #'   realisation as an `NA` row, warning when the argument was left at its
 #'   default; `"stop"` stops on the first failure with an error naming the
@@ -173,10 +181,47 @@ ode_forward_model <- function(derivs,
   warn_on_failure <- missing(on_failure)
   solver <- match.arg(solver)
   on_failure <- match.arg(on_failure)
+  .ode_build(
+    derivs = derivs, y0 = y0, times = times, param_names = param_names,
+    observe = observe, solver = solver, n_steps = n_steps,
+    desolve_method = desolve_method, n_obs = n_obs, drivers = drivers,
+    on_failure = on_failure, warn_on_failure = warn_on_failure, ...
+  )
+}
+
+
+# Internal: the builder behind every ODE template -------------------------
+
+#' Build the ODE forward model shared by the exported templates
+#'
+#' `theta_check(theta_i)` returns `NULL` for a realisation inside the
+#' template's parameter domain and a sentence naming the offending
+#' parameters otherwise. `theta_map(theta_i)` maps the calibrated vector to
+#' the one the equations use (for example `exp` on a log scale). Both are
+#' optional.
+#'
+#' @noRd
+#' @keywords internal
+.ode_build <- function(derivs,
+                       y0,
+                       times,
+                       param_names,
+                       observe,
+                       solver,
+                       n_steps,
+                       desolve_method,
+                       n_obs,
+                       drivers,
+                       on_failure,
+                       warn_on_failure,
+                       theta_check = NULL,
+                       theta_map = NULL,
+                       ...) {
   .check_ode_inputs(derivs, y0, times, observe, n_steps, solver)
 
   times       <- as.numeric(times)
   param_names <- as.character(param_names)
+  n_steps     <- as.integer(n_steps)
   if (is.null(observe)) observe <- .ode_default_observe
 
   # Driver series: bind the interpolant into a three-argument right-hand
@@ -189,29 +234,38 @@ ode_forward_model <- function(derivs,
   }
 
   # Build the per-realisation forward map -------------------------------
-  # The closure resolves the initial state (constant or theta-dependent),
-  # integrates with the chosen solver, and applies the observation map. A
-  # failure either stops here, with the parameter vector in the message,
-  # or becomes NULL, which the assembler renders as an NA row.
+  # The closure checks the parameter domain, resolves the initial state
+  # (constant or theta-dependent), integrates with the chosen solver and
+  # applies the observation map. A failure either stops here, with the
+  # parameter vector in the message, or becomes an NA row whose cause
+  # travels with the result as the attribute "failure_reasons".
   fn <- function(theta) {
     if (!is.matrix(theta)) theta <- as.matrix(theta)
-    nreal <- nrow(theta)
-    rows  <- vector("list", nreal)
-    first_failure <- NULL
-    n_failed <- 0L
+    nreal   <- nrow(theta)
+    rows    <- vector("list", nreal)
+    reasons <- rep(NA_character_, nreal)
     for (i in seq_len(nreal)) {
       theta_i <- .ode_named_theta(theta[i, , drop = FALSE], param_names)
+      outside <- if (is.null(theta_check)) NULL else theta_check(theta_i)
+      if (!is.null(outside)) {
+        if (on_failure == "stop") .ode_stop_domain(i, nreal, theta_i, outside)
+        reasons[i] <- outside
+        next
+      }
+      p_i <- if (is.null(theta_map)) theta_i else theta_map(theta_i)
       result <- tryCatch({
-        y0_i <- if (is.function(y0)) as.numeric(y0(theta_i)) else as.numeric(y0)
-        traj <- .ode_integrate(rhs, y0_i, times, theta_i, solver,
-                               as.integer(n_steps), desolve_method)
-        obs  <- as.numeric(observe(traj, theta_i))
+        y0_i <- if (is.function(y0)) as.numeric(y0(p_i)) else as.numeric(y0)
+        traj <- .ode_integrate(rhs, y0_i, times, p_i, solver, n_steps,
+                               desolve_method)
+        obs  <- as.numeric(observe(traj, p_i))
         if (length(obs) == 0L) {
           stop("the observation map returned no values.", call. = FALSE)
         }
         if (!all(is.finite(obs))) {
-          stop(sprintf("the observation map returned a non-finite value (%d in all).",
-                       sum(!is.finite(obs))), call. = FALSE)
+          stop(sprintf(
+            "the observation map returned a non-finite value (%d in all).",
+            sum(!is.finite(obs))
+          ), call. = FALSE)
         }
         obs
       }, error = function(e) .ode_failure(i, nreal, theta_i, e))
@@ -219,28 +273,18 @@ ode_forward_model <- function(derivs,
         rows[[i]] <- result
         next
       }
-      if (on_failure == "stop") stop(result$message, call. = FALSE)
-      n_failed <- n_failed + 1L
-      if (is.null(first_failure)) first_failure <- result$message
+      if (on_failure == "stop") stop(result$condition)
+      reasons[i] <- result$reason
     }
-    if (n_failed > 0L && warn_on_failure) {
-      warning(
-        sprintf(
-          paste0("%d of %d realisations failed and were returned as NA ",
-                 "rows, which the calibration drops. First failure: %s ",
-                 "Set `on_failure = \"stop\"` to stop on a failure, or ",
-                 "`on_failure = \"na\"` to drop failures without this ",
-                 "warning."),
-          n_failed, nreal, first_failure
-        ),
-        call. = FALSE
-      )
-    }
-    .ode_bind_rows(rows, nreal, first_failure)
+    out <- .ode_bind_rows(rows, nreal, n_obs, reasons)
+    attr(out, "failure_reasons") <- reasons
+    out
   }
 
   pesto_forward_model(fn = fn, n_obs = n_obs, param_names = param_names,
-                      on_failure = on_failure, ...)
+                      on_failure = on_failure,
+                      warn_on_failure = warn_on_failure && on_failure == "na",
+                      ...)
 }
 
 
@@ -276,9 +320,12 @@ ode_forward_model <- function(derivs,
 #'   [ode_forward_model()].
 #' @param n_steps Integer. Fixed RK4 sub-steps between observation times
 #'   (default `10L`).
+#' @param on_failure Character. `"na"` (default) or `"stop"`, as in
+#'   [ode_forward_model()]: left at its default, a failed realisation
+#'   becomes an `NA` row and the evaluation warns once.
 #' @param ... Further policy arguments forwarded to
 #'   [pesto_forward_model()] via [ode_forward_model()] (for example
-#'   `on_failure`, `parallel`, `fidelity`).
+#'   `parallel`, `fidelity`).
 #'
 #' @return A [pesto_forward_model()] S7 object with `param_names`
 #'   `c("r", "b_max", "b0")` and `n_obs = length(times) - 1L`.
@@ -301,9 +348,12 @@ ode_forward_model <- function(derivs,
 crop_growth_forward_model <- function(times,
                                       solver = c("rk4", "desolve"),
                                       n_steps = 10L,
+                                      on_failure = c("na", "stop"),
                                       ...) {
-  solver <- match.arg(solver)
-  times  <- as.numeric(times)
+  warn_on_failure <- missing(on_failure)
+  solver     <- match.arg(solver)
+  on_failure <- match.arg(on_failure)
+  times      <- as.numeric(times)
 
   # Logistic dry-matter accumulation. b_max is guarded away from zero so a
   # boundary-hugging realisation cannot divide by zero mid-integration.
@@ -312,7 +362,9 @@ crop_growth_forward_model <- function(times,
     theta[["r"]] * y * (1 - y / b_max)
   }
 
-  ode_forward_model(
+  # on_failure is passed on only when it was set, so that the builder
+  # still sees its default and warns.
+  args <- list(
     derivs      = derivs,
     y0          = function(theta) c(B = theta[["b0"]]),
     times       = times,
@@ -320,9 +372,10 @@ crop_growth_forward_model <- function(times,
     observe     = .ode_default_observe,
     solver      = solver,
     n_steps     = as.integer(n_steps),
-    n_obs       = length(times) - 1L,
-    ...
+    n_obs       = length(times) - 1L
   )
+  if (!warn_on_failure) args$on_failure <- on_failure
+  do.call(ode_forward_model, c(args, list(...)))
 }
 
 
@@ -373,18 +426,32 @@ crop_growth_forward_model <- function(times,
 #' per square metre per day and `d1` in grams per MJ, \eqn{W} is in grams
 #' per square metre.
 #'
-#' A realisation whose integration fails stops the evaluation by default
-#' (`on_failure = "stop"`), with an error that names the parameter vector.
-#' Set `on_failure = "na"` to record such a realisation as an `NA` row
-#' instead.
+#' All seven parameters must be non-negative. On the natural scale
+#' (`scale = "natural"`, the default) a realisation with a negative
+#' parameter is refused with an error of class `pesto_domain_error` that
+#' names the parameter; it is not integrated. The ensemble smoother does
+#' not respect bounds, so an update can move a member below zero. With
+#' `scale = "log"` the calibrated vector holds the logarithms of the seven
+#' parameters, under the same names: the prior ensemble, the posterior
+#' ensemble and any parameter matrix passed to [pesto_evaluate()] are then
+#' on the log scale, and every member maps to a valid parameter vector.
+#' Error messages show the values the calibration holds, so on the log
+#' scale they show logarithms.
+#'
+#' A realisation whose integration fails, or that lies outside the domain,
+#' stops the evaluation by default (`on_failure = "stop"`), with an error
+#' that names the parameter vector. In a calibration this means that one
+#' failing member ends the whole run. Set `on_failure = "na"` to record
+#' such a realisation as an `NA` row instead, which the calibration drops
+#' from the update and counts in `n_failures`.
 #'
 #' @param times Numeric vector of strictly increasing observation times in
 #'   days, length at least two. The first entry is the initial time.
 #' @param drivers A data frame with a numeric `time` column (days) and the
 #'   driver columns `temp` (mean air temperature, degrees C), `radn`
 #'   (incident radiation, non-negative) and `moisture` (soil-moisture
-#'   index between 0 and 1). The `time` column must cover `times`; further
-#'   columns are ignored.
+#'   index between 0 and 1). The `time` column must cover `times`. Other
+#'   columns, of any type (a date, a site name), are ignored.
 #' @param f_temp,s_switch,q_resp,g_rate Functions of one number, or `NULL`
 #'   (default) for the default forms given in Details: the temperature
 #'   response of leaf expansion, the senescence switch on the temperature
@@ -394,9 +461,12 @@ crop_growth_forward_model <- function(times,
 #'   [ode_forward_model()].
 #' @param n_steps Integer. Fixed RK4 sub-steps between observation times
 #'   (default `10L`).
+#' @param scale Character. `"natural"` (default) calibrates the
+#'   parameters as they are; `"log"` calibrates their logarithms. See
+#'   Details.
 #' @param on_failure Character. `"stop"` (default) stops on the first
-#'   realisation whose integration fails; `"na"` records it as an `NA`
-#'   row.
+#'   realisation whose integration fails or that lies outside the domain;
+#'   `"na"` records it as an `NA` row.
 #' @param ... Further policy arguments forwarded to
 #'   [pesto_forward_model()] via [ode_forward_model()] (for example
 #'   `parallel`, `fidelity`, `label`).
@@ -426,6 +496,11 @@ crop_growth_forward_model <- function(times,
 #'                 dimnames = list(NULL, fm@param_names))
 #' out <- pesto_evaluate(fm, truth)
 #' round(matrix(out, ncol = 2L, dimnames = list(NULL, c("L", "W"))), 2)
+#'
+#' # On the log scale the same trajectory comes from log(truth).
+#' fm_log <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 15),
+#'                                          drivers = weather, scale = "log")
+#' all.equal(pesto_evaluate(fm_log, log(truth))[], out[])
 #' @export
 crop_lai_biomass_forward_model <- function(times,
                                            drivers,
@@ -435,11 +510,14 @@ crop_lai_biomass_forward_model <- function(times,
                                            g_rate = NULL,
                                            solver = c("rk4", "desolve"),
                                            n_steps = 10L,
-                                           on_failure = "stop",
+                                           scale = c("natural", "log"),
+                                           on_failure = c("stop", "na"),
                                            ...) {
-  solver <- match.arg(solver)
-  times  <- as.numeric(times)
-  .check_crop_drivers(drivers)
+  solver     <- match.arg(solver)
+  scale      <- match.arg(scale)
+  on_failure <- match.arg(on_failure)
+  times      <- as.numeric(times)
+  drivers    <- .check_crop_drivers(drivers)
   f_temp   <- .crop_response(f_temp, .crop_f_temp, "f_temp")
   s_switch <- .crop_response(s_switch, .crop_s_switch, "s_switch")
   q_resp   <- .crop_response(q_resp, .crop_q_resp, "q_resp")
@@ -467,17 +545,23 @@ crop_lai_biomass_forward_model <- function(times,
     c(traj[-1L, 1L], traj[-1L, 2L])
   }
 
-  ode_forward_model(
-    derivs      = derivs,
-    y0          = function(theta) c(L = theta[["l0"]], W = theta[["w0"]], I = 0),
-    times       = times,
-    param_names = c("c1", "c2", "c3", "d1", "d2", "l0", "w0"),
-    observe     = observe_lai_biomass,
-    solver      = solver,
-    n_steps     = as.integer(n_steps),
-    n_obs       = 2L * (length(times) - 1L),
-    drivers     = drivers,
-    on_failure  = on_failure,
+  .ode_build(
+    derivs          = derivs,
+    y0              = function(theta) {
+      c(L = theta[["l0"]], W = theta[["w0"]], I = 0)
+    },
+    times           = times,
+    param_names     = c("c1", "c2", "c3", "d1", "d2", "l0", "w0"),
+    observe         = observe_lai_biomass,
+    solver          = solver,
+    n_steps         = n_steps,
+    desolve_method  = "lsoda",
+    n_obs           = 2L * (length(times) - 1L),
+    drivers         = drivers,
+    on_failure      = on_failure,
+    warn_on_failure = FALSE,
+    theta_check     = if (scale == "natural") .crop_check_domain,
+    theta_map       = if (scale == "log") exp,
     ...
   )
 }
@@ -518,6 +602,9 @@ crop_lai_biomass_forward_model <- function(times,
 #'   [ode_forward_model()].
 #' @param n_steps Integer. Fixed RK4 sub-steps between observation times
 #'   (default `10L`).
+#' @param on_failure Character. `"na"` (default) or `"stop"`, as in
+#'   [ode_forward_model()]: left at its default, a failed realisation
+#'   becomes an `NA` row and the evaluation warns once.
 #' @param ... Further policy arguments forwarded to
 #'   [pesto_forward_model()] via [ode_forward_model()].
 #'
@@ -543,9 +630,12 @@ seir_forward_model <- function(times,
                                i0 = 1,
                                solver = c("rk4", "desolve"),
                                n_steps = 10L,
+                               on_failure = c("na", "stop"),
                                ...) {
-  solver <- match.arg(solver)
-  times  <- as.numeric(times)
+  warn_on_failure <- missing(on_failure)
+  solver     <- match.arg(solver)
+  on_failure <- match.arg(on_failure)
+  times      <- as.numeric(times)
   .assert_positive_scalar(n_pop, "n_pop")
   .assert_positive_scalar(i0, "i0")
   if (i0 >= n_pop) {
@@ -573,7 +663,9 @@ seir_forward_model <- function(times,
     traj[-1L, 3L]
   }
 
-  ode_forward_model(
+  # on_failure is passed on only when it was set, so that the builder
+  # still sees its default and warns.
+  args <- list(
     derivs      = derivs,
     y0          = c(S = n_pop - i0, E = 0, I = i0, R = 0),
     times       = times,
@@ -581,9 +673,10 @@ seir_forward_model <- function(times,
     observe     = observe_infectious,
     solver      = solver,
     n_steps     = as.integer(n_steps),
-    n_obs       = length(times) - 1L,
-    ...
+    n_obs       = length(times) - 1L
   )
+  if (!warn_on_failure) args$on_failure <- on_failure
+  do.call(ode_forward_model, c(args, list(...)))
 }
 
 
@@ -690,6 +783,8 @@ seir_forward_model <- function(times,
 #' Build the linear interpolant of a validated driver table
 #'
 #' Returns `function(t) -> named numeric`, the driver values at `t`.
+#' Outside the grid the end values are held: the time is clamped to the
+#' grid, so no value the series does not hold is returned.
 #'
 #' @noRd
 #' @keywords internal
@@ -698,7 +793,10 @@ seir_forward_model <- function(times,
   values <- drv$values
   slopes <- diff(values) / diff(grid)
   driver_names <- colnames(values)
+  t_first <- grid[1L]
+  t_last  <- grid[length(grid)]
   function(t) {
+    t <- min(max(t, t_first), t_last)
     i <- findInterval(t, grid, rightmost.closed = TRUE, all.inside = TRUE)
     u <- values[i, , drop = TRUE] + (t - grid[i]) * slopes[i, , drop = TRUE]
     names(u) <- driver_names
@@ -728,6 +826,9 @@ seir_forward_model <- function(times,
 
 #' Check the driver columns the leaf-area and biomass template needs
 #'
+#' Returns a data frame of the four columns the template uses; any other
+#' column is dropped here, whatever its type.
+#'
 #' @noRd
 #' @keywords internal
 .check_crop_drivers <- function(drivers) {
@@ -752,7 +853,26 @@ seir_forward_model <- function(times,
   if (is.numeric(radn) && any(radn < 0, na.rm = TRUE)) {
     stop("`drivers$radn` must be non-negative.", call. = FALSE)
   }
-  invisible(TRUE)
+  drivers[, needed, drop = FALSE]
+}
+
+
+#' Domain of the leaf-area and biomass template: all parameters >= 0
+#'
+#' Returns `NULL` inside the domain, otherwise the sentence the domain
+#' error carries.
+#'
+#' @noRd
+#' @keywords internal
+.crop_check_domain <- function(theta) {
+  outside <- !(theta >= 0)
+  if (!any(outside)) return(NULL)
+  sprintf(
+    paste0("%s, but the seven parameters of ",
+           "crop_lai_biomass_forward_model() must be non-negative. ",
+           "Calibrate with scale = \"log\", on which every member is valid."),
+    .fm_theta_text(theta[outside])
+  )
 }
 
 
@@ -870,8 +990,9 @@ seir_forward_model <- function(times,
       y <- y + (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
       t <- t + h
       if (!all(is.finite(y))) {
-        stop(sprintf("the RK4 integration reached a non-finite state at t = %g.",
-                     t), call. = FALSE)
+        stop(sprintf(
+          "the RK4 integration reached a non-finite state at t = %g.", t
+        ), call. = FALSE)
       }
     }
     traj[k + 1L, ] <- y
@@ -894,7 +1015,8 @@ seir_forward_model <- function(times,
   }
   # deSolve reports trouble as warnings and returns the rows it reached;
   # both are collected so a short run is a failure with the solver's words.
-  solver_warnings <- character(0)
+  # After a successful run the collected warnings are raised again.
+  solver_warnings <- list()
   out <- withCallingHandlers(
     deSolve::ode(
       y      = y0,
@@ -904,10 +1026,11 @@ seir_forward_model <- function(times,
       method = desolve_method
     ),
     warning = function(w) {
-      solver_warnings <<- c(solver_warnings, conditionMessage(w))
+      solver_warnings[[length(solver_warnings) + 1L]] <<- w
       invokeRestart("muffleWarning")
     }
   )
+  warning_text <- vapply(solver_warnings, conditionMessage, character(1L))
   istate <- attr(out, "istate")
   short_run <- nrow(out) != length(times)
   row_bad <- which(!is.finite(rowSums(out)))
@@ -920,8 +1043,8 @@ seir_forward_model <- function(times,
         if (not_finite) "reached a non-finite state" else "stopped",
         if (not_finite) out[row_bad[1L], 1L] else out[nrow(out), 1L],
         times[length(times)],
-        if (length(solver_warnings) > 0L) {
-          paste(unique(solver_warnings), collapse = " ")
+        if (length(warning_text) > 0L) {
+          paste(unique(warning_text), collapse = " ")
         } else {
           "no message."
         }
@@ -929,6 +1052,7 @@ seir_forward_model <- function(times,
       call. = FALSE
     )
   }
+  for (w in solver_warnings[!duplicated(warning_text)]) warning(w)
   # deSolve returns a matrix whose first column is time; drop it to match
   # the RK4 path's (n_time x n_state) state-only trajectory.
   state <- out[, -1L, drop = FALSE]
@@ -938,25 +1062,52 @@ seir_forward_model <- function(times,
 
 # Internal: describe one failed realisation -----------------------------
 
-#' Record a failed realisation with its parameter vector and the message
+#' Record a failed realisation with its parameter vector and the cause
 #'
-#' Returns a `pesto_ode_failure` list whose `message` names the
-#' realisation, its parameter vector and the condition's message.
+#' Returns a `pesto_ode_failure` list: `reason`, the condition's message,
+#' and `condition`, an error of class `pesto_integration_error` whose
+#' message names the realisation, its parameter vector and the reason. The
+#' condition also carries `reason`, so a per-row evaluation can report the
+#' cause without repeating the parameter vector.
 #'
 #' @noRd
 #' @keywords internal
 .ode_failure <- function(i, nreal, theta_i, condition) {
-  values_txt <- vapply(theta_i, function(v) format(signif(v, 6L)),
-                       character(1L))
-  theta_txt <- paste(sprintf("%s = %s", names(theta_i), values_txt),
-                     collapse = ", ")
+  reason <- conditionMessage(condition)
+  msg <- sprintf(
+    "ODE integration failed for realisation %d of %d at theta = (%s): %s",
+    i, nreal, .fm_theta_text(theta_i), reason
+  )
   structure(
-    list(message = sprintf(
-      "ODE integration failed for realisation %d of %d at theta = (%s): %s",
-      i, nreal, theta_txt, conditionMessage(condition)
-    )),
+    list(
+      reason    = reason,
+      condition = structure(
+        class = c("pesto_integration_error", "error", "condition"),
+        list(message = msg, call = NULL, reason = reason)
+      )
+    ),
     class = "pesto_ode_failure"
   )
+}
+
+
+#' Stop on a realisation outside the template's parameter domain
+#'
+#' Raises an error of class `pesto_domain_error`, distinct from an
+#' integration failure; `outside` is the template's sentence naming the
+#' offending parameters.
+#'
+#' @noRd
+#' @keywords internal
+.ode_stop_domain <- function(i, nreal, theta_i, outside) {
+  msg <- sprintf(
+    "parameter outside the domain for realisation %d of %d at theta = (%s): %s",
+    i, nreal, .fm_theta_text(theta_i), outside
+  )
+  stop(structure(
+    class = c("pesto_domain_error", "error", "condition"),
+    list(message = msg, call = NULL, reason = outside)
+  ))
 }
 
 
@@ -976,25 +1127,30 @@ seir_forward_model <- function(times,
 #' Bind ODE per-realisation observation vectors into a result matrix
 #'
 #' Mirrors the apsimx adapter's assembler: the observation width is the
-#' longest successful realisation; a realisation that failed (`NULL`) or
-#' returned the wrong width becomes an `NA` row.
+#' longest successful realisation, or the declared `n_obs` when none
+#' succeeded; a realisation that failed (`NULL`) or returned the wrong
+#' width becomes an `NA` row.
 #'
 #' @noRd
 #' @keywords internal
-.ode_bind_rows <- function(rows, nreal, first_failure = NULL) {
+.ode_bind_rows <- function(rows, nreal, n_obs, reasons) {
   widths <- vapply(rows,
                    function(v) if (is.null(v)) 0L else length(v),
                    integer(1L))
   nobs <- max(c(0L, widths))
+  if (nobs == 0L && !is.na(n_obs)) nobs <- as.integer(n_obs)
   if (nobs == 0L) {
-    stop(
-      paste(
-        "ode_forward_model: no realisation produced a usable output vector.",
-        if (is.null(first_failure)) "" else paste("First failure:",
-                                                    first_failure)
-      ),
-      call. = FALSE
-    )
+    first <- reasons[!is.na(reasons)][1L]
+    stop(structure(
+      class = c("pesto_integration_error", "error", "condition"),
+      list(
+        message = paste(
+          "ode_forward_model: no realisation produced a usable output",
+          "vector. First failure:", first
+        ),
+        call = NULL, reason = first
+      )
+    ))
   }
   out <- matrix(NA_real_, nrow = nreal, ncol = nobs)
   for (i in seq_len(nreal)) {

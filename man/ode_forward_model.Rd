@@ -60,7 +60,8 @@ Larger values trade speed for integration accuracy.}
 (default, no drivers). It holds a numeric \code{time} column, strictly
 increasing and covering \code{times[1]} to \code{times[length(times)]}, and one
 or more further named numeric columns, one per driver. Values between
-grid points are interpolated linearly; no value is extrapolated.}
+grid points are interpolated linearly; outside the grid the end values
+are held constant.}
 
 \item{on_failure}{Character. \code{"na"} (default) records a failed
 realisation as an \code{NA} row, warning when the argument was left at its
@@ -114,10 +115,12 @@ column per driver. When \code{drivers} is supplied, \code{derivs} takes a fourth
 argument, \verb{function(t, y, theta, u) -> dydt}, where \code{u} is the named
 numeric vector of driver values at time \code{t}, interpolated linearly
 between the grid points of \code{drivers}. Both solvers see the same
-interpolant. The RK4 solver is most accurate when its sub-steps fall on
-the driver grid (for a daily grid and observations every ten days, the
-default \code{n_steps = 10L} does this), because the interpolant has a kink
-at every grid point.
+interpolant. Outside the grid the first and last values are held
+constant; this matters for \code{deSolve}, which can evaluate the right-hand
+side slightly beyond the last time. The RK4 solver is most accurate
+when its sub-steps fall on the driver grid (for a daily grid and
+observations every ten days, the default \code{n_steps = 10L} does this),
+because the interpolant has a kink at every grid point.
 
 Two integrators are available. The default \code{solver = "rk4"} is a
 self-contained classical fourth-order Runge-Kutta with \code{n_steps}
@@ -133,11 +136,16 @@ A realisation fails when its integration errors, when the state or the
 observation becomes non-finite, or when \code{deSolve} stops before the last
 time. With \code{on_failure = "stop"} the first failure stops the evaluation
 with an error naming the realisation, its parameter vector and the
-solver's message. With \code{on_failure = "na"} the realisation becomes an
-\code{NA} row, which the calibration drivers drop from the update and count
-in the \code{n_failures} of their result. Left at its default, \code{"na"} also
-warns once per evaluation that had a failure, naming the first one; set
+solver's message; in a calibration, one failing member therefore ends
+the run. With \code{on_failure = "na"} the realisation becomes an \code{NA} row,
+which the calibration drivers drop from the update and count in the
+\code{n_failures} of their result. Left at its default, \code{"na"} also warns
+once per evaluation that had a failure, naming the first one; set
 \code{on_failure = "na"} explicitly to drop failures without the warning.
+This holds on every evaluation path: serial, a \code{map_fn}, and forked
+workers under \code{parallel = "multicore"}. Warnings raised during a
+successful \code{deSolve} run, by the solver or by \code{derivs}, reach the
+caller.
 }
 \examples{
 # Exponential decay dy/dt = -k y, observed at five times. Calibrate k.

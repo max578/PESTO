@@ -70,6 +70,20 @@
 #'   zero-success case).
 #' @param fidelity Integer. Fidelity level tag (default `0L`).
 #' @param label Character. Optional human label carried into diagnostics.
+#' @param warn_on_failure Logical. When `TRUE` and `on_failure = "na"`,
+#'   an evaluation that had a failed realisation warns once, naming the
+#'   count, the first failing realisation, its parameter vector and the
+#'   cause. Default `FALSE`. The ODE templates set it when their own
+#'   `on_failure` is left at its default.
+#'
+#' @section Failures:
+#' A realisation fails when `fn` raises an error for it, or returns a
+#' missing, non-finite or wrongly sized row. Under `on_failure = "stop"`
+#' the error names the first failing realisation, its parameter vector and
+#' the cause, on every evaluation path (bulk, per row, `map_fn` and
+#' forked workers). A forward map can supply the cause of an `NA` row it
+#' returns itself through an attribute `"failure_reasons"`: a character
+#' vector with one entry per row, `NA` where the row succeeded.
 #'
 #' @return A `pesto_forward_model` S7 object.
 #' @seealso [pesto_evaluate()] to evaluate one; [as_forward_model()] to
@@ -107,14 +121,15 @@ pesto_forward_model <- S7::new_class(
     max_fail_frac = S7::new_property(S7::class_numeric, default = 1),
     fidelity      = S7::new_property(S7::class_integer, default = 0L),
     label         = S7::new_property(S7::class_character,
-                                     default = NA_character_)
+                                     default = NA_character_),
+    warn_on_failure = S7::new_property(S7::class_logical, default = FALSE)
   ),
   constructor = function(fn, n_obs = NA_integer_,
                          param_names = character(0),
                          on_failure = "na", parallel = "serial",
                          n_cores = NA_integer_, map_fn = NULL,
                          max_fail_frac = 1, fidelity = 0L,
-                         label = NA_character_) {
+                         label = NA_character_, warn_on_failure = FALSE) {
     # Coerce the integer-valued fields so callers can pass plain numeric
     # literals (`n_obs = 6`) without tripping S7's strict integer class.
     S7::new_object(
@@ -128,7 +143,8 @@ pesto_forward_model <- S7::new_class(
       map_fn        = map_fn,
       max_fail_frac = as.numeric(max_fail_frac),
       fidelity      = as.integer(fidelity),
-      label         = as.character(label)
+      label         = as.character(label),
+      warn_on_failure = warn_on_failure
     )
   },
   validator = function(self) {
@@ -166,6 +182,9 @@ pesto_forward_model <- S7::new_class(
     if (length(self@fidelity) != 1L || is.na(self@fidelity) ||
         self@fidelity < 0L) {
       errs <- c(errs, "`fidelity` must be a single non-negative integer")
+    }
+    if (length(self@warn_on_failure) != 1L || is.na(self@warn_on_failure)) {
+      errs <- c(errs, "`warn_on_failure` must be TRUE or FALSE")
     }
 
     if (length(errs) == 0L) NULL else paste(errs, collapse = "; ")
@@ -276,7 +295,8 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
 
 
 # Core evaluation engine. Returns nreal x nobs with "n_failures" and
-# "fail_idx" attributes; enforces on_failure + max_fail_frac.
+# "fail_idx" attributes; enforces on_failure + max_fail_frac, and warns
+# once per evaluation when the model asks for it.
 .fm_eval_matrix <- function(model, theta) {
   nreal <- nrow(theta)
   use_per_row <- !is.null(model@map_fn) || model@parallel != "serial"
@@ -286,22 +306,28 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
   } else {
     out <- .fm_eval_bulk(model, theta, nreal)
   }
+  reasons <- attr(out, "failure_reasons")
+  domain  <- attr(out, "failure_domain")
+  attr(out, "failure_reasons") <- NULL
+  attr(out, "failure_domain")  <- NULL
 
   # Failure accounting + policy enforcement ---------------------------
   fail_idx <- which(!stats::complete.cases(out))
   n_fail   <- length(fail_idx)
+  first_failure <- if (n_fail > 0L) {
+    .fm_failure_text(fail_idx[1L], nreal, theta, reasons)
+  }
 
   if (model@on_failure == "stop" && n_fail > 0L) {
-    stop(
-      sprintf(
-        paste0(
-          "forward model returned NA for %d of %d realisations ",
-          "(on_failure = \"stop\")."
-        ),
-        n_fail, nreal
+    msg <- sprintf(
+      paste0(
+        "forward model returned NA for %d of %d realisations ",
+        "(on_failure = \"stop\"). First failure: %s"
       ),
-      call. = FALSE
+      n_fail, nreal, first_failure
     )
+    if (isTRUE(domain[fail_idx[1L]])) .fm_stop_domain(msg)
+    stop(msg, call. = FALSE)
   }
   if (n_fail / nreal > model@max_fail_frac) {
     stop(
@@ -311,6 +337,19 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
           "exceeding max_fail_frac = %.2f."
         ),
         n_fail, nreal, 100 * n_fail / nreal, model@max_fail_frac
+      ),
+      call. = FALSE
+    )
+  }
+  if (n_fail > 0L && model@warn_on_failure) {
+    warning(
+      sprintf(
+        paste0("%d of %d realisations failed and were returned as NA ",
+               "rows, which the calibration drops. First failure: %s ",
+               "Set `on_failure = \"stop\"` to stop on a failure, or ",
+               "`on_failure = \"na\"` to drop failures without this ",
+               "warning."),
+        n_fail, nreal, first_failure
       ),
       call. = FALSE
     )
@@ -325,9 +364,22 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
 # Fast path: one bulk call, serial per-row fallback on bulk error.
 .fm_eval_bulk <- function(model, theta, nreal) {
   bulk <- tryCatch(
-    .fm_shape_bulk(model@fn(theta), model, nreal),
+    {
+      r <- model@fn(theta)
+      reasons <- attr(r, "failure_reasons")
+      r <- .fm_shape_bulk(r, model, nreal)
+      attr(r, "failure_reasons") <- if (length(reasons) == nreal) reasons
+      r
+    },
     error = function(e) {
       if (model@on_failure == "stop") {
+        # The template's named conditions keep their class.
+        if (inherits(e, c("pesto_domain_error", "pesto_integration_error"))) {
+          e$message <- sprintf("forward model failed: %s",
+                               conditionMessage(e))
+          e$call <- NULL
+          stop(e)
+        }
         stop(
           sprintf("forward model failed: %s", conditionMessage(e)),
           call. = FALSE
@@ -375,21 +427,76 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
 }
 
 
-# Evaluate a single realisation; return a length-nobs vector or NAs.
+# Evaluate a single realisation. Returns list(value, reason, domain): the
+# length-nobs vector, or NULL with the cause of the failure, so the cause
+# travels back from a worker process with the result.
 .fm_eval_one <- function(fn, theta_row, nobs) {
   tryCatch(
     {
       x <- fn(theta_row)
+      own_reason <- attr(x, "failure_reasons")
       if (!is.matrix(x)) x <- matrix(as.numeric(x), nrow = 1L)
       v <- as.numeric(x[1L, ])
-      if (length(v) != nobs || !all(is.finite(v))) {
-        rep(NA_real_, nobs)
+      if (length(v) != nobs) {
+        .fm_row_failure(sprintf(
+          "the forward model returned %d values; %d were expected.",
+          length(v), nobs
+        ))
+      } else if (!all(is.finite(v))) {
+        .fm_row_failure(
+          if (length(own_reason) >= 1L && !is.na(own_reason[1L])) {
+            own_reason[1L]
+          } else {
+            NA_character_
+          }
+        )
       } else {
-        v
+        list(value = v, reason = NA_character_, domain = FALSE)
       }
     },
-    error = function(e) rep(NA_real_, nobs)
+    error = function(e) {
+      reason <- if (is.character(e$reason)) e$reason else conditionMessage(e)
+      .fm_row_failure(reason, domain = inherits(e, "pesto_domain_error"))
+    }
   )
+}
+
+
+# One failed row as .fm_eval_one returns it.
+.fm_row_failure <- function(reason, domain = FALSE) {
+  list(value = NULL, reason = reason, domain = domain)
+}
+
+
+# Describe one failed realisation: its index, parameter vector and cause.
+.fm_failure_text <- function(i, nreal, theta, reasons) {
+  reason <- if (is.null(reasons) || is.na(reasons[i])) {
+    "the forward model returned a missing or non-finite value."
+  } else {
+    reasons[i]
+  }
+  theta_i <- as.numeric(theta[i, ])
+  names(theta_i) <- colnames(theta)
+  sprintf("realisation %d of %d at theta = (%s): %s", i, nreal,
+          .fm_theta_text(theta_i), reason)
+}
+
+
+# Format a parameter vector as "a = 1, b = 2" (six significant digits).
+.fm_theta_text <- function(v) {
+  nm <- names(v)
+  if (is.null(nm)) nm <- paste0("par", seq_along(v))
+  values_txt <- vapply(v, function(x) format(signif(x, 6L)), character(1L))
+  paste(sprintf("%s = %s", nm, values_txt), collapse = ", ")
+}
+
+
+# Raise the domain error of a template, keeping its class.
+.fm_stop_domain <- function(msg) {
+  stop(structure(
+    class = c("pesto_domain_error", "error", "condition"),
+    list(message = msg, call = NULL)
+  ))
 }
 
 
@@ -448,15 +555,26 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
 }
 
 
-# Bind a list of length-nobs vectors into an nreal x nobs matrix,
-# substituting NA rows for malformed entries.
+# Bind the per-row results of .fm_eval_one() into an nreal x nobs matrix,
+# with NA rows for failures and their causes as attributes. A result that
+# is not a list (a worker that died, say) is a failure too.
 .fm_bind_rows <- function(rows, nreal, nobs) {
   out <- matrix(NA_real_, nrow = nreal, ncol = nobs)
+  reasons <- rep(NA_character_, nreal)
+  domain  <- logical(nreal)
   for (i in seq_len(nreal)) {
-    v <- rows[[i]]
-    if (!is.null(v) && length(v) == nobs && all(is.finite(v))) {
-      out[i, ] <- as.numeric(v)
+    r <- rows[[i]]
+    if (!is.list(r)) {
+      reasons[i] <- paste("the evaluation returned no result:",
+                          paste(as.character(r), collapse = " "))
+    } else if (is.null(r$value)) {
+      reasons[i] <- r$reason
+      domain[i]  <- isTRUE(r$domain)
+    } else {
+      out[i, ] <- r$value
     }
   }
+  attr(out, "failure_reasons") <- reasons
+  attr(out, "failure_domain")  <- domain
   out
 }

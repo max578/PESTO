@@ -14,7 +14,8 @@ pesto_forward_model(
   map_fn = NULL,
   max_fail_frac = 1,
   fidelity = 0L,
-  label = NA_character_
+  label = NA_character_,
+  warn_on_failure = FALSE
 )
 }
 \arguments{
@@ -49,6 +50,12 @@ zero-success case).}
 \item{fidelity}{Integer. Fidelity level tag (default \code{0L}).}
 
 \item{label}{Character. Optional human label carried into diagnostics.}
+
+\item{warn_on_failure}{Logical. When \code{TRUE} and \code{on_failure = "na"},
+an evaluation that had a failed realisation warns once, naming the
+count, the first failing realisation, its parameter vector and the
+cause. Default \code{FALSE}. The ODE templates set it when their own
+\code{on_failure} is left at its default.}
 }
 \value{
 A \code{pesto_forward_model} S7 object.
@@ -92,6 +99,17 @@ convention; higher = more expensive / higher resolution). A
 single-fidelity model leaves it at \code{0L}. The tag is what
 \code{\link[=pesto_multifidelity_model]{pesto_multifidelity_model()}} uses to order levels and what the
 manifest emitter threads into provenance.
+}
+
+\section{Failures}{
+
+A realisation fails when \code{fn} raises an error for it, or returns a
+missing, non-finite or wrongly sized row. Under \code{on_failure = "stop"}
+the error names the first failing realisation, its parameter vector and
+the cause, on every evaluation path (bulk, per row, \code{map_fn} and
+forked workers). A forward map can supply the cause of an \code{NA} row it
+returns itself through an attribute \code{"failure_reasons"}: a character
+vector with one entry per row, \code{NA} where the row succeeded.
 }
 
 \examples{

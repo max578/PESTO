@@ -13,7 +13,8 @@ crop_lai_biomass_forward_model(
   g_rate = NULL,
   solver = c("rk4", "desolve"),
   n_steps = 10L,
-  on_failure = "stop",
+  scale = c("natural", "log"),
+  on_failure = c("stop", "na"),
   ...
 )
 }
@@ -24,8 +25,8 @@ days, length at least two. The first entry is the initial time.}
 \item{drivers}{A data frame with a numeric \code{time} column (days) and the
 driver columns \code{temp} (mean air temperature, degrees C), \code{radn}
 (incident radiation, non-negative) and \code{moisture} (soil-moisture
-index between 0 and 1). The \code{time} column must cover \code{times}; further
-columns are ignored.}
+index between 0 and 1). The \code{time} column must cover \code{times}. Other
+columns, of any type (a date, a site name), are ignored.}
 
 \item{f_temp, s_switch, q_resp, g_rate}{Functions of one number, or \code{NULL}
 (default) for the default forms given in Details: the temperature
@@ -39,9 +40,13 @@ rate.}
 \item{n_steps}{Integer. Fixed RK4 sub-steps between observation times
 (default \code{10L}).}
 
+\item{scale}{Character. \code{"natural"} (default) calibrates the
+parameters as they are; \code{"log"} calibrates their logarithms. See
+Details.}
+
 \item{on_failure}{Character. \code{"stop"} (default) stops on the first
-realisation whose integration fails; \code{"na"} records it as an \code{NA}
-row.}
+realisation whose integration fails or that lies outside the domain;
+\code{"na"} records it as an \code{NA} row.}
 
 \item{...}{Further policy arguments forwarded to
 \code{\link[=pesto_forward_model]{pesto_forward_model()}} via \code{\link[=ode_forward_model]{ode_forward_model()}} (for example
@@ -100,10 +105,24 @@ followed by \eqn{W} at the same times, so \code{n_obs} is
 per square metre per day and \code{d1} in grams per MJ, \eqn{W} is in grams
 per square metre.
 
-A realisation whose integration fails stops the evaluation by default
-(\code{on_failure = "stop"}), with an error that names the parameter vector.
-Set \code{on_failure = "na"} to record such a realisation as an \code{NA} row
-instead.
+All seven parameters must be non-negative. On the natural scale
+(\code{scale = "natural"}, the default) a realisation with a negative
+parameter is refused with an error of class \code{pesto_domain_error} that
+names the parameter; it is not integrated. The ensemble smoother does
+not respect bounds, so an update can move a member below zero. With
+\code{scale = "log"} the calibrated vector holds the logarithms of the seven
+parameters, under the same names: the prior ensemble, the posterior
+ensemble and any parameter matrix passed to \code{\link[=pesto_evaluate]{pesto_evaluate()}} are then
+on the log scale, and every member maps to a valid parameter vector.
+Error messages show the values the calibration holds, so on the log
+scale they show logarithms.
+
+A realisation whose integration fails, or that lies outside the domain,
+stops the evaluation by default (\code{on_failure = "stop"}), with an error
+that names the parameter vector. In a calibration this means that one
+failing member ends the whole run. Set \code{on_failure = "na"} to record
+such a realisation as an \code{NA} row instead, which the calibration drops
+from the update and counts in \code{n_failures}.
 }
 \examples{
 # A synthetic 150-day season: warming, brightening, moisture falling.
@@ -120,6 +139,11 @@ truth <- matrix(c(0.25, 0.05, 0.08, 1.5, 0.01, 0.05, 5), nrow = 1L,
                 dimnames = list(NULL, fm@param_names))
 out <- pesto_evaluate(fm, truth)
 round(matrix(out, ncol = 2L, dimnames = list(NULL, c("L", "W"))), 2)
+
+# On the log scale the same trajectory comes from log(truth).
+fm_log <- crop_lai_biomass_forward_model(times = seq(0, 150, by = 15),
+                                         drivers = weather, scale = "log")
+all.equal(pesto_evaluate(fm_log, log(truth))[], out[])
 }
 \references{
 Yan, W. & Hunt, L. A. (1999). An equation for modelling the

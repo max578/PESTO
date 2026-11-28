@@ -5,14 +5,21 @@
   `time` column and one column per driver. The derivative function then
   receives the drivers at the current time, interpolated linearly between
   grid points, as a fourth argument, with both the built-in RK4 solver and
-  `deSolve`. Calls without `drivers` are unchanged.
+  `deSolve`. Outside the grid the first and last values are held constant
+  (`deSolve` can evaluate the right-hand side slightly past the last time).
+  Calls without `drivers` are unchanged.
 
 * New `crop_lai_biomass_forward_model()`: a weather-driven crop template
   with two states, leaf area index and above-ground biomass, driven by daily
   temperature, radiation and a soil-moisture index. It calibrates five rates
   and the two starting values; its temperature, senescence, respiration and
-  thermal-time responses have default forms that can be replaced. The
-  single-state `crop_growth_forward_model()` is unchanged.
+  thermal-time responses have default forms that can be replaced. Its
+  seven parameters must be non-negative: a member outside that domain is
+  refused with an error of class `pesto_domain_error` naming the
+  parameter, and `scale = "log"` calibrates the logarithms of the
+  parameters, so that every member is valid. Driver columns it does not
+  use, of any type, are ignored. The single-state
+  `crop_growth_forward_model()` is unchanged.
 
 * A failed integration in the ODE templates is no longer silent. The ODE
   closure used to turn every integration error or non-finite output into an
@@ -20,15 +27,30 @@
   reported only a count. Now `on_failure` is an argument of
   `ode_forward_model()`, and `"stop"` stops at the first failing realisation
   with an error that names it, its parameter vector and the solver's
-  message. `crop_lai_biomass_forward_model()` uses `"stop"` by default. The
-  existing templates keep `"na"` by default and now warn once per
-  evaluation that had a failure; set `on_failure = "na"` explicitly to drop
-  failures without the warning.
+  message; in a calibration one failing member therefore ends the run.
+  `crop_lai_biomass_forward_model()` uses `"stop"` by default. The existing
+  templates keep `"na"` by default and now warn once per evaluation that
+  had a failure; set `on_failure = "na"` explicitly to drop failures
+  without the warning. `on_failure` is now a named argument of
+  `crop_growth_forward_model()` and `seir_forward_model()` too, with the
+  same default.
+
+* Failed realisations are reported the same way on every evaluation path.
+  Under `on_failure = "stop"` the error of a per-row evaluation (a
+  `map_fn`, or forked workers under `parallel = "multicore"`) now names
+  the first failing realisation, its parameter vector and the cause, where
+  it gave only a count; the cause travels back from the worker with the
+  result. The warning of the ODE templates fires once per evaluation on
+  every path (it was repeated per row under a `map_fn` and lost in forked
+  workers). It comes from a new `warn_on_failure` property of
+  `pesto_forward_model()`, `FALSE` by default.
 
 * `deSolve` runs that stop early, or reach a non-finite state, count as
   failures. Before, the template read the matrix `deSolve` returned without
   checking its status, so an early stop could come back as a row of finite
-  but wrong numbers with no failure counted.
+  but wrong numbers with no failure counted. Warnings raised during a
+  successful `deSolve` run, by the solver or by the derivative function,
+  still reach the caller.
 
 * `pesto_ies_callback()` and `pesto_ies_filter()` results carry
   `n_failures`, the number of realisation-level evaluations that returned

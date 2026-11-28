@@ -117,3 +117,21 @@ test_that("multicore evaluation matches serial and is reproducible", {
   expect_equal(a[], b[])                       # stream-reproducible
   expect_equal(a[], pesto_evaluate(serial, theta)[])  # same answer
 })
+
+test_that("per-row evaluation names the failing realisation and its cause", {
+  # Row 2 of 3 errors. On the per-row path the error used to report only a
+  # count; it now carries the parameter vector and the condition's message.
+  fn <- function(theta) {
+    if (theta[1L, "a"] < 0) stop("a must be positive", call. = FALSE)
+    theta
+  }
+  theta <- matrix(c(1, -2, 3, 4, 5, 6), nrow = 3L,
+                  dimnames = list(NULL, c("a", "b")))
+  fm <- pesto_forward_model(fn = fn, n_obs = 2L, param_names = c("a", "b"),
+                            on_failure = "stop", map_fn = lapply)
+  expect_error(
+    pesto_evaluate(fm, theta),
+    paste0("1 of 3 realisations.*realisation 2 of 3 at theta = ",
+           "\\(a = -2, b = 5\\): a must be positive")
+  )
+})

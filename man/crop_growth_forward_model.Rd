@@ -8,6 +8,7 @@ crop_growth_forward_model(
   times,
   solver = c("rk4", "desolve"),
   n_steps = 10L,
+  on_failure = c("na", "stop"),
   ...
 )
 }
@@ -23,9 +24,13 @@ every later entry.}
 \item{n_steps}{Integer. Fixed RK4 sub-steps between observation times
 (default \code{10L}).}
 
+\item{on_failure}{Character. \code{"na"} (default) or \code{"stop"}, as in
+\code{\link[=ode_forward_model]{ode_forward_model()}}: left at its default, a failed realisation
+becomes an \code{NA} row and the evaluation warns once.}
+
 \item{...}{Further policy arguments forwarded to
 \code{\link[=pesto_forward_model]{pesto_forward_model()}} via \code{\link[=ode_forward_model]{ode_forward_model()}} (for example
-\code{on_failure}, \code{parallel}, \code{fidelity}).}
+\code{parallel}, \code{fidelity}).}
 }
 \value{
 A \code{\link[=pesto_forward_model]{pesto_forward_model()}} S7 object with \code{param_names}
