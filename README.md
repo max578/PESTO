@@ -284,7 +284,7 @@ citation("PESTO")
 ```
 
 > Moldovan, M. (2026). PESTO: Parameter ESTimation Optimised. R package
-> version 0.11.1.9000. <https://github.com/max578/PESTO>
+> version 0.12.0. <https://github.com/max578/PESTO>
 
 ## Acknowledgements
 

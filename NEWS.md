@@ -1,4 +1,4 @@
-# PESTO (development version)
+# PESTO 0.12.0
 
 * `ode_forward_model()` takes driver series (weather, irrigation, a
   management schedule) through a new `drivers` argument: a table with a
