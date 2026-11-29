@@ -78,6 +78,8 @@ IES driver as typed forward-model objects.
   : Forward Model from a System of Ordinary Differential Equations
 - [`crop_growth_forward_model()`](https://max578.github.io/PESTO/reference/crop_growth_forward_model.md)
   : Crop-Growth Forward Model (Logistic / Expolinear Biomass)
+- [`crop_lai_biomass_forward_model()`](https://max578.github.io/PESTO/reference/crop_lai_biomass_forward_model.md)
+  : Weather-Driven Leaf-Area and Biomass Forward Model
 - [`seir_forward_model()`](https://max578.github.io/PESTO/reference/seir_forward_model.md)
   : SEIR Compartmental Forward Model
 

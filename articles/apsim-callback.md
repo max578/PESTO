@@ -642,7 +642,8 @@ biomass series.
 ``` r
 
 times <- seq(0, 120, by = 15)
-crop <- crop_growth_forward_model(times = times)
+# Realisations the smoother pushes out of range become NA rows.
+crop <- crop_growth_forward_model(times = times, on_failure = "na")
 
 # Simulate a biomass series at a known parameter, then add field noise.
 theta_crop <- c(r = 0.06, b_max = 1400, b0 = 20)
@@ -711,7 +712,160 @@ round(c(R0_truth = r0_truth, R0_posterior = r0_post), 2)
 #>         6.00         6.02
 ```
 
-Because both templates return a
+A crop responds to its weather, so a crop equation usually needs inputs
+that change through the season.
+[`ode_forward_model()`](https://max578.github.io/PESTO/reference/ode_forward_model.md)
+takes them as `drivers`: a table with a `time` column and one column per
+driver. The derivative function then has a fourth argument, the drivers
+at the current time, interpolated linearly between the grid points. Here
+the relative growth rate of the logistic curve scales with a daily
+temperature series.
+
+``` r
+
+season <- 0:120
+weather <- data.frame(
+  time = season,
+  temp = 14 + 6 * sin(2 * pi * (season - 30) / 240)
+)
+
+driven <- ode_forward_model(
+  derivs = function(t, y, theta, u) {
+    theta[["r"]] * u[["temp"]] / 20 * y * (1 - y / theta[["b_max"]])
+  },
+  y0          = function(theta) c(B = theta[["b0"]]),
+  times       = times,
+  param_names = c("r", "b_max", "b0"),
+  drivers     = weather
+)
+biomass_driven <- as.numeric(pesto_evaluate(
+  driven, matrix(theta_crop, nrow = 1L,
+                 dimnames = list(NULL, names(theta_crop)))
+))
+round(rbind(constant = biomass, driven = biomass_driven))
+#>          [,1] [,2] [,3] [,4] [,5] [,6] [,7] [,8]
+#> constant   48  113  248  485  793 1067 1243 1331
+#> driven     32   56  107  214  416  711 1003 1198
+```
+
+The series stays below 20 degrees for most of the season, so the driven
+curve grows more slowly at first and lags the constant-rate curve to the
+end. With daily drivers and observations every 15 days, the default
+`n_steps = 10L` puts some of the solver’s sub-steps between grid points;
+a multiple of 15 puts all of them on the grid, which is where the scheme
+is most accurate.
+
+[`crop_lai_biomass_forward_model()`](https://max578.github.io/PESTO/reference/crop_lai_biomass_forward_model.md)
+is a weather-driven crop template with two states, leaf area index L and
+above-ground biomass W:
+
+\frac{\mathrm{d}L}{\mathrm{d}t} = c_1 f_T L M - c_2 f_T L^2 - c_3 s(I)
+L, \qquad \frac{\mathrm{d}W}{\mathrm{d}t} = d_1 R \left(1 - e^{-0.5
+L}\right) M - d_2 q(T) W.
+
+Its drivers are the daily mean temperature T (`temp`), the incident
+radiation R (`radn`) and a soil-moisture index M between 0 and 1
+(`moisture`). The temperature response f_T, the senescence switch s on
+the temperature sum I, and the respiration response q have default forms
+given on the help page, and each can be replaced by a function of one
+number. It observes L and then W at every time after the first, and
+calibrates the five rates and the two starting values.
+
+All seven parameters must be non-negative, but the smoother does not
+know that: an update can move a member below zero, where the equations
+have no meaning. On its natural scale the template refuses such a member
+with an error that names the parameter. With `scale = "log"` the
+calibration works on the logarithms of the parameters instead, so every
+member maps to a valid parameter vector; the prior ensemble, the
+posterior ensemble and any parameter matrix passed to
+[`pesto_evaluate()`](https://max578.github.io/PESTO/reference/pesto_evaluate.md)
+are then logarithms, named `log_c1` to `log_w0` so that they cannot be
+mistaken for natural values. The natural scale is the default, and its
+names are `c1` to `w0`. The fit below uses the log scale, with a prior
+uniform on the logarithm between half and one and a half times a
+reference value.
+
+``` r
+
+day <- 0:150
+weather_season <- data.frame(
+  time     = day,
+  temp     = 10 + 10 * day / 150,
+  radn     = 10 + 8 * day / 150,
+  moisture = 0.9 - 0.4 * day / 150
+)
+times_lw <- seq(0, 150, by = 10)
+crop_lw <- crop_lai_biomass_forward_model(times = times_lw,
+                                          drivers = weather_season,
+                                          scale = "log")
+
+theta_lw <- c(c1 = 0.25, c2 = 0.05, c3 = 0.08, d1 = 1.5, d2 = 0.01,
+              l0 = 0.05, w0 = 5)
+crop_lw@param_names
+#> [1] "log_c1" "log_c2" "log_c3" "log_d1" "log_d2" "log_l0" "log_w0"
+n_lw <- length(times_lw) - 1L
+sd_lw <- c(rep(0.1, n_lw), rep(10, n_lw))
+y_lw <- as.numeric(pesto_evaluate(
+  crop_lw,
+  matrix(log(theta_lw), nrow = 1L, dimnames = list(NULL, crop_lw@param_names))
+)) + rnorm(2L * n_lw, sd = sd_lw)
+names(y_lw) <- c(paste0("L", times_lw[-1L]), paste0("W", times_lw[-1L]))
+
+prior_lw <- vapply(theta_lw,
+                   function(p) runif(100L, log(0.5 * p), log(1.5 * p)),
+                   numeric(100L))
+colnames(prior_lw) <- crop_lw@param_names
+fit_lw <- pesto_ies_callback(crop_lw, prior_lw, y_lw, obs_sd = sd_lw,
+                             noptmax = 6L, seed = 42L, verbose = FALSE)
+# Back to the natural scale for the table.
+post_lw <- exp(as.matrix(fit_lw$par_ensemble[, -1L])[, crop_lw@param_names])
+```
+
+| Parameter | Truth | Prior mean | Posterior mean | Posterior SD |
+|:----------|------:|-----------:|---------------:|-------------:|
+| c1        |  0.25 |      0.229 |          0.258 |        0.012 |
+| c2        |  0.05 |      0.044 |          0.053 |        0.004 |
+| c3        |  0.08 |      0.075 |          0.081 |        0.004 |
+| d1        |  1.50 |      1.314 |          1.469 |        0.043 |
+| d2        |  0.01 |      0.009 |          0.009 |        0.001 |
+| l0        |  0.05 |      0.047 |          0.049 |        0.008 |
+| w0        |  5.00 |      4.499 |          4.686 |        1.437 |
+
+Recovery of the leaf-area and biomass parameters from 15 noisy
+measurements of each state. {.table}
+
+The table reports natural values under the natural names, after
+[`exp()`](https://rdrr.io/r/base/Log.html). The five rates are recovered
+closely. The two starting values are weakly identified at these noise
+levels. Over 20 simulated data sets of this design on the natural scale,
+the median relative error of the posterior mean of the starting biomass
+`w0` was 0.149, against 0.155 for the prior mean alone: at about 5 grams
+per square metre it sits below the measurement error of 10, so the data
+add almost nothing. The starting leaf area `l0` was recovered only
+loosely, with a median relative error of 0.085, and 0.118 on the log
+scale with a wide prior. Fix both at measured values where they are
+known, or give them an informative prior.
+
+The design here is a single synthetic season, and so is the two-level
+example of the case study `driven_ode_under_apsim.R` (in
+`system.file("case_studies", package = "PESTO")`), where the template,
+fitted to one season of the APSIM Wheat example, is the cheap level
+beneath APSIM. Neither shows that the template reproduces APSIM across
+seasons. A held-out test against APSIM did not: with one parameter
+vector fitted to 14 seasons of that example, the efficiency of daily
+biomass on 9 held-out seasons was 0.703 against a bound of 0.80, and of
+daily leaf area index 0.444 against 0.50. Driven by another season’s
+weather, the fitted model scored slightly better, so it barely varies
+between years.
+
+This template stops at the first realisation whose integration fails,
+with an error that names its parameter vector and the solver’s message,
+so a calibration cannot lose members without saying so; one failing
+member ends the whole run. Pass `on_failure = "na"` to record such
+realisations as rows of missing values instead; the result’s
+`n_failures` then counts them.
+
+Because every template returns a
 [`pesto_forward_model()`](https://max578.github.io/PESTO/reference/pesto_forward_model.md),
 the coarse and fine fidelity trick from the previous section applies
 verbatim: build one template at a coarse `n_steps` and one at a fine
@@ -915,13 +1069,13 @@ or binary is used. Package versions follow.
 ``` r
 
 sessionInfo()
-#> R version 4.6.1 (2026-06-24)
+#> R version 4.6.2 (2026-10-29)
 #> Platform: x86_64-pc-linux-gnu
-#> Running under: Ubuntu 24.04.5 LTS
+#> Running under: Ubuntu 26.04.1 LTS
 #> 
 #> Matrix products: default
 #> BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-#> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+#> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
 #> 
 #> locale:
 #>  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
@@ -936,23 +1090,23 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.11.1.9000
+#> [1] PESTO_0.12.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] bit_4.6.0           gtable_0.3.6        jsonlite_2.0.0     
-#>  [4] compiler_4.6.1      Rcpp_1.1.2          xml2_1.6.0         
-#>  [7] blob_1.3.0          jquerylib_0.1.4     systemfonts_1.3.2  
-#> [10] scales_1.4.0        textshaping_1.0.5   apsimx_2.8.271     
-#> [13] yaml_2.3.12         fastmap_1.2.0       ggplot2_4.0.3      
+#>  [4] compiler_4.6.2      Rcpp_1.1.2          xml2_1.6.0         
+#>  [7] blob_1.3.0          jquerylib_0.1.4     systemfonts_1.3.4  
+#> [10] scales_1.4.0        textshaping_1.1.0   apsimx_2.8.271     
+#> [13] yaml_2.3.12         fastmap_1.2.0       ggplot2_4.0.4      
 #> [16] R6_2.6.1            labeling_0.4.3      knitr_1.52         
 #> [19] desc_1.4.3          DBI_1.3.0           bslib_0.12.0       
 #> [22] RColorBrewer_1.1-3  rlang_1.3.0         cachem_1.1.0       
-#> [25] xfun_0.61           fs_2.1.0            sass_0.4.10        
-#> [28] S7_0.2.2            bit64_4.8.6         otel_0.2.0         
+#> [25] xfun_0.62           fs_2.1.0            sass_0.5.0         
+#> [28] S7_1.0.0            bit64_4.8.6         otel_0.3.0         
 #> [31] memoise_2.0.1       viridisLite_0.4.3   RSQLite_3.53.3     
 #> [34] cli_3.6.6           pkgdown_2.2.1       withr_3.0.3        
-#> [37] digest_0.6.39       grid_4.6.1          lifecycle_1.0.5    
+#> [37] digest_0.6.39       grid_4.6.2          lifecycle_1.0.5    
 #> [40] vctrs_0.7.3         evaluate_1.0.5      glue_1.8.1         
 #> [43] data.table_1.18.6.1 farver_2.1.2        ragg_1.5.2         
-#> [46] rmarkdown_2.32      tools_4.6.1         htmltools_0.5.9
+#> [46] rmarkdown_2.32      tools_4.6.2         htmltools_0.5.9
 ```

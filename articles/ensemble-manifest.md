@@ -65,7 +65,8 @@ handover has something real to carry.
 set.seed(20260902L)
 vec_times <- seq(0, 120, by = 10)
 vec_days <- vec_times[-1L]
-crop <- crop_growth_forward_model(times = vec_times)
+# Realisations the smoother pushes out of range become NA rows.
+crop <- crop_growth_forward_model(times = vec_times, on_failure = "na")
 
 theta_true <- c(r = 0.065, b_max = 1450, b0 = 18)
 mat_true <- matrix(theta_true, nrow = 1L,
@@ -101,13 +102,13 @@ fit <- pesto_ies_callback(
 man <- as_manifest(fit, seed = 20260902L, apsim_version = NA_character_)
 man
 #> <pesto_ensemble_manifest> schema 1.1.0
-#>   run_id        : ies_callback_20261016_015515_4964f3e8
+#>   run_id        : ies_callback_20261129_004142_833b5dc1
 #>   method        : ies_callback  (noptmax=8)
 #>   ensemble      : 120 realisations x 3 parameters | 12 observations
 #>   failure rate  : 1.20%
-#>   pesto version : 0.11.1.9000  apsim: NA
-#>   timestamp     : 2026-10-16T01:55:15+0000
-#>   data hash     : sha256:86b1bf4cdfb541f322a3b2acb7dd01af92f7b7a6a0b3f31c5fab6fe2ae122658
+#>   pesto version : 0.12.0  apsim: NA
+#>   timestamp     : 2026-11-29T00:41:42+0000
+#>   data hash     : sha256:04d01504bd10246f482d05c30c906f2d252c2ca18606e914b49ccc742e6c4a8c
 ```
 
 Every slot is reachable through the standard S7 accessor, which is what
@@ -116,11 +117,11 @@ a consumer uses instead of reaching into a list:
 ``` r
 
 man@run_id
-#> [1] "ies_callback_20261016_015515_4964f3e8"
+#> [1] "ies_callback_20261129_004142_833b5dc1"
 man@schema_version
 #> [1] "1.1.0"
 man@data_hash
-#> [1] "sha256:86b1bf4cdfb541f322a3b2acb7dd01af92f7b7a6a0b3f31c5fab6fe2ae122658"
+#> [1] "sha256:04d01504bd10246f482d05c30c906f2d252c2ca18606e914b49ccc742e6c4a8c"
 man@failure_rate
 #> [1] 0.01203704
 head(man@params, 3L)
@@ -141,7 +142,7 @@ head(man@params, 3L)
 | outputs | the simulated outputs matching those parameters | 120 x 12 |
 | obs_target | the observations the ensemble was conditioned on | 12 values |
 | weights | the observation weights, one over the observation SD | 12 values |
-| data_hash | the integrity check over all of the above | sha256:86b1bf4cdfb541f… |
+| data_hash | the integrity check over all of the above | sha256:04d01504bd10246… |
 
 The manifest slots a downstream consumer reads, and what this run put in
 them. {.table}
@@ -182,8 +183,8 @@ cat(paste(
   collapse = "\n"
 ))
 #> schema_version: 1.1.0
-#> run_id: ies_callback_20261016_015515_4964f3e8
-#> data_hash: sha256:86b1bf4cdfb541f322a3b2acb7dd01af92f7b7a6a0b3f31c5fab6fe2ae122658
+#> run_id: ies_callback_20261129_004142_833b5dc1
+#> data_hash: sha256:04d01504bd10246f482d05c30c906f2d252c2ca18606e914b49ccc742e6c4a8c
 #> format: rds
 #> integrity: verifiable
 #> obs_schema: ~
@@ -194,7 +195,7 @@ cat(paste(
 #> seed: 20260902
 #> fidelity: ~
 #> apsim_version: ~
-#> pesto_version: 0.11.1.9000
+#> pesto_version: 0.12.0
 ```
 
 ### Three formats, three integrity contracts
@@ -333,9 +334,9 @@ vague mismatch:
 ``` r
 
 substr(res_verify$stored, 1L, 22L)
-#> [1] "sha256:86b1bf4cdfb541f"
+#> [1] "sha256:04d01504bd10246"
 substr(res_verify$recomputed, 1L, 22L)
-#> [1] "sha256:ff560238ad07057"
+#> [1] "sha256:dbe113a1bac30cd"
 ```
 
 ### A run that declined to happen
@@ -440,7 +441,7 @@ consume <- function(path, max_failure = 0.05) {
 }
 
 consume(file.path(dir_both, "wagga_2026_run01.yaml"))
-#> [1] "accepted: 120 realisations, run ies_callback_20261016_015515_4964f3e8"
+#> [1] "accepted: 120 realisations, run ies_callback_20261129_004142_833b5dc1"
 consume(file.path(dir_export, "snapshot.yaml"))
 #> [1] "declined: integrity not verifiable"
 consume(file.path(dir_declined, "declined.yaml"))
@@ -532,13 +533,13 @@ end of the vignette. Package versions follow.
 ``` r
 
 sessionInfo()
-#> R version 4.6.1 (2026-06-24)
+#> R version 4.6.2 (2026-10-29)
 #> Platform: x86_64-pc-linux-gnu
-#> Running under: Ubuntu 24.04.5 LTS
+#> Running under: Ubuntu 26.04.1 LTS
 #> 
 #> Matrix products: default
 #> BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-#> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+#> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
 #> 
 #> locale:
 #>  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
@@ -553,21 +554,21 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.11.1.9000
+#> [1] PESTO_0.12.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] vctrs_0.7.3         cli_3.6.6           knitr_1.52         
-#>  [4] rlang_1.3.0         xfun_0.61           otel_0.2.0         
-#>  [7] S7_0.2.2            textshaping_1.0.5   jsonlite_2.0.0     
+#>  [4] rlang_1.3.0         xfun_0.62           otel_0.3.0         
+#>  [7] S7_1.0.0            textshaping_1.1.0   jsonlite_2.0.0     
 #> [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         
-#> [13] htmltools_0.5.9     ragg_1.5.2          sass_0.4.10        
-#> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.1         
+#> [13] htmltools_0.5.9     ragg_1.5.2          sass_0.5.0         
+#> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         
 #> [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      
-#> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.1     
+#> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     
 #> [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         
-#> [28] farver_2.1.2        systemfonts_1.3.2   digest_0.6.39      
+#> [28] farver_2.1.2        systemfonts_1.3.4   digest_0.6.39      
 #> [31] viridisLite_0.4.3   R6_2.6.1            bslib_0.12.0       
-#> [34] withr_3.0.3         gtable_0.3.6        tools_4.6.1        
-#> [37] pkgdown_2.2.1       ggplot2_4.0.3       cachem_1.1.0       
+#> [34] withr_3.0.3         gtable_0.3.6        tools_4.6.2        
+#> [37] pkgdown_2.2.1       ggplot2_4.0.4       cachem_1.1.0       
 #> [40] desc_1.4.3
 ```

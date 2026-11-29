@@ -103,7 +103,7 @@ numeric vector of targets and a standard deviation.
 
 set.seed(20260902L)
 vec_times <- seq(0, 120, by = 10)
-crop <- crop_growth_forward_model(times = vec_times)
+crop <- crop_growth_forward_model(times = vec_times, on_failure = "na")
 # The template integrates from times[1] and reports the trajectory at every
 # later time, so the observations sit on days 10 to 120.
 vec_days <- vec_times[-1L]
@@ -164,9 +164,12 @@ measurements, over 120 realisations. {.table}
 
 Not every realisation survives. The smoother is unbounded, so a member
 can be pushed to a parameter value the model cannot integrate; PESTO
-records those as failures rather than dropping them silently, and the
-default `on_failure = "na"` carries them forward so the rest of the
-ensemble is not thrown away.
+records those as failures rather than dropping them silently, and
+`on_failure = "na"` carries them forward so the rest of the ensemble is
+not thrown away. That is also the template’s default, which in addition
+warns at each evaluation that had a failure; setting it explicitly, as
+above, keeps the behaviour and drops the warning. `on_failure = "stop"`
+stops at the first failure instead.
 
 ``` r
 
@@ -384,7 +387,7 @@ elapsed_ms <- 1000 * system.time(
   } # ends i1, over the timing repetitions
 )[["elapsed"]] / s1_rep
 round(elapsed_ms, 3)
-#> [1] 0.11
+#> [1] 0.08
 ```
 
 **The decomposition backend.** The update needs a singular value
@@ -405,7 +408,7 @@ res_svd <- adaptive_svd(mat_a, k = 20L, method = "auto")
 res_svd$method_used
 #> [1] "rsvd (Halko-Martinsson-Tropp)"
 round(res_svd$time_ms, 1)
-#> [1] 14
+#> [1] 7.6
 round(res_svd$d[seq_len(5L)], 2)
 #> [1] 51.93 50.87 50.19 49.83 49.68
 ```
@@ -546,7 +549,7 @@ is available when it should abort the run instead.
 recommends 180 realisations against the 120 used here, because the
 coefficient of variation of the final misfit is 0.78: a few realisations
 still fit markedly better than the rest, and more of them would even
-that out. One update of the C++ kernel costs 0.11 milliseconds on this
+that out. One update of the C++ kernel costs 0.08 milliseconds on this
 problem, with the decomposition backend chosen automatically as rsvd
 (Halko-Martinsson-Tropp); both sit far below the cost of a real forward
 model, which is the regime the whole design assumes.
@@ -616,13 +619,13 @@ recorded on the manifest. Package versions follow.
 ``` r
 
 sessionInfo()
-#> R version 4.6.1 (2026-06-24)
+#> R version 4.6.2 (2026-10-29)
 #> Platform: x86_64-pc-linux-gnu
-#> Running under: Ubuntu 24.04.5 LTS
+#> Running under: Ubuntu 26.04.1 LTS
 #> 
 #> Matrix products: default
 #> BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-#> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.26.so;  LAPACK version 3.12.0
+#> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
 #> 
 #> locale:
 #>  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
@@ -637,21 +640,21 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.11.1.9000
+#> [1] PESTO_0.12.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] vctrs_0.7.3         cli_3.6.6           knitr_1.52         
-#>  [4] rlang_1.3.0         xfun_0.61           otel_0.2.0         
-#>  [7] S7_0.2.2            textshaping_1.0.5   jsonlite_2.0.0     
+#>  [4] rlang_1.3.0         xfun_0.62           otel_0.3.0         
+#>  [7] S7_1.0.0            textshaping_1.1.0   jsonlite_2.0.0     
 #> [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         
-#> [13] htmltools_0.5.9     ragg_1.5.2          sass_0.4.10        
-#> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.1         
+#> [13] htmltools_0.5.9     ragg_1.5.2          sass_0.5.0         
+#> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         
 #> [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      
-#> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.1     
+#> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     
 #> [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         
-#> [28] farver_2.1.2        systemfonts_1.3.2   digest_0.6.39      
+#> [28] farver_2.1.2        systemfonts_1.3.4   digest_0.6.39      
 #> [31] viridisLite_0.4.3   R6_2.6.1            bslib_0.12.0       
-#> [34] withr_3.0.3         gtable_0.3.6        tools_4.6.1        
-#> [37] pkgdown_2.2.1       ggplot2_4.0.3       cachem_1.1.0       
+#> [34] withr_3.0.3         gtable_0.3.6        tools_4.6.2        
+#> [37] pkgdown_2.2.1       ggplot2_4.0.4       cachem_1.1.0       
 #> [40] desc_1.4.3
 ```

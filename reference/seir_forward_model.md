@@ -20,6 +20,7 @@ seir_forward_model(
   i0 = 1,
   solver = c("rk4", "desolve"),
   n_steps = 10L,
+  on_failure = c("na", "stop"),
   ...
 )
 ```
@@ -49,6 +50,13 @@ seir_forward_model(
 
   Integer. Fixed RK4 sub-steps between observation times (default
   `10L`).
+
+- on_failure:
+
+  Character. `"na"` (default) or `"stop"`, as in
+  [`ode_forward_model()`](https://max578.github.io/PESTO/reference/ode_forward_model.md):
+  left at its default, a failed realisation becomes an `NA` row and the
+  evaluation warns once.
 
 - ...:
 

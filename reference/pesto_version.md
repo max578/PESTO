@@ -23,7 +23,7 @@ A list with version strings: `pesto_version`, `pestpp_version`,
 ``` r
 v <- pesto_version()
 v$pesto_version
-#> [1] "0.11.1.9000"
+#> [1] "0.12.0"
 v$platform
 #> [1] "x86_64-pc-linux-gnu"
 ```

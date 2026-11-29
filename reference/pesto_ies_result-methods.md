@@ -345,6 +345,9 @@ print(fit)
 #> $failure_rate
 #> [1] 0
 #> 
+#> $n_failures
+#> [1] 0
+#> 
 #> $converged
 #> [1] FALSE
 #> 

@@ -20,7 +20,8 @@ pesto_forward_model(
   map_fn = NULL,
   max_fail_frac = 1,
   fidelity = 0L,
-  label = NA_character_
+  label = NA_character_,
+  warn_on_failure = FALSE
 )
 ```
 
@@ -74,6 +75,14 @@ pesto_forward_model(
 
   Character. Optional human label carried into diagnostics.
 
+- warn_on_failure:
+
+  Logical. When `TRUE` and `on_failure = "na"`, an evaluation that had a
+  failed realisation warns once, naming the count, the first failing
+  realisation, its parameter vector and the cause. Default `FALSE`. The
+  ODE templates set it when their own `on_failure` is left at its
+  default.
+
 ## Value
 
 A `pesto_forward_model` S7 object.
@@ -117,6 +126,16 @@ single-fidelity model leaves it at `0L`. The tag is what
 [`pesto_multifidelity_model()`](https://max578.github.io/PESTO/reference/pesto_multifidelity_model.md)
 uses to order levels and what the manifest emitter threads into
 provenance.
+
+## Failures
+
+A realisation fails when `fn` raises an error for it, or returns a
+missing, non-finite or wrongly sized row. Under `on_failure = "stop"`
+the error names the first failing realisation, its parameter vector and
+the cause, on every evaluation path (bulk, per row, `map_fn` and forked
+workers). A forward map can supply the cause of an `NA` row it returns
+itself through an attribute `"failure_reasons"`: a character vector with
+one entry per row, `NA` where the row succeeded.
 
 ## See also
 

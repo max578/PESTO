@@ -1,6 +1,90 @@
 # Changelog
 
-## PESTO (development version)
+## PESTO 0.12.0
+
+- [`ode_forward_model()`](https://max578.github.io/PESTO/reference/ode_forward_model.md)
+  takes driver series (weather, irrigation, a management schedule)
+  through a new `drivers` argument: a table with a `time` column and one
+  column per driver. The derivative function then receives the drivers
+  at the current time, interpolated linearly between grid points, as a
+  fourth argument, with both the built-in RK4 solver and `deSolve`.
+  Outside the grid the first and last values are held constant
+  (`deSolve` can evaluate the right-hand side slightly past the last
+  time). Calls without `drivers` are unchanged.
+
+- New
+  [`crop_lai_biomass_forward_model()`](https://max578.github.io/PESTO/reference/crop_lai_biomass_forward_model.md):
+  a weather-driven crop template with two states, leaf area index and
+  above-ground biomass, driven by daily temperature, radiation and a
+  soil-moisture index. It calibrates five rates and the two starting
+  values; its temperature, senescence, respiration and thermal-time
+  responses have default forms that can be replaced. Its seven
+  parameters must be non-negative: a member outside that domain is
+  refused with an error of class `pesto_domain_error` naming the
+  parameter, and `scale = "log"` calibrates the logarithms of the
+  parameters, so that every member is valid. The default is
+  `scale = "natural"`, with parameters `c1` to `w0`; on the log scale
+  they are named `log_c1` to `log_w0` in the forward model, the prior
+  and posterior ensembles and error messages, so that logarithms cannot
+  be read as natural values. The starting values `l0` and `w0` are
+  weakly identified at the noise levels studied (the help page gives the
+  numbers); fix them or give them an informative prior. Driver columns
+  it does not use, of any type, are ignored. The single-state
+  [`crop_growth_forward_model()`](https://max578.github.io/PESTO/reference/crop_growth_forward_model.md)
+  is unchanged.
+
+- A failed integration in the ODE templates is no longer silent. The ODE
+  closure used to turn every integration error or non-finite output into
+  an `NA` row before the failure policy saw it, so even
+  `on_failure = "stop"` reported only a count. Now `on_failure` is an
+  argument of
+  [`ode_forward_model()`](https://max578.github.io/PESTO/reference/ode_forward_model.md),
+  and `"stop"` stops at the first failing realisation with an error that
+  names it, its parameter vector and the solver’s message; in a
+  calibration one failing member therefore ends the run.
+  [`crop_lai_biomass_forward_model()`](https://max578.github.io/PESTO/reference/crop_lai_biomass_forward_model.md)
+  uses `"stop"` by default. The default of the existing templates is
+  unchanged: they keep `"na"` and now warn once per evaluation that had
+  a failure; set `on_failure = "na"` explicitly to drop failures without
+  the warning. `on_failure` is now a named argument of
+  [`crop_growth_forward_model()`](https://max578.github.io/PESTO/reference/crop_growth_forward_model.md)
+  and
+  [`seir_forward_model()`](https://max578.github.io/PESTO/reference/seir_forward_model.md)
+  too, with the same default.
+
+- Failed realisations are reported the same way on every evaluation
+  path. Under `on_failure = "stop"` the error of a per-row evaluation (a
+  `map_fn`, or forked workers under `parallel = "multicore"`) now names
+  the first failing realisation, its parameter vector and the cause,
+  where it gave only a count; the cause travels back from the worker
+  with the result. The warning of the ODE templates fires once per
+  evaluation on every path (it was repeated per row under a `map_fn` and
+  lost in forked workers). It comes from a new `warn_on_failure`
+  property of
+  [`pesto_forward_model()`](https://max578.github.io/PESTO/reference/pesto_forward_model.md),
+  `FALSE` by default.
+
+- `deSolve` runs that stop early, or reach a non-finite state, count as
+  failures. Before, the template read the matrix `deSolve` returned
+  without checking its status, so an early stop could come back as a row
+  of finite but wrong numbers with no failure counted. Warnings raised
+  during a successful `deSolve` run, by the solver or by the derivative
+  function, still reach the caller.
+
+- [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md)
+  and
+  [`pesto_ies_filter()`](https://max578.github.io/PESTO/reference/pesto_ies_filter.md)
+  results carry `n_failures`, the number of realisation-level
+  evaluations that returned `NA`, beside `failure_rate`.
+
+- New case study `inst/case_studies/driven_ode_under_apsim.R`: the
+  weather-driven crop template, fitted to one season of the APSIM Next
+  Generation Wheat example, serves as the cheap level beneath APSIM in a
+  two-level calibration of APSIM’s radiation-use efficiency, run through
+  the ‘apsimR’ package. It illustrates one season only: in a held-out
+  test over 9 seasons of the same example the template did not reproduce
+  APSIM (efficiency of daily biomass 0.703 against a bound of 0.80, of
+  leaf area index 0.444 against 0.50).
 
 - The package has a logo.
 

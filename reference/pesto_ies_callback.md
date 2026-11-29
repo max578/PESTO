@@ -226,6 +226,12 @@ with components:
 
   Fraction of forward evaluations that returned NA.
 
+- n_failures:
+
+  Total number of realisation-level evaluations that returned NA and
+  were dropped from the update (or, in the final refresh, returned as NA
+  rows of `obs_ensemble`).
+
 - converged:
 
   Logical: `TRUE` if the run stopped early on the `phi_tol` convergence

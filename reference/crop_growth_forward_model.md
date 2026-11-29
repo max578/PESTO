@@ -19,6 +19,7 @@ crop_growth_forward_model(
   times,
   solver = c("rk4", "desolve"),
   n_steps = 10L,
+  on_failure = c("na", "stop"),
   ...
 )
 ```
@@ -41,13 +42,20 @@ crop_growth_forward_model(
   Integer. Fixed RK4 sub-steps between observation times (default
   `10L`).
 
+- on_failure:
+
+  Character. `"na"` (default) or `"stop"`, as in
+  [`ode_forward_model()`](https://max578.github.io/PESTO/reference/ode_forward_model.md):
+  left at its default, a failed realisation becomes an `NA` row and the
+  evaluation warns once.
+
 - ...:
 
   Further policy arguments forwarded to
   [`pesto_forward_model()`](https://max578.github.io/PESTO/reference/pesto_forward_model.md)
   via
   [`ode_forward_model()`](https://max578.github.io/PESTO/reference/ode_forward_model.md)
-  (for example `on_failure`, `parallel`, `fidelity`).
+  (for example `parallel`, `fidelity`).
 
 ## Value
 

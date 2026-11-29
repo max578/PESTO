@@ -190,6 +190,11 @@ components:
 
   Run totals.
 
+- n_failures:
+
+  Total number of realisation-level evaluations that returned NA, as in
+  [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md).
+
 - fidelity:
 
   Multi-fidelity provenance (or `NULL`), as in

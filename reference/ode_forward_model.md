@@ -21,6 +21,8 @@ ode_forward_model(
   n_steps = 10L,
   desolve_method = "lsoda",
   n_obs = NA_integer_,
+  drivers = NULL,
+  on_failure = c("na", "stop"),
   ...
 )
 ```
@@ -29,9 +31,11 @@ ode_forward_model(
 
 - derivs:
 
-  Function `function(t, y, theta) -> dydt`. The ODE right hand side;
-  returns a numeric vector the same length as the state `y`. `theta` is
-  the named parameter vector for one realisation.
+  Function `function(t, y, theta) -> dydt`, or
+  `function(t, y, theta, u) -> dydt` when `drivers` is supplied. The ODE
+  right hand side; returns a numeric vector the same length as the state
+  `y`. `theta` is the named parameter vector for one realisation and `u`
+  the named vector of driver values at time `t`.
 
 - y0:
 
@@ -80,12 +84,27 @@ ode_forward_model(
   Integer or `NA`. Known observation dimensionality. `NA` (default)
   infers it from the first successful realisation.
 
+- drivers:
+
+  A data frame or matrix of driver series, or `NULL` (default, no
+  drivers). It holds a numeric `time` column, strictly increasing and
+  covering `times[1]` to `times[length(times)]`, and one or more further
+  named numeric columns, one per driver. Values between grid points are
+  interpolated linearly; outside the grid the end values are held
+  constant.
+
+- on_failure:
+
+  Character. `"na"` (default) records a failed realisation as an `NA`
+  row, warning when the argument was left at its default; `"stop"` stops
+  on the first failure with an error naming the parameter vector and the
+  solver's message. See Details.
+
 - ...:
 
   Further policy arguments forwarded to
   [`pesto_forward_model()`](https://max578.github.io/PESTO/reference/pesto_forward_model.md)
-  (for example `on_failure`, `parallel`, `n_cores`, `fidelity`,
-  `label`).
+  (for example `parallel`, `n_cores`, `fidelity`, `label`).
 
 ## Value
 
@@ -121,6 +140,19 @@ has signature `function(traj, theta) -> obs`, where `traj` is an
 (column order matching `y0`); the default reads the first state variable
 at every time after the first.
 
+Time-varying inputs (weather, irrigation, a management schedule) enter
+through `drivers`, a table with a numeric `time` column and one named
+column per driver. When `drivers` is supplied, `derivs` takes a fourth
+argument, `function(t, y, theta, u) -> dydt`, where `u` is the named
+numeric vector of driver values at time `t`, interpolated linearly
+between the grid points of `drivers`. Both solvers see the same
+interpolant. Outside the grid the first and last values are held
+constant; this matters for `deSolve`, which can evaluate the right-hand
+side slightly beyond the last time. The RK4 solver is most accurate when
+its sub-steps fall on the driver grid (for a daily grid and observations
+every ten days, the default `n_steps = 10L` does this), because the
+interpolant has a kink at every grid point.
+
 Two integrators are available. The default `solver = "rk4"` is a
 self-contained classical fourth-order Runge-Kutta with `n_steps` fixed
 sub-steps between successive observation times – no external dependency,
@@ -129,13 +161,22 @@ templates target. `solver = "desolve"` delegates to
 [`deSolve::ode()`](https://rdrr.io/pkg/deSolve/man/ode.html) (an
 optional `Suggests` dependency) with method `desolve_method`, which
 brings adaptive step control and stiff solvers (`"lsoda"`, the default,
-switches between non-stiff and stiff automatically). A realisation whose
-integration fails or returns a non-finite trajectory is reported as an
-`NA` row, which
-[`pesto_evaluate()`](https://max578.github.io/PESTO/reference/pesto_evaluate.md)
-and
-[`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md)
-handle under their failure policy.
+switches between non-stiff and stiff automatically).
+
+A realisation fails when its integration errors, when the state or the
+observation becomes non-finite, or when `deSolve` stops before the last
+time. With `on_failure = "stop"` the first failure stops the evaluation
+with an error naming the realisation, its parameter vector and the
+solver's message; in a calibration, one failing member therefore ends
+the run. With `on_failure = "na"` the realisation becomes an `NA` row,
+which the calibration drivers drop from the update and count in the
+`n_failures` of their result. Left at its default, `"na"` also warns
+once per evaluation that had a failure, naming the first one; set
+`on_failure = "na"` explicitly to drop failures without the warning.
+This holds on every evaluation path: serial, a `map_fn`, and forked
+workers under `parallel = "multicore"`. Warnings raised during a
+successful `deSolve` run, by the solver or by `derivs`, reach the
+caller.
 
 ## References
 
@@ -170,6 +211,27 @@ pesto_evaluate(fm, theta)
 #>           [,1]      [,2]      [,3]       [,4]
 #> [1,] 0.6065307 0.3678795 0.2231302 0.13533530
 #> [2,] 0.3678798 0.1353355 0.0497872 0.01831571
+#> attr(,"n_failures")
+#> [1] 0
+#> attr(,"fail_idx")
+#> integer(0)
+
+# The same decay driven by a daily temperature series: the rate scales
+# with temperature, interpolated linearly between days.
+weather <- data.frame(time = 0:4, temp = c(10, 14, 18, 16, 12))
+fm_driven <- ode_forward_model(
+  derivs      = function(t, y, theta, u) {
+    -theta[["k"]] * u[["temp"]] / 20 * y
+  },
+  y0          = c(y = 1),
+  times       = seq(0, 4, by = 1),
+  param_names = "k",
+  drivers     = weather
+)
+pesto_evaluate(fm_driven, theta)
+#>           [,1]      [,2]      [,3]       [,4]
+#> [1,] 0.7408182 0.4965853 0.3246525 0.22877873
+#> [2,] 0.5488117 0.2465971 0.1053993 0.05233975
 #> attr(,"n_failures")
 #> [1] 0
 #> attr(,"fail_idx")
