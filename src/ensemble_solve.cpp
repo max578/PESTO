@@ -5,6 +5,7 @@
 
 #include <Rcpp.h>
 #include <RcppEigen.h>
+#include "thin_svd.h"
 
 // [[Rcpp::depends(RcppEigen)]]
 
@@ -106,7 +107,7 @@ Eigen::MatrixXd ensemble_solution(
 
     // SVD of scaled observation difference matrix
     // Using Eigen's BDCSVD for better performance on large matrices
-    Eigen::BDCSVD<MatrixXd> svd(obs_diff, Eigen::ComputeThinU | Eigen::ComputeThinV);
+    ThinSVD svd = thin_svd(obs_diff);
     VectorXd s = svd.singularValues();
     MatrixXd U = svd.matrixU();
     MatrixXd V = svd.matrixV();
@@ -210,7 +211,7 @@ Eigen::MatrixXd ensemble_solution_mda(
     obs_err = std::sqrt(cur_lam) * obs_err;
 
     // First SVD on obs_diff
-    Eigen::BDCSVD<MatrixXd> svd0(obs_diff, Eigen::ComputeThinU | Eigen::ComputeThinV);
+    ThinSVD svd0 = thin_svd(obs_diff);
     VectorXd s0 = svd0.singularValues();
     MatrixXd U0 = svd0.matrixU();
 
@@ -229,7 +230,7 @@ Eigen::MatrixXd ensemble_solution_mda(
     MatrixXd X0 = s0_i * U0.transpose() * obs_err;
 
     // Second SVD
-    Eigen::BDCSVD<MatrixXd> svd1(X0, Eigen::ComputeThinU | Eigen::ComputeThinV);
+    ThinSVD svd1 = thin_svd(X0);
     VectorXd s1 = svd1.singularValues();
     MatrixXd U1 = svd1.matrixU();
 

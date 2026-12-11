@@ -2,6 +2,8 @@
 
 * Attaching the package prints a message: this is a development release, all
   exports are experimental, and it is not on CRAN.
+* The compiled code builds without warnings against RcppEigen 0.5.0.1 (Eigen 5)
+  as well as earlier versions.
 
 # PESTO 0.12.0
 

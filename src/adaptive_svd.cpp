@@ -19,6 +19,7 @@
 #define USE_FC_LEN_T
 #include <Rcpp.h>
 #include <RcppEigen.h>
+#include "thin_svd.h"
 #include <R_ext/Lapack.h>
 #ifndef FCONE
 # define FCONE
@@ -111,7 +112,7 @@ Rcpp::List rsvd(const Eigen::MatrixXd& A, int k, int p = 10, int q = 2) {
 
     // Stage B: Form the small matrix B = Q^T * A and compute its SVD
     MatrixXd B = Q.transpose() * A;
-    Eigen::BDCSVD<MatrixXd> svd(B, Eigen::ComputeThinU | Eigen::ComputeThinV);
+    ThinSVD svd = thin_svd(B);
 
     // Extract rank-k approximation
     MatrixXd U = Q * svd.matrixU().leftCols(k);
@@ -274,7 +275,7 @@ Rcpp::List adaptive_svd(const Eigen::MatrixXd& A, int k = 0,
         method_used = "LAPACK (platform-optimised)";
     } else if (method == "eigen") {
         // Eigen BDCSVD
-        Eigen::BDCSVD<MatrixXd> svd(A, Eigen::ComputeThinU | Eigen::ComputeThinV);
+        ThinSVD svd = thin_svd(A);
         result = Rcpp::List::create(
             Rcpp::Named("u") = MatrixXd(svd.matrixU().leftCols(k)),
             Rcpp::Named("d") = VectorXd(svd.singularValues().head(k)),

@@ -15,6 +15,7 @@
 
 #include <Rcpp.h>
 #include <RcppEigen.h>
+#include "thin_svd.h"
 #include <algorithm>
 #include <cmath>
 
@@ -405,7 +406,7 @@ Eigen::MatrixXd ensemble_solution_localised(
     MatrixXd P = scale * par_diff;          // npar x nreal
 
     // Thin SVD of the scaled observation anomalies.
-    Eigen::BDCSVD<MatrixXd> svd(S, Eigen::ComputeThinU | Eigen::ComputeThinV);
+    ThinSVD svd = thin_svd(S);
     VectorXd s = svd.singularValues();
     MatrixXd U = svd.matrixU();
     MatrixXd V = svd.matrixV();
