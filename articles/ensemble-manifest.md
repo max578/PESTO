@@ -102,12 +102,12 @@ fit <- pesto_ies_callback(
 man <- as_manifest(fit, seed = 20260902L, apsim_version = NA_character_)
 man
 #> <pesto_ensemble_manifest> schema 1.1.0
-#>   run_id        : ies_callback_20261211_073753_c14a0dd9
+#>   run_id        : ies_callback_20261211_082851_db01310c
 #>   method        : ies_callback  (noptmax=8)
 #>   ensemble      : 120 realisations x 3 parameters | 12 observations
 #>   failure rate  : 1.20%
 #>   pesto version : 0.12.0.9000  apsim: NA
-#>   timestamp     : 2026-12-11T07:37:53+0000
+#>   timestamp     : 2026-12-11T08:28:51+0000
 #>   data hash     : sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80
 ```
 
@@ -117,7 +117,7 @@ a consumer uses instead of reaching into a list:
 ``` r
 
 man@run_id
-#> [1] "ies_callback_20261211_073753_c14a0dd9"
+#> [1] "ies_callback_20261211_082851_db01310c"
 man@schema_version
 #> [1] "1.1.0"
 man@data_hash
@@ -183,7 +183,7 @@ cat(paste(
   collapse = "\n"
 ))
 #> schema_version: 1.1.0
-#> run_id: ies_callback_20261211_073753_c14a0dd9
+#> run_id: ies_callback_20261211_082851_db01310c
 #> data_hash: sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80
 #> format: rds
 #> integrity: verifiable
@@ -441,7 +441,7 @@ consume <- function(path, max_failure = 0.05) {
 }
 
 consume(file.path(dir_both, "wagga_2026_run01.yaml"))
-#> [1] "accepted: 120 realisations, run ies_callback_20261211_073753_c14a0dd9"
+#> [1] "accepted: 120 realisations, run ies_callback_20261211_082851_db01310c"
 consume(file.path(dir_export, "snapshot.yaml"))
 #> [1] "declined: integrity not verifiable"
 consume(file.path(dir_declined, "declined.yaml"))
