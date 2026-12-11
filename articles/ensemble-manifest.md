@@ -102,13 +102,13 @@ fit <- pesto_ies_callback(
 man <- as_manifest(fit, seed = 20260902L, apsim_version = NA_character_)
 man
 #> <pesto_ensemble_manifest> schema 1.1.0
-#>   run_id        : ies_callback_20261129_004142_833b5dc1
+#>   run_id        : ies_callback_20261211_073753_c14a0dd9
 #>   method        : ies_callback  (noptmax=8)
 #>   ensemble      : 120 realisations x 3 parameters | 12 observations
 #>   failure rate  : 1.20%
-#>   pesto version : 0.12.0  apsim: NA
-#>   timestamp     : 2026-11-29T00:41:42+0000
-#>   data hash     : sha256:04d01504bd10246f482d05c30c906f2d252c2ca18606e914b49ccc742e6c4a8c
+#>   pesto version : 0.12.0.9000  apsim: NA
+#>   timestamp     : 2026-12-11T07:37:53+0000
+#>   data hash     : sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80
 ```
 
 Every slot is reachable through the standard S7 accessor, which is what
@@ -117,11 +117,11 @@ a consumer uses instead of reaching into a list:
 ``` r
 
 man@run_id
-#> [1] "ies_callback_20261129_004142_833b5dc1"
+#> [1] "ies_callback_20261211_073753_c14a0dd9"
 man@schema_version
 #> [1] "1.1.0"
 man@data_hash
-#> [1] "sha256:04d01504bd10246f482d05c30c906f2d252c2ca18606e914b49ccc742e6c4a8c"
+#> [1] "sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80"
 man@failure_rate
 #> [1] 0.01203704
 head(man@params, 3L)
@@ -142,7 +142,7 @@ head(man@params, 3L)
 | outputs | the simulated outputs matching those parameters | 120 x 12 |
 | obs_target | the observations the ensemble was conditioned on | 12 values |
 | weights | the observation weights, one over the observation SD | 12 values |
-| data_hash | the integrity check over all of the above | sha256:04d01504bd10246… |
+| data_hash | the integrity check over all of the above | sha256:d0d749c5eb6f271… |
 
 The manifest slots a downstream consumer reads, and what this run put in
 them. {.table}
@@ -183,8 +183,8 @@ cat(paste(
   collapse = "\n"
 ))
 #> schema_version: 1.1.0
-#> run_id: ies_callback_20261129_004142_833b5dc1
-#> data_hash: sha256:04d01504bd10246f482d05c30c906f2d252c2ca18606e914b49ccc742e6c4a8c
+#> run_id: ies_callback_20261211_073753_c14a0dd9
+#> data_hash: sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80
 #> format: rds
 #> integrity: verifiable
 #> obs_schema: ~
@@ -195,7 +195,7 @@ cat(paste(
 #> seed: 20260902
 #> fidelity: ~
 #> apsim_version: ~
-#> pesto_version: 0.12.0
+#> pesto_version: 0.12.0.9000
 ```
 
 ### Three formats, three integrity contracts
@@ -334,9 +334,9 @@ vague mismatch:
 ``` r
 
 substr(res_verify$stored, 1L, 22L)
-#> [1] "sha256:04d01504bd10246"
+#> [1] "sha256:d0d749c5eb6f271"
 substr(res_verify$recomputed, 1L, 22L)
-#> [1] "sha256:dbe113a1bac30cd"
+#> [1] "sha256:943eeb27a9db185"
 ```
 
 ### A run that declined to happen
@@ -441,7 +441,7 @@ consume <- function(path, max_failure = 0.05) {
 }
 
 consume(file.path(dir_both, "wagga_2026_run01.yaml"))
-#> [1] "accepted: 120 realisations, run ies_callback_20261129_004142_833b5dc1"
+#> [1] "accepted: 120 realisations, run ies_callback_20261211_073753_c14a0dd9"
 consume(file.path(dir_export, "snapshot.yaml"))
 #> [1] "declined: integrity not verifiable"
 consume(file.path(dir_declined, "declined.yaml"))
@@ -554,21 +554,21 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.0
+#> [1] PESTO_0.12.0.9000
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] vctrs_0.7.3         cli_3.6.6           knitr_1.52         
-#>  [4] rlang_1.3.0         xfun_0.62           otel_0.3.0         
-#>  [7] S7_1.0.0            textshaping_1.1.0   jsonlite_2.0.0     
+#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.52         
+#>  [4] rlang_1.3.0         xfun_0.63           otel_0.3.0         
+#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.0.0     
 #> [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         
-#> [13] htmltools_0.5.9     ragg_1.5.2          sass_0.5.0         
+#> [13] htmltools_0.5.9     ragg_1.6.0          sass_0.5.0         
 #> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         
 #> [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      
 #> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     
 #> [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         
-#> [28] farver_2.1.2        systemfonts_1.3.4   digest_0.6.39      
+#> [28] farver_2.1.2        systemfonts_1.3.6   digest_0.6.39      
 #> [31] viridisLite_0.4.3   R6_2.6.1            bslib_0.12.0       
 #> [34] withr_3.0.3         gtable_0.3.6        tools_4.6.2        
-#> [37] pkgdown_2.2.1       ggplot2_4.0.4       cachem_1.1.0       
+#> [37] pkgdown_2.2.1       ggplot2_4.0.5       cachem_1.1.0       
 #> [40] desc_1.4.3
 ```

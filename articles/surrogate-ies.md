@@ -638,7 +638,7 @@ in-sample root-mean-square error of 5^{-4} against the exact process’s
 0.00012, a large relative loss on a quantity that is near zero by
 construction. What it buys is in the scaling figure: over ensemble sizes
 from 30 to 500 the exact process’s training time grows by a factor of
-1600, while the approximation’s grows by a factor of 400.
+1500, while the approximation’s grows by a factor of 3.
 
 ## Limits
 
@@ -719,21 +719,21 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.0
+#> [1] PESTO_0.12.0.9000
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] vctrs_0.7.3         cli_3.6.6           knitr_1.52         
-#>  [4] rlang_1.3.0         xfun_0.62           otel_0.3.0         
-#>  [7] S7_1.0.0            textshaping_1.1.0   jsonlite_2.0.0     
+#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.52         
+#>  [4] rlang_1.3.0         xfun_0.63           otel_0.3.0         
+#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.0.0     
 #> [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         
-#> [13] htmltools_0.5.9     ragg_1.5.2          sass_0.5.0         
+#> [13] htmltools_0.5.9     ragg_1.6.0          sass_0.5.0         
 #> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         
 #> [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      
 #> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     
 #> [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         
-#> [28] farver_2.1.2        systemfonts_1.3.4   digest_0.6.39      
+#> [28] farver_2.1.2        systemfonts_1.3.6   digest_0.6.39      
 #> [31] viridisLite_0.4.3   R6_2.6.1            bslib_0.12.0       
 #> [34] withr_3.0.3         gtable_0.3.6        tools_4.6.2        
-#> [37] pkgdown_2.2.1       ggplot2_4.0.4       cachem_1.1.0       
+#> [37] pkgdown_2.2.1       ggplot2_4.0.5       cachem_1.1.0       
 #> [40] desc_1.4.3
 ```

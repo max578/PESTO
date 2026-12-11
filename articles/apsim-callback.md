@@ -1090,23 +1090,23 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.0
+#> [1] PESTO_0.12.0.9000
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] bit_4.6.0           gtable_0.3.6        jsonlite_2.0.0     
 #>  [4] compiler_4.6.2      Rcpp_1.1.2          xml2_1.6.0         
-#>  [7] blob_1.3.0          jquerylib_0.1.4     systemfonts_1.3.4  
+#>  [7] blob_1.3.0          jquerylib_0.1.4     systemfonts_1.3.6  
 #> [10] scales_1.4.0        textshaping_1.1.0   apsimx_2.8.271     
-#> [13] yaml_2.3.12         fastmap_1.2.0       ggplot2_4.0.4      
+#> [13] yaml_2.3.12         fastmap_1.2.0       ggplot2_4.0.5      
 #> [16] R6_2.6.1            labeling_0.4.3      knitr_1.52         
-#> [19] desc_1.4.3          DBI_1.3.0           bslib_0.12.0       
+#> [19] desc_1.4.3          DBI_1.4.0           bslib_0.12.0       
 #> [22] RColorBrewer_1.1-3  rlang_1.3.0         cachem_1.1.0       
-#> [25] xfun_0.62           fs_2.1.0            sass_0.5.0         
-#> [28] S7_1.0.0            bit64_4.8.6         otel_0.3.0         
-#> [31] memoise_2.0.1       viridisLite_0.4.3   RSQLite_3.53.3     
+#> [25] xfun_0.63           fs_2.1.0            sass_0.5.0         
+#> [28] S7_1.0.1            bit64_4.8.6         otel_0.3.0         
+#> [31] memoise_2.0.1       viridisLite_0.4.3   RSQLite_3.54.1     
 #> [34] cli_3.6.6           pkgdown_2.2.1       withr_3.0.3        
 #> [37] digest_0.6.39       grid_4.6.2          lifecycle_1.0.5    
-#> [40] vctrs_0.7.3         evaluate_1.0.5      glue_1.8.1         
-#> [43] data.table_1.18.6.1 farver_2.1.2        ragg_1.5.2         
+#> [40] vctrs_0.7.4         evaluate_1.0.5      glue_1.8.1         
+#> [43] data.table_1.18.6.1 farver_2.1.2        ragg_1.6.0         
 #> [46] rmarkdown_2.32      tools_4.6.2         htmltools_0.5.9
 ```
