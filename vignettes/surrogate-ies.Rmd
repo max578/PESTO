@@ -24,7 +24,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r library}
+```{r library, message = FALSE}
 library(PESTO)
 ```
 

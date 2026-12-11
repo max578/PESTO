@@ -25,7 +25,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r library}
+```{r library, message = FALSE}
 library(PESTO)
 
 # Colourblind-safe palette throughout (Wong 2011).

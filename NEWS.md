@@ -1,3 +1,8 @@
+# PESTO (development version)
+
+* Attaching the package prints a message: this is a development release, all
+  exports are experimental, and it is not on CRAN.
+
 # PESTO 0.12.0
 
 * `ode_forward_model()` takes driver series (weather, irrigation, a

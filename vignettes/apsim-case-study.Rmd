@@ -25,7 +25,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r library}
+```{r library, message = FALSE}
 library(PESTO)
 PAL <- c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#000000")
 ```

@@ -154,7 +154,7 @@ update and returns an approximate **posterior ensemble** with uncertainty
 diagnostics. Any R function mapping a parameter matrix to an observation matrix
 can be the forward model.
 
-```{r ies, eval = TRUE}
+```{r ies, eval = TRUE, message = FALSE}
 library(PESTO)
 set.seed(1)
 
