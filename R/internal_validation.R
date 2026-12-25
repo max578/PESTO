@@ -9,8 +9,7 @@
 
 #' Stop on a refused input, with an error class of its own
 #'
-#' Raises an error of class `pesto_input_error`, so that a caller can tell a
-#' refused input from any other failure without reading the message.
+#' Raises an error of class `pesto_input_error` that carries no call.
 #'
 #' @param msg Character. The complete error message.
 #'

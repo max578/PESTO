@@ -31,9 +31,8 @@ reference by up to 2e-4 relative.
 `execution_grid/ledger.csv` records 226 runs, each in a fresh process: every
 type of forward model with every inflation, localisation and driver (192), and
 34 runs on awkward inputs. All 200 runs that should fit return a finite
-posterior, and all 26 that should be refused are refused. In 13 of the 26 the
-refusal is an ordinary error (`error_untyped`), which a caller can tell apart
-only by its message.
+posterior. All 26 that should be refused are refused with a condition class of
+PESTO's own.
 
 ```sh
 Rscript tools/execution_grid.R
