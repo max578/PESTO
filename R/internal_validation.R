@@ -204,7 +204,7 @@
   bad <- which(rowSums(!is.finite(par_mat)) > 0L)
   if (length(bad)) {
     stop(
-      sprintf("`prior_ensemble` holds missing or infinite values (realisation %s).",
+      sprintf("`prior_ensemble` must hold finite numbers (see realisation %s).",
               paste(bad[seq_len(min(5L, length(bad)))], collapse = ", ")),
       call. = FALSE
     )

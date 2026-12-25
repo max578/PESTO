@@ -161,11 +161,11 @@ test_that("a prior with missing or infinite values is refused", {
     expect_error(
       pesto_ies_filter(p$fn, prior, p$obs, obs_sd = 0.05,
                        windows = list(1:4, 5:9), verbose = FALSE),
-      "missing or infinite values (realisation 3)", fixed = TRUE
+      "must hold finite numbers (see realisation 3)", fixed = TRUE
     )
     expect_error(
       pesto_ies_callback(p$fn, prior, p$obs, obs_sd = 0.05, verbose = FALSE),
-      "missing or infinite values (realisation 3)", fixed = TRUE
+      "must hold finite numbers (see realisation 3)", fixed = TRUE
     )
   }
 })
