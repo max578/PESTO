@@ -7,6 +7,7 @@
 #' @return A data.table with realisations as rows and parameters/observations as columns.
 #'   The first column `real_name` contains realisation names.
 #' @examples
+#' set.seed(1L)
 #' ens <- data.table::data.table(
 #'   real_name = sprintf("real_%02d", 1:10),
 #'   k1 = rnorm(10, mean = 1.0, sd = 0.2),
@@ -49,6 +50,7 @@ read_ensemble <- function(file, format = c("csv", "binary")) {
 #'   binary: writing that format is not implemented.
 #' @return Invisible `NULL`.
 #' @examples
+#' set.seed(1L)
 #' ens <- data.table::data.table(
 #'   real_name = sprintf("real_%02d", 1:5),
 #'   k1 = runif(5, 0.1, 10),

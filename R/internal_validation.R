@@ -193,3 +193,21 @@
   }
   invisible(TRUE)
 }
+
+#' Assert that every prior realisation is finite
+#'
+#' A missing or infinite prior value would be carried into the posterior.
+#'
+#' @noRd
+#' @keywords internal
+.check_prior_finite <- function(par_mat) {
+  bad <- which(rowSums(!is.finite(par_mat)) > 0L)
+  if (length(bad)) {
+    stop(
+      sprintf("`prior_ensemble` holds missing or infinite values (realisation %s).",
+              paste(bad[seq_len(min(5L, length(bad)))], collapse = ", ")),
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}

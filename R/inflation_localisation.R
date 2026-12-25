@@ -305,6 +305,25 @@ print.pesto_localisation <- function(x, ...) {
        frac_active = mean(rho > 0))
 }
 
+# Restrict a distance specification given for all `nobs` observations to the
+# observations `idx` of one filter window.
+.localisation_window <- function(localisation, idx, nobs) {
+  if (is.null(localisation) || localisation$method != "distance") {
+    return(localisation)
+  }
+  if (!is.null(localisation$distances)) {
+    if (ncol(localisation$distances) == nobs) {
+      localisation$distances <- localisation$distances[, idx, drop = FALSE]
+    }
+  } else {
+    obs_coords <- as.matrix(localisation$obs_coords)
+    if (nrow(obs_coords) == nobs) {
+      localisation$obs_coords <- obs_coords[idx, , drop = FALSE]
+    }
+  }
+  localisation
+}
+
 # Pairwise Euclidean distances between rows of par_coords (npar x d) and rows
 # of obs_coords (nobs x d), returning a npar x nobs matrix.
 .euclidean_distances <- function(par_coords, obs_coords) {

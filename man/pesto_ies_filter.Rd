@@ -76,7 +76,9 @@ under-dispersion. See \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
 
 \item{localisation}{A \code{\link[=pesto_localisation]{pesto_localisation()}} specification, or \code{NULL}
 (default). Tapers the per-window Kalman gain to suppress spurious
-finite-sample correlations. See \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
+finite-sample correlations. See \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}. For
+\code{method = "distance"}, give the distances (or \code{obs_coords}) for all of
+\code{obs}; each window uses the columns of its own observations.}
 
 \item{on_failure}{Character. \code{"na"} (default) tolerates failed
 realisations; \code{"stop"} aborts on any failure.}

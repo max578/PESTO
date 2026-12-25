@@ -56,4 +56,5 @@ Suggests:
     srr
 VignetteBuilder: knitr
 Config/testthat/edition: 3
+Config/rpkg/archetype: A1
 Config/roxygen2/version: 8.1.0

@@ -32,6 +32,7 @@ Visualises the prior and/or posterior parameter ensemble
 distributions as violin plots or density ridges.
 }
 \examples{
+set.seed(1L)
 posterior <- data.table::data.table(
   real_name = sprintf("real_\%02d", 1:50),
   k1 = rnorm(50, 1.0, 0.15),

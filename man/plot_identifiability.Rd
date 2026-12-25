@@ -48,6 +48,7 @@ either a numeric Jacobian matrix in memory or a path to a \code{.jco}
 showing only the most identifiable parameters (see \code{top_n}).
 }
 \examples{
+set.seed(1L)
 J <- matrix(rnorm(30 * 8), nrow = 30, ncol = 8)
 J[, 7] <- 0.5 * J[, 1] + 0.5 * J[, 2]
 J[, 8] <- 1e-6 * rnorm(30)

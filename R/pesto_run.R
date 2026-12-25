@@ -773,6 +773,7 @@ pesto_ies_callback <- function(forward_model,
       call. = FALSE
     )
   }
+  .check_prior_finite(par_mat)
   # NOTE: an `nreal <= npar` structural guard was considered here as the
   # "over-determination guard" reliability gate and deliberately dropped --
   # PESTO's own srr-audited test-edge-conditions.R::G5.8d exercises exactly

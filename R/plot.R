@@ -151,6 +151,7 @@ plot_phi <- function(result,
 #' @param title Character. Plot title.
 #' @return A ggplot2 object.
 #' @examples
+#' set.seed(1L)
 #' posterior <- data.table::data.table(
 #'   real_name = sprintf("real_%02d", 1:50),
 #'   k1 = rnorm(50, 1.0, 0.15),
@@ -269,6 +270,7 @@ plot_ensemble <- function(ensemble,
 #' @param title Character. Plot title.
 #' @return A ggplot2 object.
 #' @examples
+#' set.seed(1L)
 #' J <- matrix(rnorm(30 * 8), nrow = 30, ncol = 8)
 #' J[, 7] <- 0.5 * J[, 1] + 0.5 * J[, 2]
 #' J[, 8] <- 1e-6 * rnorm(30)

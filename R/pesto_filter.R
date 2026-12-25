@@ -92,7 +92,9 @@
 #'   under-dispersion. See [pesto_ies_callback()].
 #' @param localisation A [pesto_localisation()] specification, or `NULL`
 #'   (default). Tapers the per-window Kalman gain to suppress spurious
-#'   finite-sample correlations. See [pesto_ies_callback()].
+#'   finite-sample correlations. See [pesto_ies_callback()]. For
+#'   `method = "distance"`, give the distances (or `obs_coords`) for all of
+#'   `obs`; each window uses the columns of its own observations.
 #' @param on_failure Character. `"na"` (default) tolerates failed
 #'   realisations; `"stop"` aborts on any failure.
 #' @param verbose Logical. Print a per-window phi summary.
@@ -219,6 +221,7 @@ pesto_ies_filter <- function(forward_model,
       call. = FALSE
     )
   }
+  .check_prior_finite(par_mat)
   # NOTE: see the identical NOTE in R/pesto_run.R -- an `nreal <= npar`
   # "over-determination guard" was considered and dropped as unsound (it
   # would conflict with PESTO's own SVD-truncation-supported
@@ -334,6 +337,7 @@ pesto_ies_filter <- function(forward_model,
     # Filter prior: residuals are taken against the ensemble carried in
     # to this window (recomputed once, held across its inner iterations).
     prior_mean_k <- colMeans(par_mat)
+    loc_k        <- .localisation_window(localisation, idx, nobs)
 
     last_phi  <- NULL
     last_ok   <- NULL
@@ -361,7 +365,7 @@ pesto_ies_filter <- function(forward_model,
         use_approx    = use_approx,
         window        = k,
         inflation     = inflation,
-        localisation  = localisation,
+        localisation  = loc_k,
         obs_noise     = obs_noise_last
       )
       if (is_pesto_abstention(blk)) return(blk)

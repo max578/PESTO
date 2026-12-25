@@ -1,5 +1,19 @@
 # PESTO (development version)
 
+* `pesto_ies_filter()` now works with `pesto_localisation("distance")` over
+  several windows. The distances (or `obs_coords`) are given for all of `obs`,
+  and each window uses its own columns. Until now such a call stopped with a
+  dimension error. A single window that listed all observations in another
+  order did not stop: it paired distances with the wrong observations and
+  returned a wrong posterior. Refit any such run.
+* `pesto_ies_callback()` and `pesto_ies_filter()` stop when `prior_ensemble`
+  holds missing or infinite values. Until now these values could reach the
+  posterior ensemble without an error.
+* `inst/validation/` holds 24 numerical scenarios. Each compares PESTO with a
+  closed form, a dense linear-algebra solution, another package or pestpp-ies
+  5.2.16. `tools/validation_scenarios.R` rebuilds them.
+* The examples of `read_ensemble()`, `write_ensemble()`, `plot_ensemble()` and
+  `plot_identifiability()` set a seed.
 * Attaching the package prints a message: this is a development release, all
   exports are experimental, and it is not on CRAN.
 * The compiled code builds without warnings against RcppEigen 0.5.0.1 (Eigen 5)

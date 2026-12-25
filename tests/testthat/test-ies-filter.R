@@ -113,3 +113,59 @@ test_that("a filter result becomes an ies_filter manifest that verifies", {
   expect_identical(back@method, "ies_filter")
   expect_true(isTRUE(verify_manifest(back)$ok))
 })
+
+test_that("distance localisation uses each window's own observations", {
+  p <- filter_problem()
+  windows <- list(1:4, 5:9)
+  # Window 1 is near every parameter, window 2 beyond the taper's reach.
+  distances <- cbind(matrix(0, 3L, 4L), matrix(100, 3L, 5L))
+  loc <- pesto_localisation("distance", radius = 2, distances = distances)
+  fit <- pesto_ies_filter(p$fn, p$prior, p$obs, obs_sd = 0.05,
+                          windows = windows, localisation = loc,
+                          verbose = FALSE, seed = 1L)
+  expect_false(isTRUE(all.equal(fit$windows[[1L]]$par_mean,
+                                colMeans(p$prior))))
+  expect_equal(fit$windows[[2L]]$par_mean, fit$windows[[1L]]$par_mean)
+
+  # The same geometry as coordinates gives the same fit.
+  loc_xy <- pesto_localisation("distance", radius = 2,
+                               par_coords = matrix(0, 3L, 1L),
+                               obs_coords = matrix(rep(c(0, 100), c(4L, 5L))))
+  fit_xy <- pesto_ies_filter(p$fn, p$prior, p$obs, obs_sd = 0.05,
+                             windows = windows, localisation = loc_xy,
+                             verbose = FALSE, seed = 1L)
+  expect_equal(fit_xy$par_ensemble, fit$par_ensemble)
+})
+
+test_that("a reordered single window keeps its distances aligned", {
+  p <- filter_problem()
+  distances <- matrix(seq(0, 5, length.out = 27L), 3L, 9L)
+  idx <- 9:1
+  run <- function(obs, fn, distances, window) {
+    pesto_ies_filter(fn, p$prior, obs, obs_sd = 0.05, windows = list(window),
+                     localisation = pesto_localisation("distance", radius = 2,
+                                                       distances = distances),
+                     verbose = FALSE, seed = 1L)$par_ensemble
+  }
+  expect_equal(
+    run(p$obs, p$fn, distances, idx),
+    run(p$obs[idx], function(theta) p$fn(theta)[, idx], distances[, idx], 1:9)
+  )
+})
+
+test_that("a prior with missing or infinite values is refused", {
+  p <- filter_problem()
+  for (value in c(NA, Inf)) {
+    prior <- p$prior
+    prior[3L, 1L] <- value
+    expect_error(
+      pesto_ies_filter(p$fn, prior, p$obs, obs_sd = 0.05,
+                       windows = list(1:4, 5:9), verbose = FALSE),
+      "missing or infinite values (realisation 3)", fixed = TRUE
+    )
+    expect_error(
+      pesto_ies_callback(p$fn, prior, p$obs, obs_sd = 0.05, verbose = FALSE),
+      "missing or infinite values (realisation 3)", fixed = TRUE
+    )
+  }
+})
