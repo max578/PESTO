@@ -560,6 +560,12 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' is at full resolution. The control-variate combiner [mf_control_variate()]
 #' is the plug-in point for bias-corrected surrogate cascades.
 #'
+#' @section Refused inputs:
+#' A `prior_ensemble` with fewer than two realisations or with values that are
+#' not finite, and an `obs_sd` that is not positive or has the wrong length,
+#' stop the call with an error of class `pesto_input_error`, which
+#' [tryCatch()] can handle by name.
+#'
 #' @param forward_model One of: a function with signature
 #'   `function(theta) -> obs` (where `theta` is an `nreal x npar` numeric
 #'   matrix and `obs` an `nreal x nobs` numeric matrix); a
@@ -768,10 +774,7 @@ pesto_ies_callback <- function(forward_model,
   nreal <- nrow(par_mat)
   npar  <- ncol(par_mat)
   if (nreal < 2L) {
-    stop(
-      "`prior_ensemble` must contain at least 2 realisations.",
-      call. = FALSE
-    )
+    .stop_input("`prior_ensemble` must contain at least 2 realisations.")
   }
   .check_prior_finite(par_mat)
   # NOTE: an `nreal <= npar` structural guard was considered here as the
@@ -795,10 +798,7 @@ pesto_ies_callback <- function(forward_model,
   obs_sd_vec <- as.numeric(obs_sd)
   if (length(obs_sd_vec) == 1L) obs_sd_vec <- rep(obs_sd_vec, nobs)
   if (length(obs_sd_vec) != nobs || any(obs_sd_vec <= 0)) {
-    stop(
-      "`obs_sd` must be a positive scalar or length-nobs vector.",
-      call. = FALSE
-    )
+    .stop_input("`obs_sd` must be a positive scalar or length-nobs vector.")
   }
   weights <- 1.0 / obs_sd_vec
 

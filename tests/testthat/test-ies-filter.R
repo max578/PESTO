@@ -169,3 +169,34 @@ test_that("a prior with missing or infinite values is refused", {
     )
   }
 })
+
+test_that("a refused input raises an error of class pesto_input_error", {
+  p <- filter_problem()
+  bad_prior <- p$prior
+  bad_prior[3L, 1L] <- NA
+  refused <- function(prior = p$prior, obs_sd = 0.05,
+                      windows = list(1:4, 5:9)) {
+    expect_error(
+      pesto_ies_filter(p$fn, prior, p$obs, obs_sd = obs_sd, windows = windows,
+                       verbose = FALSE),
+      class = "pesto_input_error"
+    )
+  }
+  refused(prior = bad_prior)
+  refused(prior = p$prior[1L, , drop = FALSE])
+  refused(obs_sd = 0)
+  refused(windows = list())
+  refused(windows = list(integer(0)))
+  refused(windows = list(c(1L, 1L)))
+  refused(windows = list(1:4, 4:9))
+
+  refused_batch <- function(prior = p$prior, obs_sd = 0.05) {
+    expect_error(
+      pesto_ies_callback(p$fn, prior, p$obs, obs_sd = obs_sd, verbose = FALSE),
+      class = "pesto_input_error"
+    )
+  }
+  refused_batch(prior = bad_prior)
+  refused_batch(prior = p$prior[1L, , drop = FALSE])
+  refused_batch(obs_sd = -1)
+})

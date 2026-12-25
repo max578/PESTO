@@ -238,6 +238,14 @@ is at full resolution. The control-variate combiner \code{\link[=mf_control_vari
 is the plug-in point for bias-corrected surrogate cascades.
 }
 
+\section{Refused inputs}{
+
+A \code{prior_ensemble} with fewer than two realisations or with values that are
+not finite, and an \code{obs_sd} that is not positive or has the wrong length,
+stop the call with an error of class \code{pesto_input_error}, which
+\code{\link[=tryCatch]{tryCatch()}} can handle by name.
+}
+
 \examples{
 # Linear-Gaussian recovery toy
 set.seed(1)

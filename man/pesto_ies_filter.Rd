@@ -156,6 +156,14 @@ to the number of windows; default: highest fidelity throughout). The
 final ensemble refresh always uses the highest fidelity.
 }
 
+\section{Refused inputs}{
+
+A \code{prior_ensemble} with fewer than two realisations or with values that are
+not finite, an \code{obs_sd} that is not positive or has the wrong length, and
+invalid \code{windows} stop the call with an error of class \code{pesto_input_error},
+which \code{\link[=tryCatch]{tryCatch()}} can handle by name.
+}
+
 \examples{
 # Linear-Gaussian recovery, assimilated in three observation windows.
 set.seed(1)

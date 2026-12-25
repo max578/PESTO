@@ -7,6 +7,22 @@
 # call site. None of these are exported; they are loaded into every
 # function body via `.assert_*()` and `.check_*()` calls.
 
+#' Stop on a refused input, with an error class of its own
+#'
+#' Raises an error of class `pesto_input_error`, so that a caller can tell a
+#' refused input from any other failure without reading the message.
+#'
+#' @param msg Character. The complete error message.
+#'
+#' @noRd
+#' @keywords internal
+.stop_input <- function(msg) {
+  stop(structure(
+    class = c("pesto_input_error", "error", "condition"),
+    list(message = msg, call = NULL)
+  ))
+}
+
 #' Assert that a value is a single finite positive number
 #'
 #' @param x Value to check.
@@ -203,10 +219,9 @@
 .check_prior_finite <- function(par_mat) {
   bad <- which(rowSums(!is.finite(par_mat)) > 0L)
   if (length(bad)) {
-    stop(
+    .stop_input(
       sprintf("`prior_ensemble` must hold finite numbers (see realisation %s).",
-              paste(bad[seq_len(min(5L, length(bad)))], collapse = ", ")),
-      call. = FALSE
+              paste(bad[seq_len(min(5L, length(bad)))], collapse = ", "))
     )
   }
   invisible(TRUE)

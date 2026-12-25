@@ -39,6 +39,12 @@
 #' to the number of windows; default: highest fidelity throughout). The
 #' final ensemble refresh always uses the highest fidelity.
 #'
+#' @section Refused inputs:
+#' A `prior_ensemble` with fewer than two realisations or with values that are
+#' not finite, an `obs_sd` that is not positive or has the wrong length, and
+#' invalid `windows` stop the call with an error of class `pesto_input_error`,
+#' which [tryCatch()] can handle by name.
+#'
 #' @param forward_model A function `function(theta) -> obs`, a
 #'   [pesto_forward_model()], or a [pesto_multifidelity_model()] (then see
 #'   `fidelity_schedule`). The model maps the full `nreal x npar` parameter
@@ -217,9 +223,7 @@ pesto_ies_filter <- function(forward_model,
   nreal <- nrow(par_mat)
   npar  <- ncol(par_mat)
   if (nreal < 2L) {
-    stop("`prior_ensemble` must contain at least 2 realisations.",
-      call. = FALSE
-    )
+    .stop_input("`prior_ensemble` must contain at least 2 realisations.")
   }
   .check_prior_finite(par_mat)
   # NOTE: see the identical NOTE in R/pesto_run.R -- an `nreal <= npar`
@@ -238,9 +242,7 @@ pesto_ies_filter <- function(forward_model,
   obs_sd_vec <- as.numeric(obs_sd)
   if (length(obs_sd_vec) == 1L) obs_sd_vec <- rep(obs_sd_vec, nobs)
   if (length(obs_sd_vec) != nobs || any(obs_sd_vec <= 0)) {
-    stop("`obs_sd` must be a positive scalar or length-nobs vector.",
-      call. = FALSE
-    )
+    .stop_input("`obs_sd` must be a positive scalar or length-nobs vector.")
   }
   weights <- 1.0 / obs_sd_vec
 
@@ -545,34 +547,28 @@ pesto_ies_filter <- function(forward_model,
 # 1-based integer index vectors.
 .check_windows <- function(windows, nobs) {
   if (!is.list(windows) || length(windows) == 0L) {
-    stop("`windows` must be a non-empty list of integer index vectors.",
-      call. = FALSE
-    )
+    .stop_input("`windows` must be a non-empty list of integer index vectors.")
   }
   seen <- integer(0)
   for (k in seq_along(windows)) {
     wi <- suppressWarnings(as.integer(windows[[k]]))
     if (length(wi) == 0L || anyNA(wi) || any(wi < 1L) || any(wi > nobs)) {
-      stop(
+      .stop_input(
         sprintf(
           "`windows[[%d]]` must be a non-empty vector of integers in [1, %d].",
           k, nobs
-        ),
-        call. = FALSE
+        )
       )
     }
     if (anyDuplicated(wi)) {
-      stop(sprintf("`windows[[%d]]` has duplicate indices.", k),
-        call. = FALSE
-      )
+      .stop_input(sprintf("`windows[[%d]]` has duplicate indices.", k))
     }
     if (length(intersect(wi, seen)) > 0L) {
-      stop(
+      .stop_input(
         sprintf(
           "`windows[[%d]]` overlaps an earlier window; windows must be disjoint.",
           k
-        ),
-        call. = FALSE
+        )
       )
     }
     seen <- c(seen, wi)

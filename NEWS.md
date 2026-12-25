@@ -9,6 +9,8 @@
 * `pesto_ies_callback()` and `pesto_ies_filter()` stop when `prior_ensemble`
   holds missing or infinite values. Until now these values could reach the
   posterior ensemble without an error.
+* Both functions now refuse an invalid `prior_ensemble`, `obs_sd` or `windows`
+  with an error of class `pesto_input_error`. The messages are unchanged.
 * `inst/validation/` holds 24 numerical scenarios. Each compares PESTO with a
   closed form, a dense linear-algebra solution, another package or pestpp-ies
   5.2.16. `tools/validation_scenarios.R` rebuilds them.
