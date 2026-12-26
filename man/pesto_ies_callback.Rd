@@ -44,7 +44,8 @@ Column names supply parameter names. To \strong{warm-start}, pass the parameter
 columns of a previous run's \code{par_ensemble} as the prior of the next: a
 posterior ensemble is itself a valid prior ensemble.}
 
-\item{obs}{Named numeric vector. Target observations.}
+\item{obs}{Named numeric vector. Target observations. Missing or infinite
+values are refused; leave out an observation that was not made.}
 
 \item{obs_sd}{Numeric scalar or vector of length \code{nobs}. Observation
 standard deviation(s); the IES weights are \code{1/obs_sd}.}
@@ -241,8 +242,8 @@ is the plug-in point for bias-corrected surrogate cascades.
 \section{Refused inputs}{
 
 A \code{prior_ensemble} with fewer than two realisations or with values that are
-not finite, and an \code{obs_sd} that is not positive or has the wrong length,
-stop the call with an error of class \code{pesto_input_error}, which
+not finite, an \code{obs} with missing or infinite values, and an \code{obs_sd} that is
+not positive or has the wrong length, stop the call with an error of class \code{pesto_input_error}, which
 \code{\link[=tryCatch]{tryCatch()}} can handle by name.
 }
 

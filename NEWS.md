@@ -12,6 +12,9 @@
 * `pesto_ies()` warns (class `pesto_no_noise_warning`) when pestpp-ies ran
   without observation noise because the control file sets no noise option. Such
   an ensemble is too narrow to be read as uncertainty.
+* `pesto_ies_callback()` and `pesto_ies_filter()` refuse missing or infinite
+  values in `obs` with an error of class `pesto_input_error`. Until now one such
+  value could turn the whole posterior into `NaN` without an error.
 * `pesto_ies_filter()` now works with `pesto_localisation("distance")` over
   several windows. The distances (or `obs_coords`) are given for all of `obs`,
   and each window uses its own columns. Until now such a call stopped with a

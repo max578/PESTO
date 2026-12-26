@@ -36,7 +36,8 @@ columns of that output. A bare function is auto-wrapped via
 \item{prior_ensemble}{Matrix or data.table, \verb{nreal x npar}.}
 
 \item{obs}{Named numeric vector of length \code{nobs}. The full set of
-target observations; \code{windows} indexes into it.}
+target observations; \code{windows} indexes into it. Missing or infinite
+values are refused.}
 
 \item{obs_sd}{Numeric scalar or length-\code{nobs} vector. Observation
 standard deviation(s); weights are \code{1 / obs_sd}.}
@@ -159,8 +160,8 @@ final ensemble refresh always uses the highest fidelity.
 \section{Refused inputs}{
 
 A \code{prior_ensemble} with fewer than two realisations or with values that are
-not finite, an \code{obs_sd} that is not positive or has the wrong length, and
-invalid \code{windows} stop the call with an error of class \code{pesto_input_error},
+not finite, an \code{obs} with missing or infinite values, an \code{obs_sd} that is not
+positive or has the wrong length, and invalid \code{windows} stop the call with an error of class \code{pesto_input_error},
 which \code{\link[=tryCatch]{tryCatch()}} can handle by name.
 }
 

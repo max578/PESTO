@@ -209,6 +209,23 @@
   invisible(TRUE)
 }
 
+#' Assert that every observation is finite
+#'
+#' @noRd
+#' @keywords internal
+.check_obs_finite <- function(obs_vec, obs_names) {
+  bad <- which(!is.finite(obs_vec))
+  if (length(bad)) {
+    .stop_input(
+      sprintf(
+        "`obs` must hold finite numbers (see %s). Leave out what was not observed.",
+        paste(obs_names[bad[seq_len(min(5L, length(bad)))]], collapse = ", ")
+      )
+    )
+  }
+  invisible(TRUE)
+}
+
 #' Assert that every prior realisation is finite
 #'
 #' A missing or infinite prior value would be carried into the posterior.

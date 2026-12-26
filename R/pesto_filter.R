@@ -41,8 +41,8 @@
 #'
 #' @section Refused inputs:
 #' A `prior_ensemble` with fewer than two realisations or with values that are
-#' not finite, an `obs_sd` that is not positive or has the wrong length, and
-#' invalid `windows` stop the call with an error of class `pesto_input_error`,
+#' not finite, an `obs` with missing or infinite values, an `obs_sd` that is not
+#' positive or has the wrong length, and invalid `windows` stop the call with an error of class `pesto_input_error`,
 #' which [tryCatch()] can handle by name.
 #'
 #' @param forward_model A function `function(theta) -> obs`, a
@@ -53,7 +53,8 @@
 #'   [as_forward_model()]. See [pesto_ies_callback()] for the contract.
 #' @param prior_ensemble Matrix or data.table, `nreal x npar`.
 #' @param obs Named numeric vector of length `nobs`. The full set of
-#'   target observations; `windows` indexes into it.
+#'   target observations; `windows` indexes into it. Missing or infinite
+#'   values are refused.
 #' @param obs_sd Numeric scalar or length-`nobs` vector. Observation
 #'   standard deviation(s); weights are `1 / obs_sd`.
 #' @param windows A list of integer vectors. Each element gives the
@@ -238,6 +239,7 @@ pesto_ies_filter <- function(forward_model,
     obs_names_local <- paste0("obs", seq_along(obs_vec))
   }
   nobs <- length(obs_vec)
+  .check_obs_finite(obs_vec, obs_names_local)
 
   obs_sd_vec <- as.numeric(obs_sd)
   if (length(obs_sd_vec) == 1L) obs_sd_vec <- rep(obs_sd_vec, nobs)

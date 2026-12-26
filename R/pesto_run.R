@@ -581,8 +581,8 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'
 #' @section Refused inputs:
 #' A `prior_ensemble` with fewer than two realisations or with values that are
-#' not finite, and an `obs_sd` that is not positive or has the wrong length,
-#' stop the call with an error of class `pesto_input_error`, which
+#' not finite, an `obs` with missing or infinite values, and an `obs_sd` that is
+#' not positive or has the wrong length, stop the call with an error of class `pesto_input_error`, which
 #' [tryCatch()] can handle by name.
 #'
 #' @param forward_model One of: a function with signature
@@ -601,7 +601,8 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'   Column names supply parameter names. To **warm-start**, pass the parameter
 #'   columns of a previous run's `par_ensemble` as the prior of the next: a
 #'   posterior ensemble is itself a valid prior ensemble.
-#' @param obs Named numeric vector. Target observations.
+#' @param obs Named numeric vector. Target observations. Missing or infinite
+#'   values are refused; leave out an observation that was not made.
 #' @param obs_sd Numeric scalar or vector of length `nobs`. Observation
 #'   standard deviation(s); the IES weights are `1/obs_sd`.
 #' @param noptmax Integer. Number of IES iterations (default 4).
@@ -813,6 +814,7 @@ pesto_ies_callback <- function(forward_model,
     obs_names_local <- paste0("obs", seq_along(obs_vec))
   }
   nobs <- length(obs_vec)
+  .check_obs_finite(obs_vec, obs_names_local)
 
   obs_sd_vec <- as.numeric(obs_sd)
   if (length(obs_sd_vec) == 1L) obs_sd_vec <- rep(obs_sd_vec, nobs)
