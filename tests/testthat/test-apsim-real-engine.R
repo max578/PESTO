@@ -99,3 +99,23 @@ test_that("apsim_callback stamps the real engine version on the closure", {
   expect_false(is.na(ver))
   expect_match(ver, "^[0-9]{4}\\.")
 })
+
+test_that("the documented node path changes what APSIM computes", {
+  exe <- .apsim_models_exe()
+  skip_if(!nzchar(exe), "no APSIM engine (set APSIM_EXE_PATH)")
+  skip_if_not_installed("apsimx")
+  wheat <- system.file("extdata", "Wheat.apsimx", package = "apsimx")
+  skip_if(!nzchar(wheat))
+  apsimx::apsimx_options(exe.path = exe, warn.versions = FALSE)
+
+  fm <- suppressWarnings(apsim_callback(
+    wheat, list(cn = ".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"),
+    function(sim) max(sim$Wheat.AboveGround.Wt, na.rm = TRUE)
+  ))
+  utils::capture.output(
+    out <- suppressWarnings(fm(matrix(c(55, 95), 2L)))
+  )
+  expect_true(all(is.finite(out)))
+  # A higher curve number means more run-off, so less water and less growth.
+  expect_gt(out[1L], out[2L] + 1)
+})
