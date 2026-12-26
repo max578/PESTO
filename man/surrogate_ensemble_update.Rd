@@ -28,38 +28,27 @@ surrogate_ensemble_update(
 
 \item{cur_lam}{Numeric. Marquardt lambda.}
 
-\item{uncertainty_threshold}{Numeric. Threshold for surrogate/model switching.
-Realisations with GP uncertainty above this are re-evaluated with full model.
-Default 0.1 (10\% of signal variance).}
+\item{uncertainty_threshold}{Numeric. Realisations whose GP uncertainty is
+above this fraction of the signal standard deviation keep their model
+output. Default 0.1.}
 
 \item{eigthresh}{Numeric. SVD eigenvalue threshold.}
 }
 \value{
 A list with:
 \describe{
-\item{upgrade}{Matrix. Parameter upgrades.}
-\item{n_model_runs}{Integer. Number of full model evaluations needed.}
-\item{n_surrogate_runs}{Integer. Number of surrogate evaluations.}
-\item{savings_pct}{Numeric. Percentage of model runs saved.}
-\item{gp_diagnostics}{List. GP training diagnostics.}
+\item{upgrade}{Matrix. Parameter upgrades, to be added to the ensemble.}
+\item{n_model_runs}{Integer. Realisations whose model output was kept.}
+\item{n_surrogate_runs}{Integer. Realisations whose output came from the
+GP.}
+\item{savings_pct}{Numeric. The same as a percentage. No run is saved.}
+\item{gp_log_ml, gp_length_scale}{Numeric. GP training diagnostics.}
 }
 }
 \description{
-Performs an IES update step using a GP surrogate for cheap
-pre-screening, with adaptive switching to the full model
-based on prediction uncertainty.
-}
-\details{
-\strong{Algorithm:}
-\enumerate{
-\item Train GP surrogate from current ensemble evaluations
-\item Generate candidate upgrades using surrogate predictions
-\item Evaluate uncertainty of surrogate predictions
-\item Run full model only for realisations where uncertainty exceeds threshold
-\item Blend surrogate and model results using control-variate correction
-}
-
-This typically reduces full model evaluations by 50-90\%.
+The compiled update behind \code{\link[=pesto_surrogate_ies]{pesto_surrogate_ies()}}; see that page for the
+steps. Experimental. It saves no model runs: \code{obs_ensemble} must already hold
+the model output of every realisation.
 }
 \examples{
 \donttest{

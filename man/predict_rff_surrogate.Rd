@@ -12,7 +12,9 @@ predict_rff_surrogate(rff, X_new)
 \item{X_new}{Matrix (m x npar). New parameter sets.}
 }
 \value{
-A list with mean predictions and approximate uncertainties.
+A list with \code{mean}, the predictions, and \code{uncertainty}, close to the
+root mean squared training error at every point. It does not grow away from
+the training data, so it cannot show extrapolation.
 }
 \description{
 Predict with RFF Sparse GP Surrogate

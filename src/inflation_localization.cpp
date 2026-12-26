@@ -357,21 +357,21 @@ Rcpp::List correlation_localisation(
 //' tolerance) to [ensemble_solution()] with \code{use_approx = TRUE}; the
 //' prior-scaling null-space correction (\code{upgrade_2}) is not part of the
 //' localised path. The returned matrix follows the same sign convention as
-//' [ensemble_solution()] --- it is the negative-direction step, applied to
-//' the ensemble by subtraction (\code{par_new = par_old - upgrade}).
+//' [ensemble_solution()]: with residuals \code{sim - obs}, add it to the
+//' ensemble (\code{par_new = par_old + upgrade}).
 //'
 //' @param par_diff Matrix (npar x nreal). Parameter anomalies.
 //' @param obs_diff Matrix (nobs x nreal). Observation anomalies.
 //' @param obs_resid Matrix (nobs x nreal). Observation residuals
-//'   (sim - obs); see [ensemble_solution()] for the sign rationale.
+//'   (sim - obs).
 //' @param weights Numeric vector (nobs). Observation weights
 //'   (1 / sqrt(variance)).
 //' @param rho Matrix (npar x nobs). Localisation taper in \eqn{[0, 1]},
 //'   e.g. from [correlation_localisation()] or [gaspari_cohn()].
 //' @param cur_lam Numeric. Current Marquardt lambda.
 //' @param eigthresh Numeric. Eigenvalue truncation threshold (0-1).
-//' @return Matrix (nreal x npar). Negative-direction parameter upgrade,
-//'   applied by subtraction.
+//' @return Matrix (nreal x npar). Parameter upgrade, to be added to the
+//'   ensemble.
 //' @references
 //' Chen, Y. & Oliver, D.S. (2013). Levenberg-Marquardt forms of the
 //' iterative ensemble smoother for efficient history matching and
@@ -412,8 +412,8 @@ Eigen::MatrixXd ensemble_solution_localised(
     pesto::check_length(weights, "weights", nobs);
     pesto::check_finite(weights, "weights");
     pesto::check_finite(rho, "rho");
-    pesto::check_finite(cur_lam, "cur_lam");
-    pesto::check_finite(eigthresh, "eigthresh");
+    pesto::check_damping(cur_lam);
+    pesto::check_eigthresh(eigthresh);
 
     DiagonalMatrix<double, Eigen::Dynamic> W = weights.asDiagonal();
 
@@ -451,7 +451,7 @@ Eigen::MatrixXd ensemble_solution_localised(
     K = K.cwiseProduct(rho);
     MatrixXd net = K * obs_resid_w;        // npar x nreal (net update direction)
 
-    MatrixXd upgrade = -1.0 * net;         // negative-direction convention
+    MatrixXd upgrade = -1.0 * net;         // descent for sim - obs residuals
     upgrade.transposeInPlace();            // nreal x npar
     return upgrade;
 }

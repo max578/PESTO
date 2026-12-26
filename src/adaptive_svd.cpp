@@ -29,7 +29,6 @@
 #include <algorithm>
 #include <vector>
 #include <chrono>
-#include <random>
 
 // [[Rcpp::depends(RcppEigen)]]
 
@@ -58,6 +57,9 @@ using Eigen::VectorXd;
 //' problems where the target rank k is much smaller than min(m,n).
 //'
 //' Complexity: O(mn*k) vs O(mn*min(m,n)) for full SVD.
+//'
+//' The projections are drawn with R's random number generator, so call
+//' [set.seed()] first for a reproducible result.
 //'
 //' @param A Matrix (m x n). Input matrix.
 //' @param k Integer. Target rank (number of singular values to compute).
@@ -94,12 +96,10 @@ Rcpp::List rsvd(const Eigen::MatrixXd& A, int k, int p = 10, int q = 2) {
 
     // Stage A: Form an approximate basis for the range of A
     // 1. Generate random Gaussian matrix
-    std::mt19937 rng(42);
-    std::normal_distribution<double> dist(0.0, 1.0);
     MatrixXd Omega(n, l);
     for (int j = 0; j < l; ++j)
         for (int i = 0; i < n; ++i)
-            Omega(i, j) = dist(rng);
+            Omega(i, j) = R::norm_rand();
 
     // 2. Form Y = A * Omega
     MatrixXd Y = A * Omega;
@@ -328,7 +328,8 @@ Rcpp::List adaptive_svd(const Eigen::MatrixXd& A, int k = 0,
 //'
 //' @param par_diff Matrix (npar x nreal). Parameter anomalies.
 //' @param obs_diff Matrix (nobs x nreal). Observation anomalies.
-//' @param obs_resid Matrix (nobs x nreal). Observation residuals.
+//' @param obs_resid Matrix (nobs x nreal). Observation residuals, simulated
+//'   minus observed (`sim - obs`).
 //' @param par_resid Matrix (npar x nreal). Parameter residuals.
 //' @param weights Numeric vector (nobs). Observation weights.
 //' @param parcov_inv Numeric vector (npar). Inverse parameter covariance diagonal.
@@ -336,12 +337,15 @@ Rcpp::List adaptive_svd(const Eigen::MatrixXd& A, int k = 0,
 //' @param cur_lam Numeric. Marquardt lambda.
 //' @param eigthresh Numeric. Eigenvalue truncation threshold.
 //' @param use_approx Logical. Skip upgrade_2.
-//' @param use_prior_scaling Logical. Scale by prior covariance.
+//' @param use_prior_scaling Logical. Deprecated: `TRUE` gives a warning and
+//'   changes nothing.
 //' @param iter Integer. Current iteration.
 //' @param reg_factor Numeric. Regularisation factor.
 //' @param svd_method Character. SVD method: "auto", "rsvd", "accelerate", "eigen".
 //' @param target_rank Integer. Target rank for randomised SVD (0 = auto).
-//' @return A list with upgrade matrix and performance diagnostics.
+//' @return A list with the `upgrade` matrix (nreal x npar) and performance
+//'   diagnostics. Add the upgrade to the ensemble, as for
+//'   [ensemble_solution()].
 //' @examples
 //' set.seed(1L)
 //' npar  <- 4L
@@ -387,6 +391,7 @@ Rcpp::List ensemble_solution_adaptive(
 {
     pesto::check_glm(par_diff, obs_diff, obs_resid, par_resid, weights,
                      parcov_inv, Am, cur_lam, eigthresh, use_approx, iter);
+    if (use_prior_scaling) pesto::warn_prior_scaling();
 
     auto t_total = std::chrono::high_resolution_clock::now();
 
@@ -395,15 +400,10 @@ Rcpp::List ensemble_solution_adaptive(
 
     // Scale
     Eigen::DiagonalMatrix<double, Eigen::Dynamic> W = weights.asDiagonal();
-    Eigen::DiagonalMatrix<double, Eigen::Dynamic> P = parcov_inv.asDiagonal();
 
     obs_resid = W * obs_resid;
     obs_diff = scale * (W * obs_diff);
-    if (use_prior_scaling) {
-        par_diff = scale * P * par_diff;
-    } else {
-        par_diff = scale * par_diff;
-    }
+    par_diff = scale * par_diff;
 
     // Adaptive SVD on observation difference matrix
     if (target_rank <= 0) {
@@ -446,19 +446,11 @@ Rcpp::List ensemble_solution_adaptive(
 
     // Upgrade 2: null-space correction
     if (!use_approx && iter > 1 && Am.rows() > 0 && Am.cols() > 0) {
-        if (use_prior_scaling) {
-            par_resid = P * par_resid;
-        }
         MatrixXd x4 = Am.transpose() * par_resid;
         MatrixXd x5 = Am * x4;
         MatrixXd x6 = par_diff.transpose() * x5;
         MatrixXd x7 = V * ivec.asDiagonal() * V.transpose() * x6;
-        MatrixXd upgrade_2;
-        if (use_prior_scaling) {
-            upgrade_2 = -1.0 * P * par_diff * x7;
-        } else {
-            upgrade_2 = -1.0 * (par_diff * x7);
-        }
+        MatrixXd upgrade_2 = -1.0 * (par_diff * x7);
         if (reg_factor >= 0) {
             upgrade_1 = upgrade_1 + (reg_factor * upgrade_2.transpose());
         } else {

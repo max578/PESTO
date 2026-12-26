@@ -18,7 +18,8 @@ ensemble_solution_mda(
 
 \item{obs_diff}{Matrix (nobs x nreal). Observation anomalies.}
 
-\item{obs_resid}{Matrix (nobs x nreal). Observation residuals.}
+\item{obs_resid}{Matrix (nobs x nreal). Observation residuals, simulated
+minus observed (\code{sim - obs}).}
 
 \item{obs_err}{Matrix (nobs x nreal). Observation error realisations.}
 
@@ -27,7 +28,8 @@ ensemble_solution_mda(
 \item{eigthresh}{Numeric. Eigenvalue truncation threshold.}
 }
 \value{
-Matrix (nreal x npar). Parameter upgrade vectors.
+Matrix (nreal x npar). Parameter upgrade vectors. Add them to the
+ensemble: \code{par_new = par_old + upgrade}.
 }
 \description{
 Implements the Multiple Data Assimilation (MDA) update from

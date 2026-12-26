@@ -50,6 +50,24 @@ inline void check_finite(double x, const char* name) {
     }
 }
 
+// Damping `cur_lam + 1` must be positive for the update to be defined.
+inline void check_damping(double cur_lam) {
+    check_finite(cur_lam, "cur_lam");
+    if (cur_lam <= -1.0) Rcpp::stop("`cur_lam` must be greater than -1.");
+}
+
+// A fraction of the largest singular value: 1 or more would drop them all.
+inline void check_eigthresh(double eigthresh) {
+    if (!(eigthresh >= 0.0 && eigthresh < 1.0)) {
+        Rcpp::stop("`eigthresh` must be at least 0 and less than 1.");
+    }
+}
+
+inline void warn_prior_scaling() {
+    Rcpp::warning("`use_prior_scaling` is deprecated and changes nothing. It "
+                  "used to return a wrong update.");
+}
+
 // Inputs shared by every ensemble update: anomalies and residuals.
 inline void check_ensemble(const Eigen::MatrixXd& par_diff,
                            const Eigen::MatrixXd& obs_diff,
@@ -80,8 +98,8 @@ inline void check_glm(const Eigen::MatrixXd& par_diff,
     check_finite(par_resid, "par_resid");
     check_finite(weights, "weights");
     check_finite(parcov_inv, "parcov_inv");
-    check_finite(cur_lam, "cur_lam");
-    check_finite(eigthresh, "eigthresh");
+    check_damping(cur_lam);
+    check_eigthresh(eigthresh);
     if (!use_approx && iter > 1 && Am.rows() > 0 && Am.cols() > 0) {
         check_dim(Am, "Am", par_diff.rows(), Am.cols());
         check_finite(Am, "Am");
