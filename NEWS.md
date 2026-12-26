@@ -10,7 +10,10 @@
   holds missing or infinite values. Until now these values could reach the
   posterior ensemble without an error.
 * Both functions now refuse an invalid `prior_ensemble`, `obs_sd` or `windows`
-  with an error of class `pesto_input_error`. The messages are unchanged.
+  with an error of class `pesto_input_error`. The messages are unchanged,
+  except that a missing value in `obs_sd` now gets the `obs_sd` message instead
+  of R's "missing value where TRUE/FALSE needed".
+* Two vignettes describe the ensemble manifest as PESTO's own result format.
 * `inst/validation/` holds 24 numerical scenarios. Each compares PESTO with a
   closed form, a dense linear-algebra solution, another package or pestpp-ies
   5.2.16. `tools/validation_scenarios.R` rebuilds them.

@@ -58,8 +58,8 @@ an iterative ensemble smoother after Chen and Oliver (2013) that starts from
 a prior ensemble, calls the forward model in process, and returns a
 posterior ensemble rather than a point estimate.
 [`as_manifest()`](../html/as_manifest.html) wraps the finished run as a
-hash-verified `pesto_ensemble_manifest`, the object PESTO owns as the
-orchestra's C2 manifest contract.
+hash-verified `pesto_ensemble_manifest`, PESTO's own format for storing and
+sharing a result.
 
 Beneath those sit the pieces you can reach for directly:
 [`ensemble_solution()`](../html/ensemble_solution.html), the C++ kernel that

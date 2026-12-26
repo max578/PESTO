@@ -241,7 +241,8 @@ pesto_ies_filter <- function(forward_model,
 
   obs_sd_vec <- as.numeric(obs_sd)
   if (length(obs_sd_vec) == 1L) obs_sd_vec <- rep(obs_sd_vec, nobs)
-  if (length(obs_sd_vec) != nobs || any(obs_sd_vec <= 0)) {
+  if (length(obs_sd_vec) != nobs || anyNA(obs_sd_vec) ||
+        any(obs_sd_vec <= 0)) {
     .stop_input("`obs_sd` must be a positive scalar or length-nobs vector.")
   }
   weights <- 1.0 / obs_sd_vec
