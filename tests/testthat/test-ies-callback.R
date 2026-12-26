@@ -71,14 +71,17 @@ test_that("on_failure='na' tolerates per-realisation NA returns", {
   prior <- matrix(stats::rnorm(nreal * npar), nreal, npar,
                   dimnames = list(NULL, c("a", "b")))
 
-  fit <- pesto_ies_callback(
-    forward_model  = forward,
-    prior_ensemble = prior,
-    obs            = y,
-    obs_sd         = 0.1,
-    noptmax        = 3L,
-    on_failure     = "na",
-    verbose        = FALSE
+  expect_warning(
+    fit <- pesto_ies_callback(
+      forward_model  = forward,
+      prior_ensemble = prior,
+      obs            = y,
+      obs_sd         = 0.1,
+      noptmax        = 3L,
+      on_failure     = "na",
+      verbose        = FALSE
+    ),
+    class = "pesto_missed_update_warning"
   )
 
   expect_gt(fit$failure_rate, 0)

@@ -82,7 +82,9 @@ finite-sample correlations. See \code{\link[=pesto_ies_callback]{pesto_ies_callb
 \code{obs}; each window uses the columns of its own observations.}
 
 \item{on_failure}{Character. \code{"na"} (default) tolerates failed
-realisations; \code{"stop"} aborts on any failure.}
+realisations, lists them in \code{missed_update} and warns; \code{"stop"} aborts
+on any failure. A run fails when any of its outputs is missing or
+infinite.}
 
 \item{verbose}{Logical. Print a per-window phi summary.}
 
@@ -120,7 +122,9 @@ deviation (the sd trace shows the posterior tightening), and
 failure count.}
 \item{runtime_seconds, n_forward_evals, failure_rate}{Run totals.}
 \item{n_failures}{Total number of realisation-level evaluations that
-returned NA, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
+failed, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
+\item{missed_update}{Indices of the realisations that missed at least
+one update, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
 \item{fidelity}{Multi-fidelity provenance (or \code{NULL}), as in
 \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
 \item{obs_perturbation}{Assimilation-scheme provenance: \code{scheme}, the

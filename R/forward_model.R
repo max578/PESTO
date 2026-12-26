@@ -228,7 +228,8 @@ S7::method(as_forward_model, pesto_forward_model) <-
 #' policy and concurrency strategy, returning a shape-guaranteed
 #' `nreal x nobs` observation matrix. Failed realisations populate `NA`
 #' rows (when `on_failure = "na"`). The returned matrix carries two
-#' attributes: `"n_failures"` (integer count of `NA` rows) and
+#' attributes: `"n_failures"` (integer count of rows with a missing or infinite
+#' value) and
 #' `"fail_idx"` (integer realisation indices that failed).
 #'
 #' @param model A `pesto_forward_model` (or, for the multi-fidelity
@@ -312,7 +313,7 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
   attr(out, "failure_domain")  <- NULL
 
   # Failure accounting + policy enforcement ---------------------------
-  fail_idx <- which(!stats::complete.cases(out))
+  fail_idx <- which(!.finite_rows(out))
   n_fail   <- length(fail_idx)
   first_failure <- if (n_fail > 0L) {
     .fm_failure_text(fail_idx[1L], nreal, theta, reasons)
@@ -321,7 +322,7 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
   if (model@on_failure == "stop" && n_fail > 0L) {
     msg <- sprintf(
       paste0(
-        "forward model returned NA for %d of %d realisations ",
+        "forward model returned no finite output for %d of %d realisations ",
         "(on_failure = \"stop\"). First failure: %s"
       ),
       n_fail, nreal, first_failure
@@ -358,6 +359,34 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
   attr(out, "n_failures") <- n_fail
   attr(out, "fail_idx")   <- fail_idx
   out
+}
+
+
+# A model run counts as successful only when all its outputs are finite.
+.finite_rows <- function(out) {
+  rowSums(!is.finite(out)) == 0L
+}
+
+
+# Warn when some members missed an update, and return their indices.
+.missed_update <- function(missed) {
+  idx <- which(missed)
+  if (length(idx) > 0L) {
+    warning(structure(
+      class = c("pesto_missed_update_warning", "warning", "condition"),
+      list(
+        message = sprintf(
+          paste0("%d of %d realisations missed at least one update because ",
+                 "their model run failed. They stay in the returned ensemble ",
+                 "but are not posterior draws, and they distort its spread. ",
+                 "Leave out the rows listed in `$missed_update`."),
+          length(idx), length(missed)
+        ),
+        call = NULL
+      )
+    ))
+  }
+  idx
 }
 
 

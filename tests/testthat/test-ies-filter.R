@@ -90,9 +90,13 @@ test_that("on_failure='na' tolerates failed realisations", {
     r[1L, ] <- NA            # one persistent failure
     r
   }
-  fit <- pesto_ies_filter(flaky, p$prior, p$obs, obs_sd = 0.05,
-                          windows = list(1:4, 5:9), on_failure = "na",
-                          verbose = FALSE)
+  expect_warning(
+    fit <- pesto_ies_filter(flaky, p$prior, p$obs, obs_sd = 0.05,
+                            windows = list(1:4, 5:9), on_failure = "na",
+                            verbose = FALSE),
+    class = "pesto_missed_update_warning"
+  )
+  expect_equal(fit$missed_update, 1L)
   expect_gt(fit$failure_rate, 0)
   expect_true(all(vapply(fit$windows, function(w) w$n_failures >= 1L,
                          logical(1))))

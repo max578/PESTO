@@ -100,3 +100,56 @@ test_that("names that differ give one warning and are read by position", {
   unnamed <- function(theta) theta %*% t(p$G)
   expect_no_warning(.drivers$callback(unnamed, p, p$y, 0.05))
 })
+
+test_that("members that missed an update are counted and warned about", {
+  p <- .linear_problem(nobs = 20L)
+  bad <- order(p$prior[, 1L])[1:25]
+  key <- p$prior[bad, 1L]
+  failing <- function(theta) {
+    out <- p$named(theta)
+    out[theta[, 1L] %in% key, ] <- NA_real_
+    out
+  }
+  clean <- pesto_ies_callback(p$named, p$prior, p$y, 0.1, verbose = FALSE,
+                              seed = 1L)
+  fits <- list(
+    quote(pesto_ies_callback(failing, p$prior, p$y, 0.1, verbose = FALSE,
+                             seed = 1L)),
+    quote(pesto_ies_filter(failing, p$prior, p$y, 0.1, windows = list(1:20),
+                           window_noptmax = 4L, verbose = FALSE, seed = 1L))
+  )
+  for (call in fits) {
+    expect_warning(fit <- eval(call), "25 of 200",
+                   class = "pesto_missed_update_warning")
+    expect_equal(fit$missed_update, sort(bad))
+    rest <- .par(fit)[-fit$missed_update, ]
+    ratio <- apply(rest, 2L, stats::sd) / apply(.par(clean), 2L, stats::sd)
+    expect_true(all(abs(ratio - 1) < 0.1))
+  }
+  expect_identical(clean$missed_update, integer(0))
+})
+
+test_that("one infinite model output is a failed run in both drivers", {
+  p <- .linear_problem()
+  for (drv in .drivers) {
+    k <- 0L
+    once <- function(theta) {
+      k <<- k + 1L
+      out <- p$named(theta)
+      if (k == 1L) out[7L, 2L] <- Inf
+      out
+    }
+    fit <- suppressWarnings(drv(once, p, p$y, 0.05),
+                            classes = "pesto_missed_update_warning")
+    expect_true(all(is.finite(.par(fit))))
+    expect_equal(fit$n_failures, 1L)
+    expect_equal(fit$missed_update, 7L)
+  }
+})
+
+test_that("on_failure = \"stop\" stops on an infinite model output", {
+  p <- .linear_problem()
+  inf <- function(theta) replace(p$named(theta), 1L, Inf)
+  expect_error(pesto_evaluate(as_forward_model(inf, on_failure = "stop"),
+                              p$prior), "1 of 200")
+})

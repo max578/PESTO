@@ -20,6 +20,14 @@
   `obs_sd`. Until now names were ignored, so output in another order gave wrong
   estimates. Refit any such run. Names that differ give a warning of class
   `pesto_obs_names_warning`, and the values are still read by position.
+* Realisations whose model run failed keep parameter values that missed an
+  update, so they are not posterior draws. `pesto_ies_callback()` and
+  `pesto_ies_filter()` now list them in the new `missed_update` element of the
+  result and give a warning of class `pesto_missed_update_warning`. They stay
+  in the returned ensemble in this release.
+* An infinite model output counts as a failed run everywhere. Until now one
+  infinite value could turn the posterior of `pesto_ies_filter()` into `NaN`,
+  and neither the failure count nor `on_failure = "stop"` noticed it.
 * The exported compiled functions check the shape, size and finiteness of their
   inputs, and stop with an error. Until now a mismatch could end the R session
   or return numbers read from outside the input. `rsvd()` now needs `k` between

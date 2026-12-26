@@ -675,7 +675,9 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'   form), so a non-`NULL` `localisation` with `use_approx = FALSE` warns and
 #'   drops the null-space correction.
 #' @param on_failure Character. `"na"` (default) carries failed realisations
-#'   forward unchanged and proceeds; `"stop"` aborts on any failure.
+#'   forward unchanged, lists them in `missed_update` and warns; `"stop"`
+#'   aborts on any failure. A run fails when any of its outputs is missing or
+#'   infinite.
 #' @param verbose Logical. Print per-iteration phi summaries.
 #' @return A list of class `c("pesto_ies_callback_result", "pesto_ies_result")`
 #'   with components:
@@ -698,10 +700,15 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'     \item{runtime_seconds}{Total wall-clock runtime.}
 #'     \item{n_forward_evals}{Total number of realisation-level forward
 #'       evaluations across all iterations (including the final refresh).}
-#'     \item{failure_rate}{Fraction of forward evaluations that returned NA.}
+#'     \item{failure_rate}{Fraction of forward evaluations that failed, that is
+#'       returned a missing or infinite value.}
 #'     \item{n_failures}{Total number of realisation-level evaluations that
-#'       returned NA and were dropped from the update (or, in the final
-#'       refresh, returned as NA rows of `obs_ensemble`).}
+#'       failed and were dropped from the update (or, in the final refresh,
+#'       returned as they are in `obs_ensemble`).}
+#'     \item{missed_update}{Integer indices of the realisations that missed at
+#'       least one update because their model run failed. They stay in
+#'       `par_ensemble` but are not posterior draws. When there are any, the
+#'       call gives a warning of class `pesto_missed_update_warning`.}
 #'     \item{converged}{Logical: `TRUE` if the run stopped early on the
 #'       `phi_tol` convergence criterion; `FALSE` when `phi_tol` is `NULL` or
 #'       the full `noptmax` was reached.}
@@ -912,6 +919,7 @@ pesto_ies_callback <- function(forward_model,
   iter_meta   <- vector("list", noptmax)
   total_evals <- 0L
   total_failures <- 0L
+  missed      <- logical(nreal)
   converged   <- FALSE
   n_iter_run  <- noptmax
 
@@ -924,7 +932,8 @@ pesto_ies_callback <- function(forward_model,
   for (k in seq_len(noptmax)) {
     # A realisation is usable only if all its outputs are finite: this excludes
     # NA / NaN failures and any non-finite (Inf) outputs (srr G2.16).
-    ok <- rowSums(!is.finite(obs_mat)) == 0L
+    ok <- .finite_rows(obs_mat)
+    missed <- missed | !ok
     if (sum(ok) < 2L) {
       # Reliability gate: degenerate ensemble. Formerly a bare `stop()`;
       # now a typed abstention (P-08) carrying the same trigger condition
@@ -1085,6 +1094,7 @@ pesto_ies_callback <- function(forward_model,
     n_forward_evals = total_evals,
     failure_rate    = total_failures / total_evals,
     n_failures      = as.integer(total_failures),
+    missed_update   = .missed_update(missed),
     converged       = converged,
     n_iterations    = n_iter_run,
     fidelity        = fidelity_record,

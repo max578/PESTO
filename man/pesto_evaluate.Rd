@@ -25,7 +25,8 @@ Runs the forward model on a parameter matrix under its own failure
 policy and concurrency strategy, returning a shape-guaranteed
 \verb{nreal x nobs} observation matrix. Failed realisations populate \code{NA}
 rows (when \code{on_failure = "na"}). The returned matrix carries two
-attributes: \code{"n_failures"} (integer count of \code{NA} rows) and
+attributes: \code{"n_failures"} (integer count of rows with a missing or infinite
+value) and
 \code{"fail_idx"} (integer realisation indices that failed).
 }
 \examples{

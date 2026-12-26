@@ -109,7 +109,9 @@
 #'   `method = "distance"`, give the distances (or `obs_coords`) for all of
 #'   `obs`; each window uses the columns of its own observations.
 #' @param on_failure Character. `"na"` (default) tolerates failed
-#'   realisations; `"stop"` aborts on any failure.
+#'   realisations, lists them in `missed_update` and warns; `"stop"` aborts
+#'   on any failure. A run fails when any of its outputs is missing or
+#'   infinite.
 #' @param verbose Logical. Print a per-window phi summary.
 #'
 #' @return A list of class
@@ -127,7 +129,9 @@
 #'       failure count.}
 #'     \item{runtime_seconds, n_forward_evals, failure_rate}{Run totals.}
 #'     \item{n_failures}{Total number of realisation-level evaluations that
-#'       returned NA, as in [pesto_ies_callback()].}
+#'       failed, as in [pesto_ies_callback()].}
+#'     \item{missed_update}{Indices of the realisations that missed at least
+#'       one update, as in [pesto_ies_callback()].}
 #'     \item{fidelity}{Multi-fidelity provenance (or `NULL`), as in
 #'       [pesto_ies_callback()].}
 #'     \item{obs_perturbation}{Assimilation-scheme provenance: `scheme`, the
@@ -340,6 +344,7 @@ pesto_ies_filter <- function(forward_model,
   win_meta       <- vector("list", nwindows)
   total_evals    <- 0L
   total_failures <- 0L
+  missed         <- logical(nreal)
 
   t0 <- proc.time()["elapsed"]
 
@@ -389,6 +394,7 @@ pesto_ies_filter <- function(forward_model,
       par_mat   <- blk$par_mat
       last_phi  <- blk$phi
       last_ok   <- blk$ok
+      missed[setdiff(seq_len(nreal), blk$ok)] <- TRUE
       last_diag <- blk$diag
       if (j < inner_seq[k]) {
         obs_mat <- eval_at(par_mat, lvl_for(k))
@@ -473,6 +479,7 @@ pesto_ies_filter <- function(forward_model,
     n_forward_evals = total_evals,
     failure_rate    = total_failures / total_evals,
     n_failures      = as.integer(total_failures),
+    missed_update   = .missed_update(missed),
     fidelity        = fidelity_record,
     # Assimilation inputs preserved for as_manifest(). `iterations` is the
     # manifest-facing per-step record; for the filter, one entry per window,
@@ -510,7 +517,7 @@ pesto_ies_filter <- function(forward_model,
                            lambda, eigthresh, use_approx, window,
                            inflation = NULL, localisation = NULL,
                            obs_noise = NULL) {
-  ok <- stats::complete.cases(obs_block)
+  ok <- .finite_rows(obs_block)
   if (sum(ok) < 2L) {
     # Reliability gate: degenerate ensemble (mirrors pesto_ies_callback();
     # see R/pesto_run.R). Returns a typed abstention rather than stopping;
