@@ -353,3 +353,113 @@
 
   as.integer(res)
 }
+
+
+#' List the output files of a PEST++ run
+#'
+#' @param working_dir Character. Directory PEST++ runs in.
+#' @param base_name Character. Name of the control file, without extension.
+#'
+#' @returns A `file.info()` data frame of the files named `<base_name>.*`, with
+#'   a `suffix` column holding what follows `base_name`.
+#' @noRd
+.run_outputs <- function(working_dir, base_name) {
+  files <- list.files(working_dir)
+  files <- files[startsWith(files, paste0(base_name, "."))]
+  info <- file.info(file.path(working_dir, files), extra_cols = FALSE)
+  info$suffix <- substring(files, nchar(base_name) + 1L)
+  info
+}
+
+
+#' Paths of the files that are new or rewritten between two listings
+#'
+#' @param before,after Listings from `.run_outputs()`.
+#'
+#' @returns A list of paths, named by suffix.
+#' @noRd
+.written_since <- function(before, after) {
+  old <- match(row.names(after), row.names(before))
+  same <- !is.na(old) & after$mtime == before$mtime[old] &
+    after$size == before$size[old]
+  stats::setNames(as.list(row.names(after)[!same]), after$suffix[!same])
+}
+
+
+#' Path of the ensemble file with the highest iteration number
+#'
+#' @param written List from `.written_since()`.
+#' @param kind Character. `"par"` or `"obs"`.
+#'
+#' @returns Character path, or `NULL` when the run wrote no such file.
+#' @noRd
+.last_iteration_file <- function(written, kind) {
+  pattern <- paste0("^\\.([0-9]+)\\.", kind, "\\.csv$")
+  hit <- written[grepl(pattern, names(written))]
+  if (length(hit) == 0L) {
+    return(NULL)
+  }
+  hit[[which.max(as.integer(sub(pattern, "\\1", names(hit))))]]
+}
+
+
+#' Stop when a PEST++ binary reports failure
+#'
+#' @param exit_code Integer. Exit code of the run.
+#' @param binary Character. Name of the binary, for the message.
+#' @param working_dir,base_name As in `.run_outputs()`.
+#'
+#' @returns `TRUE`, invisibly, when the run succeeded. Otherwise raises an
+#'   error of class `pesto_pestpp_error` with an `exit_code` field.
+#' @noRd
+.stop_if_pestpp_failed <- function(exit_code, binary, working_dir, base_name) {
+  if (identical(as.integer(exit_code), 0L)) {
+    return(invisible(TRUE))
+  }
+  stop(structure(
+    class = c("pesto_pestpp_error", "error", "condition"),
+    list(
+      message = sprintf(
+        paste0("%s failed with exit code %d, so there is no result to return. ",
+               "Its record file, if it wrote one, is %s."),
+        binary, as.integer(exit_code),
+        file.path(working_dir, paste0(base_name, ".rec"))
+      ),
+      call = NULL,
+      exit_code = as.integer(exit_code)
+    )
+  ))
+}
+
+
+#' Warn when pestpp-ies switched observation noise off by default
+#'
+#' pestpp-ies writes this decision to its record file, so the file is read
+#' instead of repeating the rule here (`EnsembleMethodUtils.cpp`, 5.2.16).
+#'
+#' @param rec_file Character path of the record file, or `NULL`.
+#'
+#' @returns `TRUE`, invisibly.
+#' @noRd
+.warn_if_no_noise <- function(rec_file) {
+  if (is.null(rec_file)) {
+    return(invisible(TRUE))
+  }
+  rec <- readLines(rec_file, warn = FALSE)
+  if (any(grepl("no obs-noise-specific options have been passed", rec,
+                fixed = TRUE, useBytes = TRUE))) {
+    warning(structure(
+      class = c("pesto_no_noise_warning", "warning", "condition"),
+      list(
+        message = paste0(
+          "pestpp-ies ran without observation noise, its default when the ",
+          "control file sets no noise option. The ensemble is too narrow to ",
+          "be read as uncertainty. Set `extra_args = list(ies_no_noise = ",
+          "\"false\")` to use noise, or \"true\" to silence this warning."
+        ),
+        call = NULL
+      )
+    ))
+  }
+  invisible(TRUE)
+}

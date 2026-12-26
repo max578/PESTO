@@ -9,12 +9,15 @@
 #'   default) resolves it from `PESTPP_IES_EXE_PATH`, then `PESTPP_BIN_DIR`,
 #'   then the `PATH`. PESTO does not bundle PEST++; it drives an installation
 #'   you supply.
-#' @param num_reals Integer. Number of ensemble realisations (overrides
-#'   the value in the .pst file).
+#' @param num_reals Integer or `NULL`. Number of ensemble realisations, written
+#'   to the control file as `ies_num_reals`. `NULL` (the default) leaves the
+#'   control file's own value alone; PEST++ uses 50 when the file has none.
 #' @param noptmax Integer or `NULL`. Maximum number of iterations, written to
 #'   field 1 of line 7 of the control file's `* control data` section. `NULL`
 #'   (the default) leaves the control file's own value alone.
-#' @param lambda_scale_fac Numeric vector. Lambda scaling factors.
+#' @param lambda_scale_fac Numeric vector or `NULL`. Lambda multipliers,
+#'   written to the control file as `ies_lambda_mults`. `NULL` (the default)
+#'   leaves the control file's own value, or the PEST++ default, alone.
 #' @param ies_par_en Character. Path to existing parameter ensemble file.
 #' @param extra_args Named list. Additional PEST++ options, written to the
 #'   control file as `++key(value)` lines. Keys must be PestppOptions keys --
@@ -23,11 +26,28 @@
 #' @param working_dir Character. Working directory for the run.
 #'   Defaults to the directory containing the .pst file.
 #' @param verbose Logical. Print stdout/stderr from pestpp-ies.
+#'
+#' @section Failed runs and old files:
+#' When pestpp-ies exits with a non-zero code, the call stops with an error of
+#' class `pesto_pestpp_error`, whose `exit_code` field holds the code. Results
+#' are read only from files that this run wrote or rewrote. Output of an
+#' earlier run in the same directory is left in place and never returned.
+#'
+#' @section Observation noise:
+#' From version 5.2.10, pestpp-ies assimilates the observations without noise
+#' unless the control file says otherwise. The resulting ensemble is too narrow
+#' to be read as uncertainty. PESTO keeps that PEST++ default and gives a
+#' warning of class `pesto_no_noise_warning` when it applies. Set
+#' `extra_args = list(ies_no_noise = "false")` to use observation noise, or
+#' `"true"` to run without it and without the warning.
+#'
 #' @return A list of class `pesto_ies_result` containing:
 #'   \describe{
 #'     \item{phi}{data.table of objective function values per iteration}
-#'     \item{par_ensemble}{Final parameter ensemble (data.table)}
-#'     \item{obs_ensemble}{Final observation ensemble (data.table)}
+#'     \item{par_ensemble}{Parameter ensemble of the last iteration
+#'       (data.table)}
+#'     \item{obs_ensemble}{Observation ensemble of the last iteration
+#'       (data.table)}
 #'     \item{exit_code}{Integer exit code from pestpp-ies}
 #'     \item{runtime_seconds}{Total wall-clock runtime}
 #'   }
@@ -47,16 +67,19 @@
 #'   tf <- tempfile(fileext = ".pst")
 #'   on.exit(unlink(tf), add = TRUE)
 #'   write_pst(pst, tf)
-#'   res <- pesto_ies(tf, num_reals = 3, noptmax = 1, verbose = FALSE)
-#'   res$exit_code
+#'   # "echo run" writes no model output, so PEST++ fails and says so.
+#'   tryCatch(
+#'     pesto_ies(tf, num_reals = 3, noptmax = 1, verbose = FALSE),
+#'     pesto_pestpp_error = function(e) e$exit_code
+#'   )
 #' }
 #' }
 #' @export
 pesto_ies <- function(pst_file,
                      exe = NULL,
-                     num_reals = 50,
+                     num_reals = NULL,
                      noptmax = NULL,
-                     lambda_scale_fac = c(0.1, 0.5, 1.0),
+                     lambda_scale_fac = NULL,
                      ies_par_en = NULL,
                      extra_args = list(),
                      working_dir = NULL,
@@ -72,10 +95,13 @@ pesto_ies <- function(pst_file,
   # Route control variables into the control file --------------------------
   # PEST++ takes none of these on the command line; see pestpp_invocation.R.
   # `noptmax` goes to `* control data`, the rest are `++` options.
-  pestpp_options <- list(
-    ies_num_reals    = num_reals,
-    ies_lambda_mults = paste(lambda_scale_fac, collapse = ",")
-  )
+  pestpp_options <- list()
+  if (!is.null(num_reals)) {
+    pestpp_options$ies_num_reals <- num_reals
+  }
+  if (!is.null(lambda_scale_fac)) {
+    pestpp_options$ies_lambda_mults <- paste(lambda_scale_fac, collapse = ",")
+  }
   if (!is.null(ies_par_en)) {
     pestpp_options$ies_par_en <- ies_par_en
   }
@@ -87,36 +113,29 @@ pesto_ies <- function(pst_file,
   )
 
   # Run pestpp-ies --------------------------------------------------------
+  # Outputs are named after the control file PEST++ actually read, not the
+  # caller's.
+  base_name <- tools::file_path_sans_ext(basename(run_file))
+  before <- .run_outputs(working_dir, base_name)
   t0 <- proc.time()["elapsed"]
   result <- .pesto_run_pestpp(exe, run_file, working_dir, verbose = verbose)
   runtime <- proc.time()["elapsed"] - t0
+  .stop_if_pestpp_failed(result, "pestpp-ies", working_dir, base_name)
 
   # Parse outputs ---------------------------------------------------------
-  # Named after the control file PEST++ actually read, not the caller's.
-  base_name <- tools::file_path_sans_ext(basename(run_file))
-  phi_file <- file.path(working_dir, paste0(base_name, ".phi.actual.csv"))
-  par_file <- file.path(working_dir, paste0(base_name, ".0.par.csv"))
-  obs_file <- file.path(working_dir, paste0(base_name, ".0.obs.csv"))
+  written <- .written_since(before, .run_outputs(working_dir, base_name))
+  .warn_if_no_noise(written[[".rec"]])
 
   output <- list(
     exit_code = result,
     runtime_seconds = as.numeric(runtime)
   )
-
-  if (file.exists(phi_file)) {
-    output$phi <- data.table::fread(phi_file)
-  }
-
-  # Find the last iteration's ensemble files
-  par_files <- sort(list.files(working_dir, paste0(base_name, "\\.[0-9]+\\.par\\.csv"), full.names = TRUE))
-  obs_files <- sort(list.files(working_dir, paste0(base_name, "\\.[0-9]+\\.obs\\.csv"), full.names = TRUE))
-
-  if (length(par_files) > 0) {
-    output$par_ensemble <- data.table::fread(par_files[length(par_files)])
-  }
-  if (length(obs_files) > 0) {
-    output$obs_ensemble <- data.table::fread(obs_files[length(obs_files)])
-  }
+  phi_file <- written[[".phi.actual.csv"]]
+  par_file <- .last_iteration_file(written, "par")
+  obs_file <- .last_iteration_file(written, "obs")
+  if (!is.null(phi_file)) output$phi <- data.table::fread(phi_file)
+  if (!is.null(par_file)) output$par_ensemble <- data.table::fread(par_file)
+  if (!is.null(obs_file)) output$obs_ensemble <- data.table::fread(obs_file)
 
   class(output) <- "pesto_ies_result"
   output

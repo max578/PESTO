@@ -1,5 +1,17 @@
 # PESTO (development version)
 
+* `pesto_ies()` now returns the last iteration's ensembles. With ten or more
+  iterations it returned iteration 9. Rerun any such analysis.
+* `pesto_ies()` stops with an error of class `pesto_pestpp_error` when
+  pestpp-ies fails, and reads only files that the run itself wrote. Until now a
+  failed run could return the ensembles of an earlier run.
+* `pesto_ies()` no longer replaces `ies_num_reals` and `ies_lambda_mults` in
+  the control file unless `num_reals` or `lambda_scale_fac` is given. Both now
+  default to `NULL`. When no argument changes the control file, PEST++ runs the
+  file itself and names its output after it, without the `_pesto` suffix.
+* `pesto_ies()` warns (class `pesto_no_noise_warning`) when pestpp-ies ran
+  without observation noise because the control file sets no noise option. Such
+  an ensemble is too narrow to be read as uncertainty.
 * `pesto_ies_filter()` now works with `pesto_localisation("distance")` over
   several windows. The distances (or `obs_coords`) are given for all of `obs`,
   and each window uses its own columns. Until now such a call stopped with a
