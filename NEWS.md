@@ -15,6 +15,12 @@
 * `pesto_ies_callback()` and `pesto_ies_filter()` refuse missing or infinite
   values in `obs` with an error of class `pesto_input_error`. Until now one such
   value could turn the whole posterior into `NaN` without an error.
+* The exported compiled functions check the shape, size and finiteness of their
+  inputs, and stop with an error. Until now a mismatch could end the R session
+  or return numbers read from outside the input. `rsvd()` now needs `k` between
+  1 and the smaller dimension of `A`, `adaptive_ensemble_size()` at least two
+  finite `phi_values`, and the surrogates at least two training points when they
+  estimate their own hyperparameters.
 * `pesto_ies_filter()` now works with `pesto_localisation("distance")` over
   several windows. The distances (or `obs_coords`) are given for all of `obs`,
   and each window uses its own columns. Until now such a call stopped with a

@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <numeric>
 #include <random>
+#include "input_checks.h"
 
 // Forward declaration from ensemble_solve.cpp
 Eigen::MatrixXd ensemble_solution(
@@ -112,6 +113,12 @@ Rcpp::List train_gp_surrogate(
     double signal_var = 0.0,
     double noise_var = 1e-4)
 {
+    pesto::check_finite(length_scale, "length_scale");
+    pesto::check_finite(signal_var, "signal_var");
+    pesto::check_finite(noise_var, "noise_var");
+    pesto::check_training(X_train, Y_train,
+                          length_scale <= 0.0 || signal_var <= 0.0);
+
     int n = X_train.rows();
     int npar = X_train.cols();
     int nobs = Y_train.cols();
@@ -220,6 +227,13 @@ Rcpp::List predict_gp_surrogate(const Rcpp::List& gp,
     MatrixXd L = Rcpp::as<MatrixXd>(gp["L"]);
     double length_scale = Rcpp::as<double>(gp["length_scale"]);
     double signal_var = Rcpp::as<double>(gp["signal_var"]);
+    const Eigen::Index n_train = X_train.rows();
+    if (alpha.rows() != n_train || L.rows() != n_train ||
+        L.cols() != n_train) {
+        Rcpp::stop("`gp` is not a complete result of train_gp_surrogate().");
+    }
+    pesto::check_dim(X_new, "X_new", X_new.rows(), X_train.cols());
+    pesto::check_finite(X_new, "X_new");
 
     int m = X_new.rows();
     int nobs = alpha.cols();
@@ -323,6 +337,18 @@ Rcpp::List surrogate_ensemble_update(
     double uncertainty_threshold = 0.1,
     double eigthresh = 1e-6)
 {
+    pesto::check_min_dim(par_ensemble, "par_ensemble", 2, 1);
+    pesto::check_min_dim(obs_ensemble, "obs_ensemble", 2, 1);
+    pesto::check_dim(obs_ensemble, "obs_ensemble", par_ensemble.rows(),
+                     obs_ensemble.cols());
+    pesto::check_length(obs_target, "obs_target", obs_ensemble.cols());
+    pesto::check_length(weights, "weights", obs_ensemble.cols());
+    pesto::check_length(parcov_inv, "parcov_inv", par_ensemble.cols());
+    pesto::check_finite(par_ensemble, "par_ensemble");
+    pesto::check_finite(obs_ensemble, "obs_ensemble");
+    pesto::check_finite(obs_target, "obs_target");
+    pesto::check_finite(uncertainty_threshold, "uncertainty_threshold");
+
     int nreal = par_ensemble.rows();
     int npar = par_ensemble.cols();
     int nobs = obs_ensemble.cols();
@@ -449,6 +475,16 @@ Rcpp::List adaptive_ensemble_size(
     int max_size = 500,
     double cv_target = 0.3)
 {
+    if (phi_values.size() < 2 || !phi_values.allFinite()) {
+        Rcpp::stop("`phi_values` must hold at least 2 finite numbers.");
+    }
+    if (current_size < 1) Rcpp::stop("`current_size` must be positive.");
+    if (min_size < 1) Rcpp::stop("`min_size` must be positive.");
+    if (max_size < min_size) {
+        Rcpp::stop("`max_size` must not be smaller than `min_size`.");
+    }
+    pesto::check_finite(cv_target, "cv_target");
+
     int n = phi_values.size();
     double mean_phi = phi_values.mean();
 
@@ -553,6 +589,11 @@ Rcpp::List train_rff_surrogate(
     double length_scale = 0.0,
     double noise_var = 1e-4)
 {
+    if (n_features < 1) Rcpp::stop("`n_features` must be positive.");
+    pesto::check_finite(length_scale, "length_scale");
+    pesto::check_finite(noise_var, "noise_var");
+    pesto::check_training(X_train, Y_train, length_scale <= 0.0);
+
     int n = X_train.rows();
     int npar = X_train.cols();
     int nobs = Y_train.cols();
@@ -643,6 +684,11 @@ Rcpp::List predict_rff_surrogate(const Rcpp::List& rff,
     Eigen::MatrixXd alpha = Rcpp::as<Eigen::MatrixXd>(rff["alpha"]);
     double scale = Rcpp::as<double>(rff["scale"]);
     double mse = Rcpp::as<double>(rff["train_mse"]);
+    if (b.size() != W.rows() || alpha.rows() != W.rows()) {
+        Rcpp::stop("`rff` is not a complete result of train_rff_surrogate().");
+    }
+    pesto::check_dim(X_new, "X_new", X_new.rows(), W.cols());
+    pesto::check_finite(X_new, "X_new");
 
     int m = X_new.rows();
     int n_features = W.rows();

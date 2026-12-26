@@ -6,6 +6,7 @@
 #include <Rcpp.h>
 #include <RcppEigen.h>
 #include "thin_svd.h"
+#include "input_checks.h"
 
 // [[Rcpp::depends(RcppEigen)]]
 
@@ -87,6 +88,9 @@ Eigen::MatrixXd ensemble_solution(
     int iter = 1,
     double reg_factor = -1.0)
 {
+    pesto::check_glm(par_diff, obs_diff, obs_resid, par_resid, weights,
+                     parcov_inv, Am, cur_lam, eigthresh, use_approx, iter);
+
     int num_reals = par_diff.cols();
     double scale = 1.0 / std::sqrt(static_cast<double>(num_reals - 1));
 
@@ -206,6 +210,12 @@ Eigen::MatrixXd ensemble_solution_mda(
     double cur_lam = 1.0,
     double eigthresh = 1e-6)
 {
+    pesto::check_ensemble(par_diff, obs_diff, obs_resid);
+    pesto::check_dim(obs_err, "obs_err", obs_diff.rows(), obs_diff.cols());
+    pesto::check_finite(obs_err, "obs_err");
+    pesto::check_finite(cur_lam, "cur_lam");
+    pesto::check_finite(eigthresh, "eigthresh");
+
     // Low rank Cee - Section 14.3.2 Evensen Book
     obs_err = obs_err.colwise() - obs_err.rowwise().mean();
     obs_err = std::sqrt(cur_lam) * obs_err;
@@ -271,6 +281,8 @@ Eigen::VectorXd compute_phi(
     const Eigen::MatrixXd& residuals,
     const Eigen::VectorXd& weights)
 {
+    pesto::check_length(weights, "weights", residuals.rows());
+
     int nreal = residuals.cols();
     VectorXd phi(nreal);
 

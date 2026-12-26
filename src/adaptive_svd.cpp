@@ -20,6 +20,7 @@
 #include <Rcpp.h>
 #include <RcppEigen.h>
 #include "thin_svd.h"
+#include "input_checks.h"
 #include <R_ext/Lapack.h>
 #ifndef FCONE
 # define FCONE
@@ -78,9 +79,18 @@ using Eigen::VectorXd;
 //' @export
 // [[Rcpp::export]]
 Rcpp::List rsvd(const Eigen::MatrixXd& A, int k, int p = 10, int q = 2) {
+    pesto::check_min_dim(A, "A", 1, 1);
+    pesto::check_finite(A, "A");
     int m = A.rows();
     int n = A.cols();
-    int l = std::min(k + p, std::min(m, n));
+    const int mn = std::min(m, n);
+    if (k < 1 || k > mn) {
+        Rcpp::stop("`k` must be between 1 and %d, the smaller dimension of "
+                   "`A`; it is %d.", mn, k);
+    }
+    if (p < 0) Rcpp::stop("`p` must not be negative.");
+    if (q < 0) Rcpp::stop("`q` must not be negative.");
+    int l = std::min(k + std::min(p, mn), mn);
 
     // Stage A: Form an approximate basis for the range of A
     // 1. Generate random Gaussian matrix
@@ -155,6 +165,8 @@ Rcpp::List rsvd(const Eigen::MatrixXd& A, int k, int p = 10, int q = 2) {
 //' @export
 // [[Rcpp::export]]
 Rcpp::List accelerate_svd(const Eigen::MatrixXd& A, bool thin = true) {
+    pesto::check_min_dim(A, "A", 1, 1);
+    pesto::check_finite(A, "A");
     int m = A.rows();
     int n = A.cols();
     int k = std::min(m, n);
@@ -234,6 +246,8 @@ Rcpp::List accelerate_svd(const Eigen::MatrixXd& A, bool thin = true) {
 // [[Rcpp::export]]
 Rcpp::List adaptive_svd(const Eigen::MatrixXd& A, int k = 0,
                          std::string method = "auto") {
+    pesto::check_min_dim(A, "A", 1, 1);
+    pesto::check_finite(A, "A");
 
     int m = A.rows();
     int n = A.cols();
@@ -371,6 +385,9 @@ Rcpp::List ensemble_solution_adaptive(
     std::string svd_method = "auto",
     int target_rank = 0)
 {
+    pesto::check_glm(par_diff, obs_diff, obs_resid, par_resid, weights,
+                     parcov_inv, Am, cur_lam, eigthresh, use_approx, iter);
+
     auto t_total = std::chrono::high_resolution_clock::now();
 
     int num_reals = par_diff.cols();
