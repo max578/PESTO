@@ -239,6 +239,14 @@ is at full resolution. The control-variate combiner \code{\link[=mf_control_vari
 is the plug-in point for bias-corrected surrogate cascades.
 }
 
+\section{Observation names}{
+
+When \code{obs} and the columns of the model output carry the same names, they
+are matched by name, whatever their order. When both are named and the names
+differ, they are matched by position, with a warning of class
+\code{pesto_obs_names_warning}. A named \code{obs_sd} follows the same rule.
+}
+
 \section{Refused inputs}{
 
 A \code{prior_ensemble} with fewer than two realisations or with values that are

@@ -159,3 +159,18 @@ test_that(".capture_apsim_version returns NA when the engine path is unusable", 
 
   expect_true(is.na(.capture_apsim_version()))
 })
+
+test_that("apsim_callback keeps the names output_extractor gives", {
+  skip_if_not_installed("apsimx")
+  tmpf <- tempfile(fileext = ".apsimx")
+  writeLines("stub", tmpf)
+  on.exit(unlink(tmpf))
+  fm <- apsim_callback(
+    tmpf, list(a = "X"),
+    output_extractor  = function(sim) c(yield = 2, biomass = 5),
+    param_writer      = function(file, src.dir, node, value) invisible(TRUE),
+    simulation_runner = function(file, src.dir) list()
+  )
+  out <- fm(matrix(c(1, 2), ncol = 1L, dimnames = list(NULL, "a")))
+  expect_equal(out, cbind(yield = c(2, 2), biomass = c(5, 5)))
+})

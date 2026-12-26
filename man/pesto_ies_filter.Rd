@@ -157,6 +157,14 @@ to the number of windows; default: highest fidelity throughout). The
 final ensemble refresh always uses the highest fidelity.
 }
 
+\section{Observation names}{
+
+When \code{obs} and the columns of the model output carry the same names, they
+are matched by name, whatever their order. When both are named and the names
+differ, they are matched by position, with a warning of class
+\code{pesto_obs_names_warning}. A named \code{obs_sd} follows the same rule.
+}
+
 \section{Refused inputs}{
 
 A \code{prior_ensemble} with fewer than two realisations or with values that are

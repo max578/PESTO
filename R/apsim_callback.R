@@ -209,7 +209,10 @@ apsim_callback <- function(template,
       if (is.null(sim)) { obs_list[[i]] <- NULL; next }
 
       obs_list[[i]] <- tryCatch(
-        as.numeric(output_extractor(sim)),
+        {
+          v <- output_extractor(sim)
+          stats::setNames(as.numeric(v), names(v))
+        },
         error = function(e) {
           if (verbose) message("[apsim_callback] real ", i,
                                " extractor failed: ", conditionMessage(e))
@@ -240,6 +243,7 @@ apsim_callback <- function(template,
       v <- obs_list[[i]]
       if (!is.null(v) && length(v) == nobs && all(is.finite(v))) {
         out_mat[i, ] <- v
+        if (is.null(colnames(out_mat))) colnames(out_mat) <- names(v)
       }
     }
     out_mat

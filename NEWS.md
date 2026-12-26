@@ -15,6 +15,11 @@
 * `pesto_ies_callback()` and `pesto_ies_filter()` refuse missing or infinite
   values in `obs` with an error of class `pesto_input_error`. Until now one such
   value could turn the whole posterior into `NaN` without an error.
+* `pesto_ies_callback()` and `pesto_ies_filter()` match model output to a named
+  `obs` by name when both carry the same names, and do the same for a named
+  `obs_sd`. Until now names were ignored, so output in another order gave wrong
+  estimates. Refit any such run. Names that differ give a warning of class
+  `pesto_obs_names_warning`, and the values are still read by position.
 * The exported compiled functions check the shape, size and finiteness of their
   inputs, and stop with an error. Until now a mismatch could end the R session
   or return numbers read from outside the input. `rsvd()` now needs `k` between

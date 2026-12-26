@@ -427,14 +427,15 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
 }
 
 
-# Evaluate a single realisation. Returns list(value, reason, domain): the
-# length-nobs vector, or NULL with the cause of the failure, so the cause
-# travels back from a worker process with the result.
+# Evaluate a single realisation. Returns list(value, reason, domain, names):
+# the length-nobs vector and its names, or NULL with the cause of the failure,
+# so the cause travels back from a worker process with the result.
 .fm_eval_one <- function(fn, theta_row, nobs) {
   tryCatch(
     {
       x <- fn(theta_row)
       own_reason <- attr(x, "failure_reasons")
+      out_names <- if (is.matrix(x)) colnames(x) else names(x)
       if (!is.matrix(x)) x <- matrix(as.numeric(x), nrow = 1L)
       v <- as.numeric(x[1L, ])
       if (length(v) != nobs) {
@@ -451,7 +452,8 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
           }
         )
       } else {
-        list(value = v, reason = NA_character_, domain = FALSE)
+        list(value = v, reason = NA_character_, domain = FALSE,
+             names = out_names)
       }
     },
     error = function(e) {
@@ -555,9 +557,76 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
 }
 
 
+# Build the function that puts model output in the order of `obs`. When both
+# carry the same names the columns are reordered by name. When the names differ
+# the output is read by position, with one warning per run.
+.obs_aligner <- function(obs_names) {
+  warned <- FALSE
+  function(out) {
+    cols <- colnames(out)
+    if (identical(cols, obs_names) || !.usable_names(cols) ||
+          !.usable_names(obs_names)) {
+      return(out)
+    }
+    if (setequal(cols, obs_names)) {
+      aligned <- out[, obs_names, drop = FALSE]
+      attr(aligned, "n_failures") <- attr(out, "n_failures")
+      attr(aligned, "fail_idx")   <- attr(out, "fail_idx")
+      return(aligned)
+    }
+    if (!warned) {
+      warned <<- TRUE
+      .warn_obs_names("the model output", cols, obs_names)
+    }
+    out
+  }
+}
+
+
+# Put `obs_sd` in the order of `obs` by name, under the same rule.
+.align_obs_sd <- function(obs_sd, obs_names) {
+  sd_names <- names(obs_sd)
+  if (length(obs_sd) != length(obs_names) || length(obs_sd) == 1L ||
+        identical(sd_names, obs_names) || !.usable_names(sd_names) ||
+        !.usable_names(obs_names)) {
+    return(obs_sd)
+  }
+  if (setequal(sd_names, obs_names)) {
+    return(obs_sd[obs_names])
+  }
+  .warn_obs_names("`obs_sd`", sd_names, obs_names)
+  obs_sd
+}
+
+
+# Names identify observations only when none is missing, empty or repeated.
+.usable_names <- function(x) {
+  !is.null(x) && !anyNA(x) && all(nzchar(x)) && !anyDuplicated(x)
+}
+
+
+# Warn that two sets of names differ, showing the first of each.
+.warn_obs_names <- function(what, found, obs_names) {
+  first <- function(x) paste(utils::head(x, 3L), collapse = ", ")
+  warning(structure(
+    class = c("pesto_obs_names_warning", "warning", "condition"),
+    list(
+      message = sprintf(
+        paste0("The names of %s (%s, ...) differ from the names of `obs` ",
+               "(%s, ...), so values are matched by position. Give both the ",
+               "same names to match them by name, or drop one set."),
+        what, first(found), first(obs_names)
+      ),
+      call = NULL
+    )
+  ))
+}
+
+
 # Bind the per-row results of .fm_eval_one() into an nreal x nobs matrix,
-# with NA rows for failures and their causes as attributes. A result that
-# is not a list (a worker that died, say) is a failure too.
+# with NA rows for failures and their causes as attributes. The column names
+# are those of the first row that has any. A result that is not a list (a
+# worker that died, say) is a failure too.
 .fm_bind_rows <- function(rows, nreal, nobs) {
   out <- matrix(NA_real_, nrow = nreal, ncol = nobs)
   reasons <- rep(NA_character_, nreal)
@@ -572,6 +641,7 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
       domain[i]  <- isTRUE(r$domain)
     } else {
       out[i, ] <- r$value
+      if (is.null(colnames(out))) colnames(out) <- r$names
     }
   }
   attr(out, "failure_reasons") <- reasons

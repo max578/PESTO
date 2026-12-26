@@ -579,6 +579,12 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' is at full resolution. The control-variate combiner [mf_control_variate()]
 #' is the plug-in point for bias-corrected surrogate cascades.
 #'
+#' @section Observation names:
+#' When `obs` and the columns of the model output carry the same names, they
+#' are matched by name, whatever their order. When both are named and the names
+#' differ, they are matched by position, with a warning of class
+#' `pesto_obs_names_warning`. A named `obs_sd` follows the same rule.
+#'
 #' @section Refused inputs:
 #' A `prior_ensemble` with fewer than two realisations or with values that are
 #' not finite, an `obs` with missing or infinite values, and an `obs_sd` that is
@@ -816,7 +822,7 @@ pesto_ies_callback <- function(forward_model,
   nobs <- length(obs_vec)
   .check_obs_finite(obs_vec, obs_names_local)
 
-  obs_sd_vec <- as.numeric(obs_sd)
+  obs_sd_vec <- as.numeric(.align_obs_sd(obs_sd, names(obs)))
   if (length(obs_sd_vec) == 1L) obs_sd_vec <- rep(obs_sd_vec, nobs)
   if (length(obs_sd_vec) != nobs || anyNA(obs_sd_vec) ||
         any(obs_sd_vec <= 0)) {
@@ -888,12 +894,15 @@ pesto_ies_callback <- function(forward_model,
     )
   }
   lvl_for <- function(k) if (is_mf) fid_sched[k] else 0L
+  align <- .obs_aligner(names(obs))
   eval_at <- function(pm, level) {
-    if (is_mf) {
-      pesto_evaluate(eval_model, pm, level = level)
-    } else {
-      pesto_evaluate(eval_model, pm)
-    }
+    align(
+      if (is_mf) {
+        pesto_evaluate(eval_model, pm, level = level)
+      } else {
+        pesto_evaluate(eval_model, pm)
+      }
+    )
   }
 
   # IES iteration loop --------------------------------------------------
