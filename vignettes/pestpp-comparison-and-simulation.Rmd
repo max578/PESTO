@@ -67,9 +67,8 @@ binary when one is wanted, and
 [`pestpp_available()`](../html/pestpp_available.html) probes for it without
 erroring. [`create_pest_scenario()`](../html/create_pest_scenario.html),
 [`write_pst()`](../html/write_pst.html) and
-[`read_pst()`](../html/read_pst.html) build and round-trip a PEST control
-file from R, so a problem defined in R is readable by the wider PEST
-toolchain. [`pesto_reference_ies()`](../html/pesto_reference_ies.html) is a
+[`read_pst()`](../html/read_pst.html) build, write and read a control file, so
+that PEST++ can run a problem defined in R. [`pesto_reference_ies()`](../html/pesto_reference_ies.html) is a
 compact pure-R implementation of the same smoother update, shipped as the
 comparison target the worked example uses.
 
@@ -251,9 +250,7 @@ y_obs_A <- y_true_A + rnorm(length(y_true_A), sd = obs_noise_sd_A)
 weights_A <- rep(1 / obs_noise_sd_A, length(y_obs_A))
 ```
 
-PESTO defines problems programmatically, with no pre-existing control file
-needed, and round-trips them through the PEST control-file format, so a
-problem built in R is readable by the wider PEST toolchain:
+PESTO can write a problem defined in R to a control file for PEST++:
 
 ```{r scen-a-pst}
 parameters_A <- data.table::data.table(
@@ -273,7 +270,7 @@ pst_A <- create_pest_scenario(
 scratch_A <- file.path(tempdir(), "pesto_scenA")
 dir.create(scratch_A, showWarnings = FALSE, recursive = TRUE)
 write_pst(pst_A, file.path(scratch_A, "scenA.pst"))
-pst_A_rt <- read_pst(file.path(scratch_A, "scenA.pst"))   # round-trip check
+pst_A_rt <- read_pst(file.path(scratch_A, "scenA.pst"))
 c(parameters_written = pst_A_rt$control_data$npar,
   observations_written = pst_A_rt$control_data$nobs)
 ```

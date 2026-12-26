@@ -21,6 +21,8 @@ analysis if a point under *Results that change* applies to it.
 * `plot_phi()` and `plot()` draw the mean phi of a fit. They averaged phi with
   the realisation number. `plot_identifiability()` no longer gives every
   parameter the value 1.
+* `read_pst()` returns the parameters of a file that `write_pst()` wrote, and
+  `write_pst()` keeps 15 significant digits instead of 7.
 * `rsvd()` and `train_rff_surrogate()` draw from R's random number generator, so
   `set.seed()` applies to them.
 

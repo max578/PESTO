@@ -176,3 +176,12 @@ test_that("the effective size of phi weights follows its definition", {
   got <- adaptive_ensemble_size(phi, current_size = 4L)
   expect_equal(got$ess_ratio, sum(w)^2 / sum(w^2) / 4)
 })
+
+test_that("localisation keeps a strong correlation of either sign", {
+  set.seed(112L)
+  a <- rnorm(200L)
+  b <- rnorm(200L)
+  got <- correlation_localisation(rbind(a, b), rbind(a, -a),
+                                  threshold = 0.5)
+  expect_equal(unname(got$rho), rbind(c(1, 1), c(0, 0)))
+})

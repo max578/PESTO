@@ -114,18 +114,22 @@ test_that("adaptive inflation lifts the mean retention to its floor", {
 })
 
 test_that("the filter uses each window's own observation error", {
-  set.seed(21L)
-  g <- matrix(rnorm(24L), 8L)
-  s <- rep(c(0.1, 2), each = 4L)
-  y <- drop(g %*% c(1, -0.5, 2)) + rnorm(8L, sd = s)
-  prior <- matrix(rnorm(3L * 6000L), 6000L)
-  fit <- pesto_ies_filter(function(t) t %*% t(g), prior, y, obs_sd = s,
-                          windows = list(1:4, 5:8), seed = 1L, verbose = FALSE)
-  post <- as.matrix(fit$par_ensemble[, -1L])
-  exact_cov <- solve(diag(3L) + crossprod(g / s))
-  exact_mean <- drop(exact_cov %*% crossprod(g / s^2, y))
+  for (window_sd in list(c(0.1, 2), c(2, 0.1))) {
+    set.seed(21L)
+    g <- matrix(rnorm(24L), 8L)
+    s <- rep(window_sd, each = 4L)
+    y <- drop(g %*% c(1, -0.5, 2)) + rnorm(8L, sd = s)
+    prior <- matrix(rnorm(3L * 6000L), 6000L)
+    fit <- pesto_ies_filter(function(t) t %*% t(g), prior, y, obs_sd = s,
+                            windows = list(1:4, 5:8), seed = 1L,
+                            verbose = FALSE)
+    post <- as.matrix(fit$par_ensemble[, -1L])
+    exact_cov <- solve(diag(3L) + crossprod(g / s))
+    exact_mean <- drop(exact_cov %*% crossprod(g / s^2, y))
+    exact_sd <- sqrt(diag(exact_cov))
 
-  expect_equal(unname(apply(post, 2L, sd)) / sqrt(diag(exact_cov)), rep(1, 3L),
-               tolerance = 0.05)
-  expect_lt(max(abs(colMeans(post) - exact_mean) / sqrt(diag(exact_cov))), 0.1)
+    expect_equal(unname(apply(post, 2L, sd)) / exact_sd, rep(1, 3L),
+                 tolerance = 0.05)
+    expect_lt(max(abs(colMeans(post) - exact_mean) / exact_sd), 0.1)
+  }
 })

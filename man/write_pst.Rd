@@ -15,7 +15,15 @@ write_pst(pst, file)
 Invisible \code{NULL}. File is written as a side effect.
 }
 \description{
-Writes a \code{pesto_pst} object to a PEST-format control file.
+Writes a \code{pesto_pst} object to a control file that PEST++ can run.
+}
+\details{
+The file does not keep everything that \code{\link[=read_pst]{read_pst()}} read from another one:
+parameter and observation groups, prior information, singular value
+decomposition settings and most control variables are lost. To change options
+in an existing control file, use the \code{extra_args} of \code{\link[=pesto_ies]{pesto_ies()}} and the
+other run functions, which leave the rest of the file alone. PEST's checking
+program PESTCHEK does not accept the file.
 }
 \examples{
 pars <- data.table::data.table(
