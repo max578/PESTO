@@ -211,3 +211,18 @@ test_that("a refused input raises an error of class pesto_input_error", {
   refused_batch(obs_sd = NA)
   refused_batch(obs_sd = c(NaN, rep(0.05, length(p$obs) - 1L)))
 })
+
+test_that("the returned outputs are those of the highest fidelity level", {
+  set.seed(8L)
+  g <- matrix(rnorm(12L), 4L)
+  full <- function(theta) theta %*% t(g)
+  mf <- pesto_multifidelity_model(list(function(theta) full(theta) + 1, full))
+  fit <- suppressWarnings(
+    pesto_ies_filter(mf, matrix(rnorm(120L), 40L), rep(0, 4L), obs_sd = 1,
+                     windows = list(1:2, 3:4), fidelity_schedule = c(1L, 0L),
+                     verbose = FALSE),
+    classes = "pesto_low_fidelity_warning"
+  )
+  expect_equal(unname(as.matrix(fit$obs_ensemble[, -1L])),
+               unname(full(as.matrix(fit$par_ensemble[, -1L]))))
+})
