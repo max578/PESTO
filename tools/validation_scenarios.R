@@ -45,7 +45,7 @@ draw_prior <- function(p, nreal, seed) {
 }
 smooth_ens <- function(p, prior, obs = p$y, g = p$g, obs_sd = p$sigma, ...) {
   fit <- pesto_ies_callback(function(theta) theta %*% t(g), prior, obs, obs_sd = obs_sd,
-                            noptmax = 4L, parcov = rep(p$prior_sd^2, p$npar), verbose = FALSE, ...)
+                            noptmax = 4L, verbose = FALSE, ...)
   as.matrix(fit$par_ensemble[, -1L])
 }
 posterior_mean <- function(seed, nobs, theta = NULL, nreal = 4000L) {

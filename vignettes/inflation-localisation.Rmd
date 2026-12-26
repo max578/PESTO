@@ -34,24 +34,27 @@ My calibration came back with credible intervals I do not believe: the
 parameters are pinned far more tightly than the data should allow, and if I
 hand those intervals to an agronomist they will price a decision on
 confidence that is not there. The question is: *is my ensemble collapsing,
-and if it is, will covariance inflation put the spread back?* This vignette
+and if it is, will covariance inflation put the spread back?* The short answer
+is to use more realisations, at least 10 per parameter, and to leave inflation
+off unless the spread can be checked. This vignette
 answers both on a linear-Gaussian problem whose posterior is known in closed
 form, so the ensemble's spread can be compared against the right answer
 rather than against an impression.
 
 ## What
 
-Two pathologies make a finite ensemble over-confident, and PESTO has one
-countermeasure for each.
+Two pathologies make a finite ensemble over-confident. A larger ensemble cures
+both. PESTO also has one countermeasure for each, meant for problems with more
+parameters than realisations.
 
 The first is **finite-ensemble collapse**. Each assimilation step contracts
 the ensemble spread, and over several iterations the posterior variance can
 fall below the true posterior variance. This is the classical effect the
 ensemble-Kalman literature addresses (Whitaker and Hamill 2012; Luo and
 Bhakta 2020), and it shrinks as the ensemble grows.
-[`pesto_inflation()`](../html/pesto_inflation.html) is the answer: it
-declares a covariance-inflation scheme, of which the workhorse is relaxation
-to prior spread (`"rtps"`), rescaling each parameter's posterior anomalies
+[`pesto_inflation()`](../html/pesto_inflation.html) declares a
+covariance-inflation scheme. The best known is relaxation to prior spread
+(`"rtps"`), rescaling each parameter's posterior anomalies
 toward the pre-update spread so the directions that collapsed hardest are
 re-inflated most. An `"adaptive"` method instead targets a global
 spread-retention floor.
@@ -61,7 +64,7 @@ apparent correlations between parameters and observations that are not
 there, and acting on them injects noise into the update and accelerates
 collapse. [`pesto_localisation()`](../html/pesto_localisation.html) declares
 a localisation scheme that damps them. For parameters carrying no spatial
-coordinate the recommended localiser is the correlation-based automatic
+coordinate the localiser is the correlation-based automatic
 method of Luo and Bhakta (2020), which needs no metric: it estimates a noise
 floor from the ensemble itself and damps sample correlations below it. Where
 a genuine distance metric does exist, the classical Gaspari-Cohn taper
@@ -100,7 +103,8 @@ $\varepsilon \sim N(0, R)$, the posterior covariance is
 $C_{\mathrm{post}} = (C_0^{-1} + G^{\top} R^{-1} G)^{-1}$. The ensemble's
 realised spread can therefore be compared against the exact answer. The
 problem below is synthetic and deliberately small in the ensemble, to
-provoke the collapse this vignette is about.
+provoke the collapse this vignette is about. PESTO warns about such an ensemble
+(class `pesto_small_ensemble_warning`), and the warning is silenced below.
 
 ```{r problem}
 set.seed(42L)
@@ -130,8 +134,12 @@ is pinned so every configuration below is compared on identical perturbed
 data.
 
 ```{r helper}
+quiet_small <- function(expr) {
+  suppressWarnings(expr, classes = "pesto_small_ensemble_warning")
+}
+
 run_ies <- function(inflation = NULL, localisation = NULL) {
-  fit <- pesto_ies_callback(
+  fit <- quiet_small(pesto_ies_callback(
     forward_model  = forward,
     prior_ensemble = prior,
     obs            = setNames(y, paste0("o", seq_len(nobs))),
@@ -141,7 +149,7 @@ run_ies <- function(inflation = NULL, localisation = NULL) {
     localisation   = localisation,
     seed           = 42L,
     verbose        = FALSE
-  )
+  ))
   par_post <- as.matrix(fit$par_ensemble[, -1L])
   last_diag <- fit$iterations[[length(fit$iterations)]]
   list(
@@ -184,11 +192,11 @@ sd_by_nreal <- vapply(sweep_nreal, function(n) {
   set.seed(42L)
   prior_n <- matrix(rnorm(n * npar), n, npar,
                     dimnames = list(NULL, paste0("p", seq_len(npar))))
-  fit_n <- pesto_ies_callback(
+  fit_n <- quiet_small(pesto_ies_callback(
     forward_model = forward, prior_ensemble = prior_n,
     obs = setNames(y, paste0("o", seq_len(nobs))), obs_sd = obs_sd,
     noptmax = 12L, seed = 42L, verbose = FALSE
-  )
+  ))
   mean(apply(as.matrix(fit_n$par_ensemble[, -1L]), 2L, sd) / post_sd)
 }, numeric(1L))
 tab_sweep <- data.frame(nreal = sweep_nreal, sd_ratio = sd_by_nreal)
@@ -312,11 +320,11 @@ endpoint.
 
 ```{r ess-trace}
 ess_trace <- function(inflation = NULL) {
-  fit <- pesto_ies_callback(
+  fit <- quiet_small(pesto_ies_callback(
     forward, prior, setNames(y, paste0("o", seq_len(nobs))),
     obs_sd = obs_sd, noptmax = 12L, inflation = inflation,
     seed = 42L, verbose = FALSE
-  )
+  ))
   vapply(fit$iterations, function(d) d$spread_ess_ratio, numeric(1L))
 }
 tr_bare <- ess_trace()
@@ -392,13 +400,13 @@ and the gap between the lines is the effect being demonstrated. The
 spread-ESS ratio is a trajectory diagnostic; the ratio against the analytic
 posterior is the calibration check, and the two answer different questions.
 
-The caveat worth stating plainly is that inflation is a *tunable* remedy,
-not a self-correcting one. The strengths used here, `alpha = 0.2` and
-`retention_floor = 0.6`, were chosen against this problem's known posterior.
-A stronger setting overshoots and returns an ensemble that is too wide,
-which misleads a reader exactly as much as one that is too narrow. Measure
-the spread ratio or the interval coverage on your own problem and tune to
-what you measure; do not carry these numbers across.
+Inflation does not correct itself. The strengths used here, `alpha = 0.2` and
+`retention_floor = 0.6`, are far weaker than those in common use, and
+`alpha = 0.2` already overshoots. In the tests reported in
+[`?pesto_inflation`](../html/pesto_inflation.html), `alpha` between 0.5 and 0.8
+made the spread 1.8 to 6 times too large when parameters were fewer than
+realisations. An ensemble that is too wide misleads a reader as much as one that
+is too narrow. When you can afford more realisations, use them instead.
 
 ## Limits
 

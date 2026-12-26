@@ -1,62 +1,75 @@
-# PESTO (development version)
+# PESTO 0.12.1
 
-* `pesto_ies()` now returns the last iteration's ensembles. With ten or more
-  iterations it returned iteration 9. Rerun any such analysis.
-* `pesto_ies()` stops with an error of class `pesto_pestpp_error` when
-  pestpp-ies fails, and reads only files that the run itself wrote. Until now a
-  failed run could return the ensembles of an earlier run.
-* `pesto_ies()` no longer replaces `ies_num_reals` and `ies_lambda_mults` in
-  the control file unless `num_reals` or `lambda_scale_fac` is given. Both now
-  default to `NULL`. When no argument changes the control file, PEST++ runs the
-  file itself and names its output after it, without the `_pesto` suffix.
-* `pesto_ies()` warns (class `pesto_no_noise_warning`) when pestpp-ies ran
-  without observation noise because the control file sets no noise option. Such
-  an ensemble is too narrow to be read as uncertainty.
-* `pesto_ies_callback()` and `pesto_ies_filter()` refuse missing or infinite
-  values in `obs` with an error of class `pesto_input_error`. Until now one such
-  value could turn the whole posterior into `NaN` without an error.
-* `pesto_ies_callback()` and `pesto_ies_filter()` match model output to a named
-  `obs` by name when both carry the same names, and do the same for a named
-  `obs_sd`. Until now names were ignored, so output in another order gave wrong
-  estimates. Refit any such run. Names that differ give a warning of class
-  `pesto_obs_names_warning`, and the values are still read by position.
-* Realisations whose model run failed keep parameter values that missed an
-  update, so they are not posterior draws. `pesto_ies_callback()` and
-  `pesto_ies_filter()` now list them in the new `missed_update` element of the
-  result and give a warning of class `pesto_missed_update_warning`. They stay
-  in the returned ensemble in this release.
-* An infinite model output counts as a failed run everywhere. Until now one
-  infinite value could turn the posterior of `pesto_ies_filter()` into `NaN`,
-  and neither the failure count nor `on_failure = "stop"` noticed it.
-* The exported compiled functions check the shape, size and finiteness of their
-  inputs, and stop with an error. Until now a mismatch could end the R session
-  or return numbers read from outside the input. `rsvd()` now needs `k` between
-  1 and the smaller dimension of `A`, `adaptive_ensemble_size()` at least two
-  finite `phi_values`, and the surrogates at least two training points when they
-  estimate their own hyperparameters.
-* `pesto_ies_filter()` now works with `pesto_localisation("distance")` over
-  several windows. The distances (or `obs_coords`) are given for all of `obs`,
-  and each window uses its own columns. Until now such a call stopped with a
-  dimension error. A single window that listed all observations in another
-  order did not stop: it paired distances with the wrong observations and
-  returned a wrong posterior. Refit any such run.
-* `pesto_ies_callback()` and `pesto_ies_filter()` stop when `prior_ensemble`
-  holds missing or infinite values. Until now these values could reach the
-  posterior ensemble without an error.
-* Both functions now refuse an invalid `prior_ensemble`, `obs_sd` or `windows`
-  with an error of class `pesto_input_error`. The messages are unchanged,
-  except that a missing value in `obs_sd` now gets the `obs_sd` message instead
-  of R's "missing value where TRUE/FALSE needed".
-* Two vignettes describe the ensemble manifest as PESTO's own result format.
-* `inst/validation/` holds 24 numerical scenarios. Each compares PESTO with a
-  closed form, a dense linear-algebra solution, another package or pestpp-ies
-  5.2.16. `tools/validation_scenarios.R` rebuilds them.
-* The examples of `read_ensemble()`, `write_ensemble()`, `plot_ensemble()` and
-  `plot_identifiability()` set a seed.
-* Attaching the package prints a message: this is a development release, all
-  exports are experimental, and it is not on CRAN.
-* The compiled code builds without warnings against RcppEigen 0.5.0.1 (Eigen 5)
-  as well as earlier versions.
+This release corrects results that were wrong without saying so. Rerun an
+analysis if a point under *Results that change* applies to it.
+
+## Results that change
+
+* `pesto_ies()` returns the last iteration. With ten or more iterations it
+  returned iteration 9, and after a failed run it could return the files of an
+  earlier one.
+* `pesto_ies_callback()` and `pesto_ies_filter()` match a named `obs`, a named
+  `obs_sd` and the model output by name. Names used to be ignored, so output in
+  another order gave wrong estimates.
+* A missing or infinite value in `obs`, or an infinite model output, could turn
+  the whole posterior into `NaN`. The first is now refused and the second counts
+  as a failed run.
+* `pesto_ies_filter()` works with distance localisation over several windows. A
+  single window that listed the observations in another order used the wrong
+  distances.
+* `phi_tol` no longer takes a rise in phi for convergence.
+* `plot_phi()` and `plot()` draw the mean phi of a fit. They averaged phi with
+  the realisation number. `plot_identifiability()` no longer gives every
+  parameter the value 1.
+* `rsvd()` and `train_rff_surrogate()` draw from R's random number generator, so
+  `set.seed()` applies to them.
+
+## New warnings
+
+* `pesto_small_ensemble_warning`: fewer than 10 realisations per parameter. The
+  posterior spread is then too narrow.
+* `pesto_missed_update_warning`: some model runs failed. The realisations are
+  listed in the new `missed_update` element and are not posterior draws.
+* `pesto_low_fidelity_warning`: a schedule uses a cheap fidelity level, whose
+  bias stays in the posterior.
+* `pesto_obs_names_warning`: the names of `obs` and of the output differ, so
+  they are matched by position.
+* `pesto_no_noise_warning`: pestpp-ies ran without observation noise.
+
+## New errors
+
+* `pesto_ies()`, `pesto_glm()`, `pesto_sweep()` and `pesto_sensitivity()` stop
+  with class `pesto_pestpp_error` when the PEST++ program fails, and read only
+  files that the run wrote.
+* `apsim_callback()` refuses a node path that leads to no value in an `.apsimx`
+  template. A misspelt parameter used to be ignored by APSIM.
+* The compiled functions check the shape, size and values of their inputs. A
+  mismatch could end the R session.
+* An invalid `prior_ensemble`, `obs`, `obs_sd`, `windows`, `eigthresh` or
+  `lambda` gives an error of class `pesto_input_error`. `noptmax`,
+  `window_noptmax` and `seed` must be whole numbers.
+
+## Other changes
+
+* `pesto_ies()` leaves `ies_num_reals` and `ies_lambda_mults` in the control
+  file alone unless `num_reals` or `lambda_scale_fac` is given.
+* `parcov`, `use_approx` and `use_prior_scaling` are deprecated. The first two
+  never had an effect, and the third gave a wrong update.
+* `print()` shows the summary of a result again. PESTO now needs S7 1.0.0.
+* `apsim_callback()` no longer stops when the last realisation fails, and
+  `pesto_sweep()` reads the file given as `par_ensemble`.
+* An abstention says why the model runs failed.
+* `ensemble_solution_mda()` returns a zero update, not `NaN`, when the model
+  outputs do not vary.
+* The help of `ensemble_solution()` gives the right sign: add the update when
+  the residuals are `sim - obs`.
+* The help of `pesto_inflation()` and `pesto_localisation()` says when they do
+  harm. The surrogate help no longer claims to save model runs. The speed
+  comparison with PEST and PEST++ is withdrawn, because it timed the start-up of
+  R.
+* `inst/validation/` holds 24 numerical scenarios with independent answers.
+* Attaching the package prints a message: this is a development release.
+* The compiled code builds without warnings against RcppEigen 0.5.0.1.
 
 # PESTO 0.12.0
 

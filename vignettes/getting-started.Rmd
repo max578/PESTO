@@ -76,7 +76,7 @@ the wider PEST toolchain.
 PESTO (Parameter ESTimation Optimised) brings the algorithms of PEST
 (Doherty 2015) and its C++ successor PEST++ (White et al. 2020) natively
 into R, and extends them with the typed forward-model contract used above,
-an in-process simulator callback, multi-fidelity acceleration, and surrogate
+an in-process simulator callback, and experimental multi-fidelity and surrogate
 methods. Its flagship simulator partner is APSIM, coupled through
 [`apsim_callback()`](../html/apsim_callback.html) and the `apsimx` package.
 
