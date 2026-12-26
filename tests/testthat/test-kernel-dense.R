@@ -143,3 +143,36 @@ test_that("rsvd() and train_rff_surrogate() follow set.seed()", {
   expect_identical(features(1L), features(1L))
   expect_false(identical(features(1L), features(2L)))
 })
+
+test_that("the GP variance equals its dense form", {
+  set.seed(110L)
+  x <- matrix(runif(60L), 30L)
+  new <- matrix(runif(10L), 5L)
+  gp <- train_gp_surrogate(x, x, length_scale = 0.4, signal_var = 1.3,
+                           noise_var = 1e-2)
+  k <- function(a, b) {
+    sq <- outer(rowSums(a^2), rowSums(b^2), "+") - 2 * tcrossprod(a, b)
+    1.3 * exp(-0.5 * sq / 0.4^2)
+  }
+  s <- k(new, x)
+  reduction <- rowSums((s %*% solve(k(x, x) + 1e-2 * diag(30L))) * s)
+  expect_equal(predict_gp_surrogate(gp, new)$uncertainty,
+               sqrt(1.3 - reduction))
+})
+
+test_that("the random-feature surrogate predicts what it was trained on", {
+  set.seed(111L)
+  x <- matrix(runif(120L), 60L)
+  y <- cbind(sin(3 * x[, 1L]) + x[, 2L])
+  rff <- train_rff_surrogate(x, y, n_features = 200L)
+  fitted <- predict_rff_surrogate(rff, x)$mean
+  expect_equal(mean((fitted - y)^2), rff$train_mse)
+  expect_lt(sqrt(rff$train_mse), 0.05 * sd(y))
+})
+
+test_that("the effective size of phi weights follows its definition", {
+  phi <- c(1, 2, 4, 8)
+  w <- exp(-0.5 * phi)
+  got <- adaptive_ensemble_size(phi, current_size = 4L)
+  expect_equal(got$ess_ratio, sum(w)^2 / sum(w^2) / 4)
+})

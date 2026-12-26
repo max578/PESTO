@@ -65,4 +65,6 @@ test_that("write_pst and read_pst roundtrip", {
   expect_s3_class(pst2, "pesto_pst")
   expect_equal(pst2$control_data$npar, 2L)
   expect_equal(pst2$control_data$nobs, 2L)
+  expect_equal(pst2$parameters$parlbnd, c(0.01, 0.001))
+  expect_equal(pst2$parameters$parubnd, c(100, 50))
 })
