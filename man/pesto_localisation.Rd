@@ -53,18 +53,31 @@ ensemble manufactures. Localisation is applied as a Schur (elementwise)
 product on the explicit gain inside \code{\link[=ensemble_solution_localised]{ensemble_solution_localised()}}; the
 default \code{method = "none"} leaves the standard SVD update untouched.
 }
-\details{
+\section{When to use it}{
+
+Localisation is meant for problems with more parameters than realisations, or
+with a real distance between parameters and observations. With 100 parameters
+and 50 realisations in a linear test, \code{"correlation"} raised the coverage of
+nominal 90\% intervals from 54 to 74\%.
+
+With fewer parameters than realisations, \code{"correlation"} can cut correlations
+that are weak but real. With 20 parameters and 50 realisations it moved the
+posterior mean by 1 to 2 posterior standard deviations and made the spread
+up to 2.3 times too large. The \code{"soft"} taper shrinks real correlations at
+every ensemble size, so its error does not go away as the ensemble grows.
+
 \code{"correlation"} is the iterative-ensemble-smoother-native automatic
 localisation of Luo & Bhakta (2020): it needs no parameter or observation
 coordinates, estimating a noise floor from the ensemble itself and damping
 sample correlations that fall below it (see \code{\link[=correlation_localisation]{correlation_localisation()}}).
-This is the recommended default for parameter-estimation problems whose
-parameters carry no spatial metric. \code{"distance"} is classical
+It is the method for parameters that carry no spatial metric. \code{"distance"} is
+classical
 distance-based localisation: a Gaspari-Cohn taper (\code{\link[=gaspari_cohn]{gaspari_cohn()}}) of a
 parameter-to-observation distance matrix, for problems where such a metric
 exists --- supply either \code{distances} directly or \code{par_coords} + \code{obs_coords}
 (Euclidean distances are then computed), together with \code{radius}.
 }
+
 \examples{
 loc <- pesto_localisation("correlation", taper = "soft")
 loc

@@ -38,11 +38,16 @@ Fraction of signal variance (default 0.1 = 10\%).}
 \value{
 A list containing:
 \describe{
-\item{upgrade}{Matrix of parameter upgrades}
-\item{n_model_runs}{Number of full model evaluations needed}
-\item{n_surrogate_runs}{Number of surrogate-only evaluations}
-\item{savings_pct}{Percentage of model runs saved}
-\item{gp_diagnostics}{GP training diagnostics}
+\item{upgrade}{Matrix of parameter upgrades, to be added to
+\code{par_ensemble}}
+\item{n_model_runs}{Number of realisations whose model output was kept}
+\item{n_surrogate_runs}{Number of realisations whose output came from
+the GP}
+\item{savings_pct}{Percentage of realisations whose output came from the
+GP. No run is saved.}
+\item{mean_uncertainty, max_uncertainty, threshold_used}{GP uncertainty
+and the threshold applied to it}
+\item{gp_log_ml, gp_length_scale}{GP training diagnostics}
 }
 or, when the training-point-to-parameter ratio falls below
 \code{\link[=check_surrogate_regime]{check_surrogate_regime()}}'s favourable floor, a
@@ -50,20 +55,24 @@ or, when the training-point-to-parameter ratio falls below
 surrogate is not trained and no upgrade is computed.
 }
 \description{
-Performs a single IES iteration using a Gaussian Process surrogate
-to reduce the number of expensive full-model evaluations.
+Computes one IES update from an ensemble in which a Gaussian process (GP)
+replaces some of the model outputs. Experimental.
 }
 \details{
-\strong{How it works:}
-\enumerate{
-\item A GP surrogate is trained on existing parameter-observation pairs
-\item The surrogate predicts model outputs for all ensemble members
-\item Only members with high prediction uncertainty trigger full model runs
-\item Control-variate bias correction blends surrogate and model results
-\item Standard IES update is computed on the blended ensemble
-}
+\strong{It saves no model runs.} \code{obs_ensemble} must already hold the model output
+of every realisation, and the function never calls a model. It reports how
+many of those runs the GP would have replaced. The GP is evaluated at its own
+training points, where it is always most certain, so this count is
+optimistic and can reach 100\%.
 
-This typically saves 50-90\% of model evaluations per iteration.
+\strong{Steps:}
+\enumerate{
+\item Train a GP on the parameter-observation pairs
+\item Predict the outputs of every realisation with it
+\item Keep the model output where the GP is uncertain
+\item Shift the GP output elsewhere by the mean model-minus-GP difference
+\item Compute the IES update from the blended ensemble
+}
 }
 \examples{
 \donttest{

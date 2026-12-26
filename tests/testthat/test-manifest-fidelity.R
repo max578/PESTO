@@ -18,9 +18,12 @@ mf_fit <- function(noptmax = 4L, schedule = c(0L, 0L, 1L, 1L)) {
   prior <- matrix(stats::rnorm(30L * 3L), 30L, 3L,
                   dimnames = list(NULL, paste0("p", 1:3)))
   y <- as.numeric(truth(matrix(c(1, -0.5, 2), nrow = 1L)))
-  pesto_ies_callback(
-    mf, prior, stats::setNames(y, paste0("o", 1:8)), obs_sd = 0.1,
-    noptmax = noptmax, fidelity_schedule = schedule, verbose = FALSE
+  suppressWarnings(
+    pesto_ies_callback(
+      mf, prior, stats::setNames(y, paste0("o", 1:8)), obs_sd = 0.1,
+      noptmax = noptmax, fidelity_schedule = schedule, verbose = FALSE
+    ),
+    classes = "pesto_low_fidelity_warning"
   )
 }
 

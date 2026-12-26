@@ -221,10 +221,13 @@ test_that("inflation increases retained posterior spread (under-dispersion)", {
   prior <- matrix(rnorm(nreal * npar), nreal, npar,
                   dimnames = list(NULL, paste0("p", seq_len(npar))))
   spread <- function(inf) {
-    fit <- pesto_ies_callback(f, prior,
-                              stats::setNames(y, paste0("o", seq_len(nobs))),
-                              obs_sd = 0.3, noptmax = 12L,
-                              inflation = inf, verbose = FALSE)
+    suppressWarnings(
+      fit <- pesto_ies_callback(f, prior,
+                                stats::setNames(y, paste0("o", seq_len(nobs))),
+                                obs_sd = 0.3, noptmax = 12L,
+                                inflation = inf, verbose = FALSE),
+      classes = "pesto_small_ensemble_warning"
+    )
     mean(apply(as.matrix(fit$par_ensemble[, -1]), 2L, stats::sd))
   }
   s_none <- spread(NULL)
@@ -240,11 +243,14 @@ test_that("localisation runs end to end and records diagnostics", {
   f <- function(theta) theta %*% t(G)
   prior <- matrix(rnorm(nreal * npar), nreal, npar,
                   dimnames = list(NULL, paste0("p", seq_len(npar))))
-  fit <- pesto_ies_callback(f, prior,
-                            stats::setNames(y, paste0("o", seq_len(nobs))),
-                            obs_sd = 0.1, noptmax = 4L,
-                            localisation = pesto_localisation("correlation"),
-                            verbose = FALSE)
+  suppressWarnings(
+    fit <- pesto_ies_callback(f, prior,
+                              stats::setNames(y, paste0("o", seq_len(nobs))),
+                              obs_sd = 0.1, noptmax = 4L,
+                              localisation = pesto_localisation("correlation"),
+                              verbose = FALSE),
+    classes = "pesto_small_ensemble_warning"
+  )
   d1 <- fit$iterations[[1L]]
   expect_equal(d1$localisation, "correlation")
   expect_true(is.finite(d1$loc_frac_active))

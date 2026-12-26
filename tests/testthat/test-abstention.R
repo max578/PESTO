@@ -51,13 +51,16 @@ test_that("pesto_ies_callback() still supports a highly-parameterised ensemble (
   G <- matrix(rnorm(nobs * npar), nobs, npar)
   prior <- matrix(rnorm(nreal * npar), nreal, npar,
                   dimnames = list(NULL, paste0("p", seq_len(npar))))
-  fit <- pesto_ies_callback(
-    forward_model  = function(t) t %*% t(G),
-    prior_ensemble = prior,
-    obs            = stats::setNames(rep(0, nobs), paste0("o", seq_len(nobs))),
-    obs_sd         = 0.1,
-    noptmax        = 2L,
-    verbose        = FALSE
+  expect_warning(
+    fit <- pesto_ies_callback(
+      forward_model  = function(t) t %*% t(G),
+      prior_ensemble = prior,
+      obs            = stats::setNames(rep(0, nobs), paste0("o", seq_len(nobs))),
+      obs_sd         = 0.1,
+      noptmax        = 2L,
+      verbose        = FALSE
+    ),
+    class = "pesto_small_ensemble_warning"
   )
   expect_false(is_pesto_abstention(fit))
   expect_equal(dim(as.matrix(fit$par_ensemble[, -1L])), c(nreal, npar))
@@ -131,10 +134,13 @@ test_that("as_manifest() on a pesto_abstention emits a manifest with summary$abs
 test_that("as_manifest() on a normal callback result leaves summary NULL", {
   set.seed(5)
   G <- matrix(1, 2L, 2L)
-  fit <- pesto_ies_callback(
-    function(t) t %*% t(G),
-    matrix(rnorm(20L), 10L, 2L, dimnames = list(NULL, c("a", "b"))),
-    c(o1 = 0.1, o2 = -0.2), obs_sd = 0.1, noptmax = 2L, verbose = FALSE
+  expect_warning(
+    fit <- pesto_ies_callback(
+      function(t) t %*% t(G),
+      matrix(rnorm(20L), 10L, 2L, dimnames = list(NULL, c("a", "b"))),
+      c(o1 = 0.1, o2 = -0.2), obs_sd = 0.1, noptmax = 2L, verbose = FALSE
+    ),
+    class = "pesto_small_ensemble_warning"
   )
   expect_false(is_pesto_abstention(fit))
   m <- as_manifest(fit, seed = 1L)

@@ -157,7 +157,9 @@ pesto_ies <- function(pst_file,
 #'   already sets is replaced, not duplicated.
 #' @param working_dir Character. Working directory.
 #' @param verbose Logical. Print output.
-#' @return A list of class `pesto_glm_result`.
+#' @return A list of class `pesto_glm_result`. A run that exits with a non-zero
+#'   code stops with an error of class `pesto_pestpp_error`, and only files that
+#'   this run wrote are read, as in [pesto_ies()].
 #' @examples
 #' \donttest{
 #' if (nzchar(Sys.which("pestpp-glm"))) {
@@ -174,8 +176,11 @@ pesto_ies <- function(pst_file,
 #'   tf <- tempfile(fileext = ".pst")
 #'   on.exit(unlink(tf), add = TRUE)
 #'   write_pst(pst, tf)
-#'   res <- pesto_glm(tf, noptmax = 1, verbose = FALSE)
-#'   res$exit_code
+#'   # "echo run" writes no model output, so PEST++ fails and says so.
+#'   tryCatch(
+#'     pesto_glm(tf, noptmax = 1, verbose = FALSE),
+#'     pesto_pestpp_error = function(e) e$exit_code
+#'   )
 #' }
 #' }
 #' @export
@@ -198,12 +203,15 @@ pesto_glm <- function(pst_file,
   )
 
   # Run pestpp-glm --------------------------------------------------------
+  base_name <- tools::file_path_sans_ext(basename(run_file))
+  before <- .run_outputs(working_dir, base_name)
   t0 <- proc.time()["elapsed"]
   result <- .pesto_run_pestpp(exe, run_file, working_dir, verbose = verbose)
   runtime <- proc.time()["elapsed"] - t0
+  .stop_if_pestpp_failed(result, "pestpp-glm", working_dir, base_name)
 
   # Parse outputs ---------------------------------------------------------
-  base_name <- tools::file_path_sans_ext(basename(run_file))
+  written <- .written_since(before, .run_outputs(working_dir, base_name))
 
   output <- list(
     exit_code       = result,
@@ -211,14 +219,14 @@ pesto_glm <- function(pst_file,
   )
 
   # Parse .iobj file (iteration objective function)
-  iobj_file <- file.path(working_dir, paste0(base_name, ".iobj"))
-  if (file.exists(iobj_file)) {
+  iobj_file <- written[[".iobj"]]
+  if (!is.null(iobj_file)) {
     output$iterations <- data.table::fread(iobj_file)
   }
 
   # Parse .par file
-  par_file <- file.path(working_dir, paste0(base_name, ".par"))
-  if (file.exists(par_file)) {
+  par_file <- written[[".par"]]
+  if (!is.null(par_file)) {
     par_lines <- readLines(par_file)[-1]  # skip header "single point"
     par_dt <- data.table::fread(text = par_lines, header = FALSE,
                                  col.names = c("parnme", "parval", "scale", "offset"))
@@ -226,14 +234,14 @@ pesto_glm <- function(pst_file,
   }
 
   # Parse .rei file (residuals)
-  rei_file <- file.path(working_dir, paste0(base_name, ".rei"))
-  if (file.exists(rei_file)) {
+  rei_file <- written[[".rei"]]
+  if (!is.null(rei_file)) {
     output$residuals_file <- rei_file
   }
 
   # Parse .jco file (Jacobian)
-  jco_file <- file.path(working_dir, paste0(base_name, ".jco"))
-  if (file.exists(jco_file)) {
+  jco_file <- written[[".jco"]]
+  if (!is.null(jco_file)) {
     output$jacobian_file <- jco_file
   }
 
@@ -247,11 +255,13 @@ pesto_glm <- function(pst_file,
 #' a parameter ensemble.
 #'
 #' @param pst_file Character. Path to the .pst control file.
-#' @param par_ensemble data.table or path. Parameter ensemble.
+#' @param par_ensemble data.frame, or path to a CSV file. Parameter ensemble.
+#'   It is written or copied to `sweep_in.csv` in `working_dir`.
 #' @param exe Character. Path to pestpp-swp executable.
 #' @param working_dir Character. Working directory.
 #' @param verbose Logical. Print output.
-#' @return A list containing observation outputs for each realisation.
+#' @return A list whose `results` holds the outputs of each realisation. A
+#'   failed run is an error of class `pesto_pestpp_error`, as in [pesto_ies()].
 #' @examples
 #' \donttest{
 #' if (nzchar(Sys.which("pestpp-swp"))) {
@@ -273,8 +283,10 @@ pesto_glm <- function(pst_file,
 #'     k1 = c(0.8, 1.0, 1.2),
 #'     k2 = c(0.4, 0.5, 0.6)
 #'   )
-#'   res <- pesto_sweep(tf, par_ensemble = par_ens, verbose = FALSE)
-#'   res$exit_code
+#'   tryCatch(
+#'     pesto_sweep(tf, par_ensemble = par_ens, verbose = FALSE),
+#'     pesto_pestpp_error = function(e) e$exit_code
+#'   )
 #' }
 #' }
 #' @export
@@ -290,19 +302,27 @@ pesto_sweep <- function(pst_file,
   exe <- .find_pestpp_exe("pestpp-swp", exe)
 
   # Materialise the parameter ensemble for the binary --------------------
-  if (data.table::is.data.table(par_ensemble) ||
-      is.data.frame(par_ensemble)) {
-    sweep_in <- file.path(working_dir, "sweep_in.csv")
+  sweep_in <- file.path(working_dir, "sweep_in.csv")
+  if (is.data.frame(par_ensemble)) {
     data.table::fwrite(par_ensemble, sweep_in)
+  } else {
+    .assert_path_exists(par_ensemble, "par_ensemble")
+    if (normalizePath(par_ensemble) != normalizePath(sweep_in,
+                                                     mustWork = FALSE)) {
+      file.copy(par_ensemble, sweep_in, overwrite = TRUE)
+    }
   }
 
   # Run pestpp-swp --------------------------------------------------------
   # Runs in `working_dir`: the control file is passed by basename, and both
   # `sweep_in.csv` and the `sweep_out.csv` read back below are resolved by
   # PEST++ against its own working directory.
+  before <- .run_outputs(working_dir, "sweep_out")
   t0 <- proc.time()["elapsed"]
   result <- .pesto_run_pestpp(exe, pst_file, working_dir, verbose = verbose)
   runtime <- proc.time()["elapsed"] - t0
+  .stop_if_pestpp_failed(result, "pestpp-swp", working_dir,
+                         tools::file_path_sans_ext(basename(pst_file)))
 
   # Parse outputs ---------------------------------------------------------
   output <- list(
@@ -310,8 +330,9 @@ pesto_sweep <- function(pst_file,
     runtime_seconds = as.numeric(runtime)
   )
 
-  sweep_out <- file.path(working_dir, "sweep_out.csv")
-  if (file.exists(sweep_out)) {
+  written <- .written_since(before, .run_outputs(working_dir, "sweep_out"))
+  sweep_out <- written[[".csv"]]
+  if (!is.null(sweep_out)) {
     output$results <- data.table::fread(sweep_out)
   }
 
@@ -332,7 +353,10 @@ pesto_sweep <- function(pst_file,
 #' @param extra_args Named list. Additional options.
 #' @param working_dir Character. Working directory.
 #' @param verbose Logical. Print output.
-#' @return A list of class `pesto_sen_result`.
+#' @return A list of class `pesto_sen_result`. For `method = "morris"`,
+#'   `sensitivity` holds the results; Sobol results are left in the files
+#'   pestpp-sen writes. A failed run is an error of class `pesto_pestpp_error`,
+#'   as in [pesto_ies()].
 #' @examples
 #' \donttest{
 #' if (nzchar(Sys.which("pestpp-sen"))) {
@@ -349,8 +373,10 @@ pesto_sweep <- function(pst_file,
 #'   tf <- tempfile(fileext = ".pst")
 #'   on.exit(unlink(tf), add = TRUE)
 #'   write_pst(pst, tf)
-#'   res <- pesto_sensitivity(tf, method = "morris", verbose = FALSE)
-#'   res$method
+#'   tryCatch(
+#'     pesto_sensitivity(tf, method = "morris", verbose = FALSE),
+#'     pesto_pestpp_error = function(e) e$exit_code
+#'   )
 #' }
 #' }
 #' @export
@@ -377,9 +403,12 @@ pesto_sensitivity <- function(pst_file,
   )
 
   # Run pestpp-sen --------------------------------------------------------
+  base_name <- tools::file_path_sans_ext(basename(run_file))
+  before <- .run_outputs(working_dir, base_name)
   t0 <- proc.time()["elapsed"]
   result <- .pesto_run_pestpp(exe, run_file, working_dir, verbose = verbose)
   runtime <- proc.time()["elapsed"] - t0
+  .stop_if_pestpp_failed(result, "pestpp-sen", working_dir, base_name)
 
   # Parse outputs ---------------------------------------------------------
   output <- list(
@@ -388,9 +417,9 @@ pesto_sensitivity <- function(pst_file,
     method          = method
   )
 
-  base_name <- tools::file_path_sans_ext(basename(run_file))
-  msn_file <- file.path(working_dir, paste0(base_name, ".msn"))
-  if (file.exists(msn_file)) {
+  written <- .written_since(before, .run_outputs(working_dir, base_name))
+  msn_file <- written[[".msn"]]
+  if (!is.null(msn_file)) {
     output$sensitivity <- data.table::fread(msn_file)
   }
 
@@ -558,9 +587,8 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' `mda_alpha` rather than set independently.
 #'
 #' On a linear-Gaussian problem the resulting ensemble covariance matches the
-#' closed-form conjugate posterior (graded in
-#' `tests/testthat/test-posterior-calibration.R`), and the nominal coverage of
-#' its central intervals is realised. The reported `phi` is unaffected: it is
+#' closed-form conjugate posterior when the ensemble is large (see *Ensemble
+#' size*). The reported `phi` is unaffected: it is
 #' always computed against the unperturbed observations, so it remains the fit
 #' to the data the user supplied.
 #'
@@ -569,15 +597,29 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' spread will be discarded, and the wrong choice for anything that reads the
 #' ensemble as uncertainty.
 #'
+#' @section Ensemble size:
+#' The posterior spread is reliable only when the ensemble is large for the
+#' number of parameters. In linear tests with a known posterior and 20
+#' parameters, 50 realisations gave intervals that were 16 to 20% too narrow:
+#' nominal 90% intervals held the truth 75 to 82% of the time, against 87% for
+#' 50 draws from the exact posterior. The shortfall was 3 percentage points at
+#' 10 realisations per parameter. Below that the call gives a warning of class
+#' `pesto_small_ensemble_warning`. With more parameters than realisations the
+#' spread is not usable: 100 parameters and 50 realisations gave coverage
+#' between 14 and 57%.
+#'
 #' @section Multi-fidelity:
 #' When `forward_model` is a [pesto_multifidelity_model()], `fidelity_schedule`
 #' selects which fidelity level each iteration evaluates -- a recycled / padded
 #' integer vector, one entry per iteration (default: the highest fidelity every
-#' iteration, i.e. exactly the single-fidelity behaviour). This supports
-#' fidelity ramping (cheap early iterations, expensive late ones); the final
-#' ensemble refresh always uses the highest fidelity so the returned posterior
-#' is at full resolution. The control-variate combiner [mf_control_variate()]
-#' is the plug-in point for bias-corrected surrogate cascades.
+#' iteration, i.e. exactly the single-fidelity behaviour).
+#'
+#' Mixing levels is experimental. Each iteration assimilates a share of the
+#' data, so the bias of a cheap level stays in the posterior even when the last
+#' iteration uses the highest level, and the spread does not show it. A
+#' schedule that uses a lower level gives a warning of class
+#' `pesto_low_fidelity_warning`. Only the simulated observations returned in
+#' `obs_ensemble` are always recomputed at the highest level.
 #'
 #' @section Observation names:
 #' When `obs` and the columns of the model output carry the same names, they
@@ -603,10 +645,12 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'   `pesto_forward_model` built with `parallel = "multicore"` rather than a
 #'   bare function.
 #' @param prior_ensemble Matrix or data.table, `nreal x npar`. Columns are
-#'   parameters; an optional `real_name` column is preserved if present.
-#'   Column names supply parameter names. To **warm-start**, pass the parameter
-#'   columns of a previous run's `par_ensemble` as the prior of the next: a
-#'   posterior ensemble is itself a valid prior ensemble.
+#'   parameters; a `real_name` column is ignored, and the result numbers the
+#'   realisations `real_1`, `real_2` and so on, in the same order. Column names
+#'   supply parameter names. To add **new** observations to an earlier
+#'   calibration, pass the parameter columns of its `par_ensemble` as the prior.
+#'   Do not do this with the same observations: they would be counted twice, and
+#'   the posterior would be too narrow.
 #' @param obs Named numeric vector. Target observations. Missing or infinite
 #'   values are refused; leave out an observation that was not made.
 #' @param obs_sd Numeric scalar or vector of length `nobs`. Observation
@@ -646,7 +690,8 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' @param phi_tol Numeric scalar or `NULL`. Optional convergence tolerance:
 #'   when non-`NULL`, iteration stops early once the relative reduction in the
 #'   mean objective function (phi) between successive iterations falls below
-#'   `phi_tol` -- the phi-reduction stopping rule of White (2018). `NULL`
+#'   `phi_tol` -- the phi-reduction stopping rule of White (2018). A rise in phi
+#'   does not count as convergence, and the run continues. `NULL`
 #'   (default) runs the full `noptmax` iterations, leaving the update
 #'   byte-identical to the unchecked smoother. Use a smaller `phi_tol` to
 #'   demand more iterations, a larger one to stop sooner. Note that stopping
@@ -657,23 +702,18 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'   `forward_model` is a [pesto_multifidelity_model()]: the fidelity level to
 #'   evaluate at each iteration (recycled / right-padded to `noptmax`). `NULL`
 #'   (default) uses the highest fidelity every iteration. Ignored otherwise.
-#' @param parcov Numeric vector of length `npar`, the diagonal of the prior
-#'   parameter covariance. Defaults to the column-wise variance of
-#'   `prior_ensemble`; zero or negative entries are replaced with 1.0.
-#' @param eigthresh Numeric. SVD eigenvalue truncation threshold (default 1e-6).
-#' @param use_approx Logical. If TRUE (default), skip the prior-scaling
-#'   correction (upgrade_2); matches the typical `pestpp-ies` default.
+#' @param parcov Deprecated: it changes nothing and gives a warning. The prior
+#'   spread is that of `prior_ensemble`.
+#' @param eigthresh Numeric. Singular values below this fraction of the largest
+#'   are dropped (default 1e-6). Must be less than 1.
+#' @param use_approx Deprecated: `FALSE` changes nothing and gives a warning.
 #' @param inflation A [pesto_inflation()] specification, or `NULL` (default)
-#'   for no covariance inflation. Inflation counteracts ensemble
-#'   under-dispersion -- the progressive collapse of posterior spread a
-#'   finite-ensemble smoother suffers. `NULL` leaves the update identical to
-#'   the un-inflated smoother.
+#'   for no covariance inflation. Read *When to use it* in
+#'   [pesto_inflation()] first: with fewer parameters than realisations,
+#'   inflation can make the posterior several times too wide.
 #' @param localisation A [pesto_localisation()] specification, or `NULL`
-#'   (default) for no localisation. Localisation tapers the Kalman gain to
-#'   suppress spurious finite-sample parameter-observation correlations; the
-#'   active path uses [ensemble_solution_localised()] (approximate / upgrade_1
-#'   form), so a non-`NULL` `localisation` with `use_approx = FALSE` warns and
-#'   drops the null-space correction.
+#'   (default) for no localisation. The same caution applies; see
+#'   [pesto_localisation()].
 #' @param on_failure Character. `"na"` (default) carries failed realisations
 #'   forward unchanged, lists them in `missed_update` and warns; `"stop"`
 #'   aborts on any failure. A run fails when any of its outputs is missing or
@@ -682,7 +722,9 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' @return A list of class `c("pesto_ies_callback_result", "pesto_ies_result")`
 #'   with components:
 #'   \describe{
-#'     \item{phi}{data.table of per-realisation phi by iteration.}
+#'     \item{phi}{data.table of per-realisation phi by iteration, computed
+#'       before that iteration's update. The phi of the returned ensemble is
+#'       not in it.}
 #'     \item{par_ensemble}{Final parameter ensemble (data.table).}
 #'     \item{obs_ensemble}{Final simulated-observation ensemble (data.table).}
 #'     \item{obs_perturbation}{Assimilation-scheme provenance:
@@ -778,6 +820,8 @@ pesto_ies_callback <- function(forward_model,
   .check_pesto_ies_callback_inputs(forward_model, noptmax, eigthresh)
   .check_inflation(inflation)
   .check_localisation(localisation)
+  .check_lambda(lambda)
+  .warn_inert_arguments(parcov, use_approx)
   noptmax <- as.integer(noptmax)
   if (!is.null(phi_tol)) .assert_positive_scalar(phi_tol, "phi_tol")
   if (obs_perturbation == "none" && !is.null(mda_alpha)) {
@@ -810,6 +854,7 @@ pesto_ies_callback <- function(forward_model,
     .stop_input("`prior_ensemble` must contain at least 2 realisations.")
   }
   .check_prior_finite(par_mat)
+  if (obs_perturbation == "mda") .warn_small_ensemble(par_mat)
   # NOTE: an `nreal <= npar` structural guard was considered here as the
   # "over-determination guard" reliability gate and deliberately dropped --
   # PESTO's own srr-audited test-edge-conditions.R::G5.8d exercises exactly
@@ -874,10 +919,7 @@ pesto_ies_callback <- function(forward_model,
   # caller's own set.seed(), as for any other stochastic R function.
   noise_seed <- NA_integer_
   if (!is.null(seed)) {
-    noise_seed <- suppressWarnings(as.integer(seed))
-    if (length(noise_seed) != 1L || is.na(noise_seed)) {
-      stop("`seed` must be a single integer, or NULL.", call. = FALSE)
-    }
+    noise_seed <- .check_seed(seed)
     set.seed(noise_seed)
   }
   obs_noise_last <- NULL
@@ -892,6 +934,7 @@ pesto_ies_callback <- function(forward_model,
     fid_sched  <- .resolve_fidelity_schedule(fidelity_schedule,
                                              n_levels, noptmax)
     top_level  <- n_levels - 1L
+    .warn_low_fidelity(fid_sched, top_level)
     eval_model <- forward_model
   } else {
     fid_sched  <- NULL
@@ -941,8 +984,8 @@ pesto_ies_callback <- function(forward_model,
       return(pesto_abstention(
         "degenerate_ensemble",
         detail = sprintf(
-          "iteration %d: %d of %d realisations succeeded (fewer than 2).",
-          k, sum(ok), nreal
+          "iteration %d: %d of %d realisations succeeded (fewer than 2).%s",
+          k, sum(ok), nreal, .failure_note(obs_mat)
         ),
         diagnostics = list(iteration = k, n_ok = sum(ok), nreal = nreal)
       ))
@@ -1010,14 +1053,12 @@ pesto_ies_callback <- function(forward_model,
       step$diag
     )
 
-    # Optional convergence checker: stop early once the relative reduction in
-    # mean phi between successive iterations falls below phi_tol (the
-    # phi-reduction stopping rule of White 2018). phi_tol = NULL (default) runs
-    # the full noptmax, leaving the result byte-identical to the unchecked run.
+    # Optional convergence checker (the phi-reduction rule of White 2018). A
+    # rise in phi is not convergence, so the run goes on.
     if (!is.null(phi_tol) && k > 1L) {
       prev_phi <- iter_meta[[k - 1L]]$mean_phi
       cur_phi  <- iter_meta[[k]]$mean_phi
-      if (is.finite(prev_phi) && prev_phi > 0 &&
+      if (is.finite(prev_phi) && prev_phi > 0 && cur_phi <= prev_phi &&
           (prev_phi - cur_phi) / prev_phi < phi_tol) {
         converged  <- TRUE
         n_iter_run <- k
@@ -1174,14 +1215,12 @@ pesto_version <- function() {
       call. = FALSE
     )
   }
-  noptmax_int <- suppressWarnings(as.integer(noptmax))
-  if (length(noptmax_int) != 1L || is.na(noptmax_int) ||
-      noptmax_int < 1L) {
+  if (length(noptmax) != 1L || !.is_count(noptmax)) {
     stop(
       "`noptmax` must be a positive integer scalar (>= 1).",
       call. = FALSE
     )
   }
-  .assert_positive_scalar(eigthresh, "eigthresh")
+  .check_eigthresh(eigthresh)
   invisible(TRUE)
 }

@@ -15,7 +15,8 @@ pesto_sweep(
 \arguments{
 \item{pst_file}{Character. Path to the .pst control file.}
 
-\item{par_ensemble}{data.table or path. Parameter ensemble.}
+\item{par_ensemble}{data.frame, or path to a CSV file. Parameter ensemble.
+It is written or copied to \code{sweep_in.csv} in \code{working_dir}.}
 
 \item{exe}{Character. Path to pestpp-swp executable.}
 
@@ -24,7 +25,8 @@ pesto_sweep(
 \item{verbose}{Logical. Print output.}
 }
 \value{
-A list containing observation outputs for each realisation.
+A list whose \code{results} holds the outputs of each realisation. A
+failed run is an error of class \code{pesto_pestpp_error}, as in \code{\link[=pesto_ies]{pesto_ies()}}.
 }
 \description{
 Executes pestpp-swp for embarrassingly parallel model runs across
@@ -51,8 +53,10 @@ if (nzchar(Sys.which("pestpp-swp"))) {
     k1 = c(0.8, 1.0, 1.2),
     k2 = c(0.4, 0.5, 0.6)
   )
-  res <- pesto_sweep(tf, par_ensemble = par_ens, verbose = FALSE)
-  res$exit_code
+  tryCatch(
+    pesto_sweep(tf, par_ensemble = par_ens, verbose = FALSE),
+    pesto_pestpp_error = function(e) e$exit_code
+  )
 }
 }
 }

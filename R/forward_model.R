@@ -230,7 +230,8 @@ S7::method(as_forward_model, pesto_forward_model) <-
 #' rows (when `on_failure = "na"`). The returned matrix carries two
 #' attributes: `"n_failures"` (integer count of rows with a missing or infinite
 #' value) and
-#' `"fail_idx"` (integer realisation indices that failed).
+#' `"fail_idx"` (integer realisation indices that failed). When any failed, a
+#' third, `"first_failure"`, describes the first of them.
 #'
 #' @param model A `pesto_forward_model` (or, for the multi-fidelity
 #'   method, a `pesto_multifidelity_model`).
@@ -358,6 +359,7 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
 
   attr(out, "n_failures") <- n_fail
   attr(out, "fail_idx")   <- fail_idx
+  attr(out, "first_failure") <- first_failure
   out
 }
 
@@ -601,6 +603,7 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
       aligned <- out[, obs_names, drop = FALSE]
       attr(aligned, "n_failures") <- attr(out, "n_failures")
       attr(aligned, "fail_idx")   <- attr(out, "fail_idx")
+      attr(aligned, "first_failure") <- attr(out, "first_failure")
       return(aligned)
     }
     if (!warned) {

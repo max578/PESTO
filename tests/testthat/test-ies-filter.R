@@ -75,9 +75,12 @@ test_that("multi-fidelity filter records provenance and honours schedule", {
     ),
     costs = c(1, 20)
   )
-  fit <- pesto_ies_filter(mf, p$prior, p$obs, obs_sd = 0.05,
-                          windows = list(1:3, 4:6, 7:9),
-                          fidelity_schedule = c(0L, 1L, 1L), verbose = FALSE)
+  expect_warning(
+    fit <- pesto_ies_filter(mf, p$prior, p$obs, obs_sd = 0.05,
+                            windows = list(1:3, 4:6, 7:9),
+                            fidelity_schedule = c(0L, 1L, 1L), verbose = FALSE),
+    class = "pesto_low_fidelity_warning"
+  )
   expect_identical(fit$fidelity$type, "multifidelity")
   expect_identical(fit$fidelity$schedule, c(0L, 1L, 1L))
   expect_identical(fit$fidelity$final_level, 1L)

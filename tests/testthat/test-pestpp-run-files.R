@@ -112,3 +112,45 @@ test_that("a run pestpp-ies made without observation noise gives a warning", {
                  class = "pesto_no_noise_warning")
   expect_no_warning(pesto_ies(quiet$pst, exe = quiet$exe, verbose = FALSE))
 })
+
+.run_wrapper <- list(
+  glm = function(s, ...) pesto_glm(s$pst, exe = s$exe, verbose = FALSE, ...),
+  swp = function(s, par_ensemble = data.frame(real_name = "a", k1 = 1)) {
+    pesto_sweep(s$pst, par_ensemble, exe = s$exe, verbose = FALSE)
+  },
+  sen = function(s, ...) {
+    pesto_sensitivity(s$pst, exe = s$exe, verbose = FALSE, ...)
+  }
+)
+
+test_that("every wrapper stops when its binary fails", {
+  s <- .stub_run("exit 3")
+  for (run in .run_wrapper) {
+    err <- expect_error(run(s), class = "pesto_pestpp_error")
+    expect_equal(err$exit_code, 3L)
+  }
+})
+
+test_that("no wrapper returns files of an earlier run", {
+  s <- .stub_run("exit 0", files = list(
+    m.iobj = c("iteration,total", "0,1"), m.rei = "x", m.jco = "x",
+    sweep_out.csv = c("run_id,h1", "0,99"),
+    m_pesto.msn = c("parameter_name,sen_mean", "k1,99")
+  ))
+  expect_named(.run_wrapper$glm(s), c("exit_code", "runtime_seconds"))
+  expect_null(.run_wrapper$swp(s)$results)
+  expect_null(.run_wrapper$sen(s)$sensitivity)
+})
+
+test_that("a sweep reads the file it is given", {
+  s <- .stub_run("cp sweep_in.csv sweep_out.csv")
+  mine <- tempfile(fileext = ".csv")
+  on.exit(unlink(mine))
+  writeLines(c("real_name,k1", "a,42"), mine)
+  writeLines(c("real_name,k1", "a,7"), file.path(s$wd, "sweep_in.csv"))
+
+  expect_equal(.run_wrapper$swp(s, mine)$results$k1, 42)
+  own <- file.path(s$wd, "sweep_in.csv")
+  expect_equal(.run_wrapper$swp(s, own)$results$k1, 42)
+  expect_error(.run_wrapper$swp(s, "absent.csv"), "`par_ensemble`")
+})

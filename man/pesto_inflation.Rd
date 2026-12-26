@@ -39,13 +39,25 @@ suffers with a finite ensemble. Inflation re-expands the post-update
 parameter spread each iteration; the default \code{method = "none"} leaves the
 update byte-identical to the un-inflated smoother.
 }
-\details{
+\section{When to use it}{
+
+Leave inflation off unless you can check the spread against a known answer.
+With fewer parameters than realisations it does harm. In linear tests with a
+known posterior, 50 realisations and 5 or 20 parameters, \code{"rtps"} with
+\code{alpha} between 0.5 and 0.8 made the posterior standard deviation 1.8 to 6
+times too large. More realisations correct the spread, inflation does not.
+
+It is meant for problems with more parameters than realisations. With 100
+parameters and 50 realisations, \code{alpha = 0.8} raised the coverage of nominal
+90\% intervals from 54 to 74\%, still short of the 86\% that 50 draws from the
+exact posterior give. No single \code{alpha} suits all problems.
+
 Four methods are offered. \code{"rtps"} is relaxation-to-prior-spread (Whitaker &
 Hamill 2012): each parameter's posterior anomalies are rescaled by
 \eqn{\alpha(\sigma^{b} - \sigma^{a})/\sigma^{a} + 1}, where \eqn{\sigma^{b}}
 and \eqn{\sigma^{a}} are the background (pre-update) and analysis
 (post-update) standard deviations. Being per-parameter, it re-inflates the
-directions that collapsed hardest, so it is the spectrally-aware workhorse.
+directions that collapsed hardest.
 \code{"adaptive"} is a global, magnitude-targeting scheme: it measures the mean
 spread-retention ratio \eqn{q = \mathrm{mean}_j(\sigma^{a}_j/\sigma^{b}_j)}
 and, when \code{q} falls below \code{retention_floor}, applies a single multiplicative
@@ -59,8 +71,9 @@ reports the effective number of variance-carrying directions and is what
 detects directional collapse. Because that participation ratio is invariant
 to a global rescaling, a global (\code{"multiplicative"} / \code{"adaptive"}) inflation
 restores variance \emph{magnitude} but not the spectral \emph{shape}; \code{"rtps"} is the
-method that reshapes the spectrum. The two compose well.
+method that reshapes the spectrum.
 }
+
 \examples{
 inf <- pesto_inflation("rtps", alpha = 0.5)
 inf

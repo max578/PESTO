@@ -29,15 +29,22 @@
 #' prior mean and assimilates every observation together. Here each window
 #' forms residuals against the *current* (carried-forward) ensemble mean
 #' and assimilates only its own block, so information accrues sequentially.
-#' With the default `use_approx = TRUE` the carried-forward ensemble itself
-#' encodes the background covariance, so the sequential behaviour comes
-#' from propagating the ensemble, not from an explicit prior term.
+#' The carried-forward ensemble itself encodes the background covariance, so
+#' the sequential behaviour comes from propagating the ensemble, not from an
+#' explicit prior term.
+#'
+#' @section Ensemble size:
+#' The spread is reliable only when the ensemble is large for the number of
+#' parameters. Below 10 realisations per parameter the call gives a warning of
+#' class `pesto_small_ensemble_warning`; see [pesto_ies_callback()].
 #'
 #' @section Multi-fidelity:
 #' When `forward_model` is a [pesto_multifidelity_model()], `fidelity_schedule`
 #' selects the fidelity level evaluated at each *window* (recycled / padded
-#' to the number of windows; default: highest fidelity throughout). The
-#' final ensemble refresh always uses the highest fidelity.
+#' to the number of windows; default: highest fidelity throughout). Mixing
+#' levels is experimental: the bias of a cheap level stays in the posterior, and
+#' a schedule that uses one gives a warning of class
+#' `pesto_low_fidelity_warning`.
 #'
 #' @section Observation names:
 #' When `obs` and the columns of the model output carry the same names, they
@@ -94,18 +101,17 @@
 #'   recorded on the result for [as_manifest()] to carry.
 #' @param fidelity_schedule Integer vector or `NULL`. Per-window fidelity
 #'   level for a [pesto_multifidelity_model()] (see *Multi-fidelity*).
-#' @param parcov Numeric vector of length `npar`, the diagonal of the
-#'   prior parameter covariance. Defaults to the prior ensemble's
-#'   column-wise variance (non-positive entries replaced with `1`).
-#' @param eigthresh Numeric. SVD eigenvalue truncation (default `1e-6`).
-#' @param use_approx Logical. If `TRUE` (default) skip the prior-scaling
-#'   correction, matching the `pestpp-ies` default.
-#' @param inflation A [pesto_inflation()] specification, or `NULL` (default).
-#'   Applied within each window's inner update to counteract ensemble
-#'   under-dispersion. See [pesto_ies_callback()].
+#' @param parcov Deprecated: it changes nothing and gives a warning. The prior
+#'   spread is that of `prior_ensemble`.
+#' @param eigthresh Numeric. Singular values below this fraction of the largest
+#'   are dropped (default `1e-6`). Must be less than 1.
+#' @param use_approx Deprecated: `FALSE` changes nothing and gives a warning.
+#' @param inflation A [pesto_inflation()] specification, or `NULL` (default),
+#'   applied within each window's inner update. Read *When to use it* in
+#'   [pesto_inflation()] first.
 #' @param localisation A [pesto_localisation()] specification, or `NULL`
-#'   (default). Tapers the per-window Kalman gain to suppress spurious
-#'   finite-sample correlations. See [pesto_ies_callback()]. For
+#'   (default), applied to the gain of each window. See
+#'   [pesto_localisation()] for when it helps. For
 #'   `method = "distance"`, give the distances (or `obs_coords`) for all of
 #'   `obs`; each window uses the columns of its own observations.
 #' @param on_failure Character. `"na"` (default) tolerates failed
@@ -213,6 +219,8 @@ pesto_ies_filter <- function(forward_model,
   .check_pesto_ies_callback_inputs(forward_model, 1L, eigthresh)
   .check_inflation(inflation)
   .check_localisation(localisation)
+  .check_lambda(lambda)
+  .warn_inert_arguments(parcov, use_approx)
 
   # Coerce prior ensemble -----------------------------------------------
   if (data.table::is.data.table(prior_ensemble) ||
@@ -237,6 +245,7 @@ pesto_ies_filter <- function(forward_model,
     .stop_input("`prior_ensemble` must contain at least 2 realisations.")
   }
   .check_prior_finite(par_mat)
+  if (obs_perturbation == "mda") .warn_small_ensemble(par_mat)
   # NOTE: see the identical NOTE in R/pesto_run.R -- an `nreal <= npar`
   # "over-determination guard" was considered and dropped as unsound (it
   # would conflict with PESTO's own SVD-truncation-supported
@@ -279,12 +288,12 @@ pesto_ies_filter <- function(forward_model,
 
   # Per-window lambda + inner-iteration schedules -----------------------
   lambda_seq    <- .recycle_to(as.numeric(lambda), nwindows)
-  inner_seq     <- .recycle_to(as.integer(window_noptmax), nwindows)
-  if (any(inner_seq < 1L)) {
+  if (!.is_count(window_noptmax)) {
     stop("`window_noptmax` entries must be positive integers (>= 1).",
       call. = FALSE
     )
   }
+  inner_seq     <- .recycle_to(as.integer(window_noptmax), nwindows)
 
   # ES-MDA inflation schedule, one per window. Windows are disjoint, so each
   # observation block is assimilated exactly once and the sum(1 / alpha) == 1
@@ -304,10 +313,7 @@ pesto_ies_filter <- function(forward_model,
   # Observation-noise stream (see `pesto_ies_callback()` for the contract).
   noise_seed <- NA_integer_
   if (!is.null(seed)) {
-    noise_seed <- suppressWarnings(as.integer(seed))
-    if (length(noise_seed) != 1L || is.na(noise_seed)) {
-      stop("`seed` must be a single integer, or NULL.", call. = FALSE)
-    }
+    noise_seed <- .check_seed(seed)
     set.seed(noise_seed)
   }
   obs_noise_last <- NULL
@@ -319,6 +325,7 @@ pesto_ies_filter <- function(forward_model,
     fid_sched  <- .resolve_fidelity_schedule(fidelity_schedule,
                                              n_levels, nwindows)
     top_level  <- n_levels - 1L
+    .warn_low_fidelity(fid_sched, top_level)
     eval_model <- forward_model
   } else {
     fid_sched  <- NULL
@@ -388,7 +395,8 @@ pesto_ies_filter <- function(forward_model,
         window        = k,
         inflation     = inflation,
         localisation  = loc_k,
-        obs_noise     = obs_noise_last
+        obs_noise     = obs_noise_last,
+        failure_note  = .failure_note(obs_mat)
       )
       if (is_pesto_abstention(blk)) return(blk)
       par_mat   <- blk$par_mat
@@ -516,7 +524,7 @@ pesto_ies_filter <- function(forward_model,
                            weights_block, parcov_inv, prior_mean,
                            lambda, eigthresh, use_approx, window,
                            inflation = NULL, localisation = NULL,
-                           obs_noise = NULL) {
+                           obs_noise = NULL, failure_note = "") {
   ok <- .finite_rows(obs_block)
   if (sum(ok) < 2L) {
     # Reliability gate: degenerate ensemble (mirrors pesto_ies_callback();
@@ -526,8 +534,8 @@ pesto_ies_filter <- function(forward_model,
     return(pesto_abstention(
       "degenerate_ensemble",
       detail = sprintf(
-        "window %d: %d of %d realisations succeeded (fewer than 2).",
-        window, sum(ok), nrow(obs_block)
+        "window %d: %d of %d realisations succeeded (fewer than 2).%s",
+        window, sum(ok), nrow(obs_block), failure_note
       ),
       diagnostics = list(window = window, n_ok = sum(ok),
                         nreal = nrow(obs_block))

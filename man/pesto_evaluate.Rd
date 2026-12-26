@@ -27,7 +27,8 @@ policy and concurrency strategy, returning a shape-guaranteed
 rows (when \code{on_failure = "na"}). The returned matrix carries two
 attributes: \code{"n_failures"} (integer count of rows with a missing or infinite
 value) and
-\code{"fail_idx"} (integer realisation indices that failed).
+\code{"fail_idx"} (integer realisation indices that failed). When any failed, a
+third, \code{"first_failure"}, describes the first of them.
 }
 \examples{
 fm <- pesto_forward_model(fn = function(theta) theta[, 1, drop = FALSE],

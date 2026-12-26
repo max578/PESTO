@@ -18,12 +18,24 @@
 #' parameter spread each iteration; the default `method = "none"` leaves the
 #' update byte-identical to the un-inflated smoother.
 #'
+#' @section When to use it:
+#' Leave inflation off unless you can check the spread against a known answer.
+#' With fewer parameters than realisations it does harm. In linear tests with a
+#' known posterior, 50 realisations and 5 or 20 parameters, `"rtps"` with
+#' `alpha` between 0.5 and 0.8 made the posterior standard deviation 1.8 to 6
+#' times too large. More realisations correct the spread, inflation does not.
+#'
+#' It is meant for problems with more parameters than realisations. With 100
+#' parameters and 50 realisations, `alpha = 0.8` raised the coverage of nominal
+#' 90% intervals from 54 to 74%, still short of the 86% that 50 draws from the
+#' exact posterior give. No single `alpha` suits all problems.
+#'
 #' Four methods are offered. `"rtps"` is relaxation-to-prior-spread (Whitaker &
 #' Hamill 2012): each parameter's posterior anomalies are rescaled by
 #' \eqn{\alpha(\sigma^{b} - \sigma^{a})/\sigma^{a} + 1}, where \eqn{\sigma^{b}}
 #' and \eqn{\sigma^{a}} are the background (pre-update) and analysis
 #' (post-update) standard deviations. Being per-parameter, it re-inflates the
-#' directions that collapsed hardest, so it is the spectrally-aware workhorse.
+#' directions that collapsed hardest.
 #' `"adaptive"` is a global, magnitude-targeting scheme: it measures the mean
 #' spread-retention ratio \eqn{q = \mathrm{mean}_j(\sigma^{a}_j/\sigma^{b}_j)}
 #' and, when `q` falls below `retention_floor`, applies a single multiplicative
@@ -37,7 +49,7 @@
 #' detects directional collapse. Because that participation ratio is invariant
 #' to a global rescaling, a global (`"multiplicative"` / `"adaptive"`) inflation
 #' restores variance *magnitude* but not the spectral *shape*; `"rtps"` is the
-#' method that reshapes the spectrum. The two compose well.
+#' method that reshapes the spectrum.
 #'
 #' @param method Character. One of `"none"` (default), `"rtps"`, `"adaptive"`,
 #'   `"multiplicative"`.
@@ -152,12 +164,24 @@ print.pesto_inflation <- function(x, ...) {
 #' product on the explicit gain inside [ensemble_solution_localised()]; the
 #' default `method = "none"` leaves the standard SVD update untouched.
 #'
+#' @section When to use it:
+#' Localisation is meant for problems with more parameters than realisations, or
+#' with a real distance between parameters and observations. With 100 parameters
+#' and 50 realisations in a linear test, `"correlation"` raised the coverage of
+#' nominal 90% intervals from 54 to 74%.
+#'
+#' With fewer parameters than realisations, `"correlation"` can cut correlations
+#' that are weak but real. With 20 parameters and 50 realisations it moved the
+#' posterior mean by 1 to 2 posterior standard deviations and made the spread
+#' up to 2.3 times too large. The `"soft"` taper shrinks real correlations at
+#' every ensemble size, so its error does not go away as the ensemble grows.
+#'
 #' `"correlation"` is the iterative-ensemble-smoother-native automatic
 #' localisation of Luo & Bhakta (2020): it needs no parameter or observation
 #' coordinates, estimating a noise floor from the ensemble itself and damping
 #' sample correlations that fall below it (see [correlation_localisation()]).
-#' This is the recommended default for parameter-estimation problems whose
-#' parameters carry no spatial metric. `"distance"` is classical
+#' It is the method for parameters that carry no spatial metric. `"distance"` is
+#' classical
 #' distance-based localisation: a Gaspari-Cohn taper ([gaspari_cohn()]) of a
 #' parameter-to-observation distance matrix, for problems where such a metric
 #' exists --- supply either `distances` directly or `par_coords` + `obs_coords`
@@ -388,14 +412,6 @@ print.pesto_localisation <- function(x, ...) {
   loc_frac   <- if (is.null(loc_block)) NA_real_ else loc_block$frac_active
 
   if (!is.null(loc_block)) {
-    if (!use_approx) {
-      warning(
-        paste0("Localisation uses the approximate (upgrade_1) update; the ",
-               "`use_approx = FALSE` null-space correction is ignored while ",
-               "localisation is active."),
-        call. = FALSE
-      )
-    }
     upgrade <- ensemble_solution_localised(
       par_diff  = par_diff,
       obs_diff  = obs_diff,

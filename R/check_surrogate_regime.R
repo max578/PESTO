@@ -13,10 +13,8 @@
 #' GP posterior variance typically stays above the uncertainty-driven
 #' switching threshold and surrogate savings collapse to near zero.
 #'
-#' This is exposed as a stand-alone helper so users can call it
-#' explicitly before scheduling an expensive ensemble. It is **not**
-#' invoked automatically by [pesto_surrogate_ies()] in the current
-#' release; that wiring is tracked as a v0.2 enhancement candidate.
+#' [pesto_surrogate_ies()] makes the same check and returns a
+#' [pesto_abstention()] when it fails.
 #'
 #' @param n_params Integer. Number of estimated parameters.
 #' @param n_train Integer. Number of training samples available to the

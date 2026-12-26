@@ -39,10 +39,12 @@ tolerates them (see \code{on_failure}). To run realisations in parallel, pass a
 bare function.}
 
 \item{prior_ensemble}{Matrix or data.table, \verb{nreal x npar}. Columns are
-parameters; an optional \code{real_name} column is preserved if present.
-Column names supply parameter names. To \strong{warm-start}, pass the parameter
-columns of a previous run's \code{par_ensemble} as the prior of the next: a
-posterior ensemble is itself a valid prior ensemble.}
+parameters; a \code{real_name} column is ignored, and the result numbers the
+realisations \code{real_1}, \code{real_2} and so on, in the same order. Column names
+supply parameter names. To add \strong{new} observations to an earlier
+calibration, pass the parameter columns of its \code{par_ensemble} as the prior.
+Do not do this with the same observations: they would be counted twice, and
+the posterior would be too narrow.}
 
 \item{obs}{Named numeric vector. Target observations. Missing or infinite
 values are refused; leave out an observation that was not made.}
@@ -67,27 +69,22 @@ schedule in its natural units.}
 evaluate at each iteration (recycled / right-padded to \code{noptmax}). \code{NULL}
 (default) uses the highest fidelity every iteration. Ignored otherwise.}
 
-\item{parcov}{Numeric vector of length \code{npar}, the diagonal of the prior
-parameter covariance. Defaults to the column-wise variance of
-\code{prior_ensemble}; zero or negative entries are replaced with 1.0.}
+\item{parcov}{Deprecated: it changes nothing and gives a warning. The prior
+spread is that of \code{prior_ensemble}.}
 
-\item{eigthresh}{Numeric. SVD eigenvalue truncation threshold (default 1e-6).}
+\item{eigthresh}{Numeric. Singular values below this fraction of the largest
+are dropped (default 1e-6). Must be less than 1.}
 
-\item{use_approx}{Logical. If TRUE (default), skip the prior-scaling
-correction (upgrade_2); matches the typical \code{pestpp-ies} default.}
+\item{use_approx}{Deprecated: \code{FALSE} changes nothing and gives a warning.}
 
 \item{inflation}{A \code{\link[=pesto_inflation]{pesto_inflation()}} specification, or \code{NULL} (default)
-for no covariance inflation. Inflation counteracts ensemble
-under-dispersion -- the progressive collapse of posterior spread a
-finite-ensemble smoother suffers. \code{NULL} leaves the update identical to
-the un-inflated smoother.}
+for no covariance inflation. Read \emph{When to use it} in
+\code{\link[=pesto_inflation]{pesto_inflation()}} first: with fewer parameters than realisations,
+inflation can make the posterior several times too wide.}
 
 \item{localisation}{A \code{\link[=pesto_localisation]{pesto_localisation()}} specification, or \code{NULL}
-(default) for no localisation. Localisation tapers the Kalman gain to
-suppress spurious finite-sample parameter-observation correlations; the
-active path uses \code{\link[=ensemble_solution_localised]{ensemble_solution_localised()}} (approximate / upgrade_1
-form), so a non-\code{NULL} \code{localisation} with \code{use_approx = FALSE} warns and
-drops the null-space correction.}
+(default) for no localisation. The same caution applies; see
+\code{\link[=pesto_localisation]{pesto_localisation()}}.}
 
 \item{on_failure}{Character. \code{"na"} (default) carries failed realisations
 forward unchanged, lists them in \code{missed_update} and warns; \code{"stop"}
@@ -99,7 +96,8 @@ infinite.}
 \item{phi_tol}{Numeric scalar or \code{NULL}. Optional convergence tolerance:
 when non-\code{NULL}, iteration stops early once the relative reduction in the
 mean objective function (phi) between successive iterations falls below
-\code{phi_tol} -- the phi-reduction stopping rule of White (2018). \code{NULL}
+\code{phi_tol} -- the phi-reduction stopping rule of White (2018). A rise in phi
+does not count as convergence, and the run continues. \code{NULL}
 (default) runs the full \code{noptmax} iterations, leaving the update
 byte-identical to the unchecked smoother. Use a smaller \code{phi_tol} to
 demand more iterations, a larger one to stop sooner. Note that stopping
@@ -136,7 +134,9 @@ where \code{\link[=as_manifest]{as_manifest()}} carries it into the manifest's \
 A list of class \code{c("pesto_ies_callback_result", "pesto_ies_result")}
 with components:
 \describe{
-\item{phi}{data.table of per-realisation phi by iteration.}
+\item{phi}{data.table of per-realisation phi by iteration, computed
+before that iteration's update. The phi of the returned ensemble is
+not in it.}
 \item{par_ensemble}{Final parameter ensemble (data.table).}
 \item{obs_ensemble}{Final simulated-observation ensemble (data.table).}
 \item{obs_perturbation}{Assimilation-scheme provenance:
@@ -222,9 +222,8 @@ the Marquardt damping and the MDA inflation are the same number,
 \code{mda_alpha} rather than set independently.
 
 On a linear-Gaussian problem the resulting ensemble covariance matches the
-closed-form conjugate posterior (graded in
-\code{tests/testthat/test-posterior-calibration.R}), and the nominal coverage of
-its central intervals is realised. The reported \code{phi} is unaffected: it is
+closed-form conjugate posterior when the ensemble is large (see \emph{Ensemble
+size}). The reported \code{phi} is unaffected: it is
 always computed against the unperturbed observations, so it remains the fit
 to the data the user supplied.
 
@@ -234,16 +233,32 @@ spread will be discarded, and the wrong choice for anything that reads the
 ensemble as uncertainty.
 }
 
+\section{Ensemble size}{
+
+The posterior spread is reliable only when the ensemble is large for the
+number of parameters. In linear tests with a known posterior and 20
+parameters, 50 realisations gave intervals that were 16 to 20\% too narrow:
+nominal 90\% intervals held the truth 75 to 82\% of the time, against 87\% for
+50 draws from the exact posterior. The shortfall was 3 percentage points at
+10 realisations per parameter. Below that the call gives a warning of class
+\code{pesto_small_ensemble_warning}. With more parameters than realisations the
+spread is not usable: 100 parameters and 50 realisations gave coverage
+between 14 and 57\%.
+}
+
 \section{Multi-fidelity}{
 
 When \code{forward_model} is a \code{\link[=pesto_multifidelity_model]{pesto_multifidelity_model()}}, \code{fidelity_schedule}
 selects which fidelity level each iteration evaluates -- a recycled / padded
 integer vector, one entry per iteration (default: the highest fidelity every
-iteration, i.e. exactly the single-fidelity behaviour). This supports
-fidelity ramping (cheap early iterations, expensive late ones); the final
-ensemble refresh always uses the highest fidelity so the returned posterior
-is at full resolution. The control-variate combiner \code{\link[=mf_control_variate]{mf_control_variate()}}
-is the plug-in point for bias-corrected surrogate cascades.
+iteration, i.e. exactly the single-fidelity behaviour).
+
+Mixing levels is experimental. Each iteration assimilates a share of the
+data, so the bias of a cheap level stays in the posterior even when the last
+iteration uses the highest level, and the spread does not show it. A
+schedule that uses a lower level gives a warning of class
+\code{pesto_low_fidelity_warning}. Only the simulated observations returned in
+\code{obs_ensemble} are always recomputed at the highest level.
 }
 
 \section{Observation names}{

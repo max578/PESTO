@@ -9,8 +9,8 @@
 #' objective-function (phi) convergence trace by delegating to [plot_phi()]. For
 #' posterior parameter distributions (prior vs posterior) use [plot_ensemble()].
 #'
-#' @param x A `pesto_ies_result`, as returned by [pesto_ies_callback()] or
-#'   [pesto_ies_filter()].
+#' @param x A `pesto_ies_result`, as returned by [pesto_ies_callback()],
+#'   [pesto_ies_filter()] or [pesto_ies()].
 #' @param ... Further arguments. For `plot()` these are passed to [plot_phi()]
 #'   (e.g. `log_scale`, `title`); `print()` ignores them.
 #' @return `print()` returns `x` invisibly; `plot()` returns a `ggplot2` object.
@@ -43,18 +43,31 @@ print.pesto_ies_result <- function(x, ...) {
   nobs      <- ncol(x$obs_ensemble) - 1L
   nreal     <- nrow(x$par_ensemble)
   is_filter <- inherits(x, "pesto_ies_filter_result")
+  is_pestpp <- !is.null(x$exit_code)
   n_steps   <- length(x$iterations)
   unit      <- if (is_filter) "window(s)" else "iteration(s)"
 
   cat(sprintf("<pesto_ies_result>  driver: %s\n",
-              if (is_filter) "sequential filter" else "callback (in-process)"))
+              if (is_pestpp) "pestpp-ies" else if (is_filter) {
+                "sequential filter"
+              } else {
+                "callback (in-process)"
+              }))
   cat(sprintf("  %d parameter(s), %d observation(s), %d realisation(s)\n",
               npar, nobs, nreal))
-  cat(sprintf("  %d %s, %d forward evaluation(s), %.3gs runtime\n",
-              n_steps, unit, x$n_forward_evals, x$runtime_seconds))
+  if (is_pestpp) {
+    cat(sprintf("  %.3gs runtime\n", x$runtime_seconds))
+  } else {
+    cat(sprintf("  %d %s, %d forward evaluation(s), %.3gs runtime\n",
+                n_steps, unit, x$n_forward_evals, x$runtime_seconds))
+  }
 
   if (!is.null(x$phi) && nrow(x$phi) > 0L) {
-    mphi <- tapply(x$phi$phi, x$phi$iteration, mean, na.rm = TRUE)
+    mphi <- if (is_pestpp) {
+      x$phi$mean
+    } else {
+      tapply(x$phi$phi, x$phi[[1L]], mean, na.rm = TRUE)
+    }
     cat(sprintf("  mean phi: %.4g -> %.4g over %d step(s)\n",
                 mphi[1L], mphi[length(mphi)], length(mphi)))
   }
@@ -67,7 +80,9 @@ print.pesto_ies_result <- function(x, ...) {
   if (length(fin) == 1L && is.finite(fin)) {
     cat(sprintf("  final spread-ESS ratio: %.3f\n", fin))
   }
-  cat(sprintf("  failure rate: %.1f%%\n", 100 * x$failure_rate))
+  if (!is_pestpp) {
+    cat(sprintf("  failure rate: %.1f%%\n", 100 * x$failure_rate))
+  }
   if (!is.null(x$fidelity)) {
     cat(sprintf("  multi-fidelity: %d level(s), final level %d\n",
                 x$fidelity$n_levels, x$fidelity$final_level))
@@ -81,17 +96,5 @@ plot.pesto_ies_result <- function(x, ...) {
   if (is.null(x$phi) || nrow(x$phi) == 0L) {
     stop("`x` has no `$phi` trace to plot.", call. = FALSE)
   }
-  # Summarise the long-format phi trace (iteration / realisation / phi) into the
-  # per-iteration band that plot_phi() expects, using base aggregation so no
-  # data.table non-standard evaluation is introduced.
-  ph  <- as.data.frame(x$phi)
-  spl <- split(ph$phi, ph$iteration)
-  summ <- data.frame(
-    iteration = as.integer(names(spl)),
-    mean      = vapply(spl, mean, numeric(1L)),
-    min       = vapply(spl, min, numeric(1L)),
-    max       = vapply(spl, max, numeric(1L)),
-    median    = vapply(spl, stats::median, numeric(1L))
-  )
-  plot_phi(summ, ...)
+  plot_phi(x, ...)
 }

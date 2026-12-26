@@ -22,6 +22,20 @@
   ))
 }
 
+#' Give a warning with a class of its own
+#'
+#' @param class Character. The warning class.
+#' @param msg Character. The complete warning message.
+#'
+#' @noRd
+#' @keywords internal
+.warn_class <- function(class, msg) {
+  warning(structure(
+    class = c(class, "warning", "condition"),
+    list(message = msg, call = NULL)
+  ))
+}
+
 #' Assert that a value is a single finite positive number
 #'
 #' @param x Value to check.
@@ -224,6 +238,115 @@
     )
   }
   invisible(TRUE)
+}
+
+#' Assert that a truncation threshold keeps at least one singular value
+#'
+#' @noRd
+#' @keywords internal
+.check_eigthresh <- function(x) {
+  if (length(x) != 1L || !is.numeric(x) || !is.finite(x) || x <= 0 || x >= 1) {
+    .stop_input("`eigthresh` must be a single positive number less than 1.")
+  }
+  invisible(TRUE)
+}
+
+#' Assert that a user-supplied Marquardt lambda schedule is usable
+#'
+#' @noRd
+#' @keywords internal
+.check_lambda <- function(x) {
+  if (!is.numeric(x) || length(x) == 0L || !all(is.finite(x)) || any(x < 0)) {
+    .stop_input("`lambda` must hold non-negative numbers.")
+  }
+  invisible(TRUE)
+}
+
+#' Assert that every value is a whole number of at least one
+#'
+#' @noRd
+#' @keywords internal
+.is_count <- function(x) {
+  is.numeric(x) && length(x) > 0L && all(is.finite(x)) &&
+    all(x >= 1) && all(x == round(x))
+}
+
+#' Read a seed argument
+#'
+#' @returns The seed as an integer.
+#' @noRd
+#' @keywords internal
+.check_seed <- function(seed) {
+  if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) ||
+        seed != round(seed) || abs(seed) > .Machine$integer.max) {
+    stop("`seed` must be a single integer, or NULL.", call. = FALSE)
+  }
+  as.integer(seed)
+}
+
+#' Warn about arguments that no longer do anything
+#'
+#' @noRd
+#' @keywords internal
+.warn_inert_arguments <- function(parcov, use_approx) {
+  if (!is.null(parcov)) {
+    .Deprecated(msg = paste0(
+      "`parcov` is deprecated and changes nothing. The prior spread is that ",
+      "of `prior_ensemble`."
+    ))
+  }
+  if (!isTRUE(use_approx)) {
+    .Deprecated(msg = paste0(
+      "`use_approx` is deprecated and changes nothing. The update never had ",
+      "the correction that `use_approx = FALSE` asks for."
+    ))
+  }
+  invisible(TRUE)
+}
+
+#' Warn when the ensemble is small for the number of parameters
+#'
+#' Parameters that do not vary in the prior are not counted.
+#'
+#' @noRd
+#' @keywords internal
+.warn_small_ensemble <- function(par_mat) {
+  npar <- sum(.col_sd(par_mat) > 0)
+  nreal <- nrow(par_mat)
+  if (nreal < 10 * npar) {
+    .warn_class("pesto_small_ensemble_warning", sprintf(
+      paste0("%d realisations are few for %d parameter(s), so the posterior ",
+             "spread is likely to be too narrow. Use at least %d (10 per ",
+             "parameter). See \"Ensemble size\" in ?pesto_ies_callback."),
+      nreal, npar, 10L * npar
+    ))
+  }
+  invisible(TRUE)
+}
+
+#' Warn when a cheaper fidelity level is assimilated
+#'
+#' @noRd
+#' @keywords internal
+.warn_low_fidelity <- function(schedule, top_level) {
+  low <- sum(schedule < top_level)
+  if (low > 0L) {
+    .warn_class("pesto_low_fidelity_warning", sprintf(
+      paste0("%d of %d updates use a fidelity level below the highest. Any ",
+             "bias of that level stays in the posterior."),
+      low, length(schedule)
+    ))
+  }
+  invisible(TRUE)
+}
+
+#' Describe why no usable realisation came back
+#'
+#' @noRd
+#' @keywords internal
+.failure_note <- function(obs_mat) {
+  first <- attr(obs_mat, "first_failure")
+  if (is.null(first)) "" else paste(" First failure:", first)
 }
 
 #' Assert that every prior realisation is finite

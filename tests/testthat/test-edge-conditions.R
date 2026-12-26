@@ -106,8 +106,11 @@ test_that("G5.8d under-determined problems (npar > nreal) run and stay finite", 
   )
   prior <- matrix(stats::rnorm(nreal * npar), nreal, npar,
                   dimnames = list(NULL, paste0("p", seq_len(npar))))
-  fit <- pesto_ies_callback(function(theta) theta %*% t(G), prior, obs,
-                            obs_sd = 0.05, noptmax = 3L, verbose = FALSE)
+  expect_warning(
+    fit <- pesto_ies_callback(function(theta) theta %*% t(G), prior, obs,
+                              obs_sd = 0.05, noptmax = 3L, verbose = FALSE),
+    class = "pesto_small_ensemble_warning"
+  )
   est <- as.matrix(fit$par_ensemble[, -1L])
   expect_equal(dim(est), c(nreal, npar))
   expect_true(all(is.finite(est)))           # G5.3: no NA/Inf in the return

@@ -1,9 +1,12 @@
-# Register S7 method tables at package load. Without this, S7 methods
-# declared at the top level (e.g. print.pesto_ensemble_manifest in
-# R/manifest.R) are not installed into S3 dispatch when the package
-# loads, and `print(m)` falls back to the default S7 slot dumper.
+# The three hooks S7 documents in ?S7::S7_on_load. S7_on_build() stays at the
+# top level of the last file: it removes the copy of `print` that defining an
+# S7 method for it leaves in the namespace, which hides every S3 print method.
 .onLoad <- function(libname, pkgname) {
-  S7::methods_register()
+  S7::S7_on_load()
+}
+
+.onUnload <- function(libpath) {
+  S7::S7_on_unload()
 }
 
 .onAttach <- function(libname, pkgname) {
@@ -12,3 +15,5 @@
     "  Development release: all exports are experimental, and it is not on CRAN."
   )
 }
+
+S7::S7_on_build()
