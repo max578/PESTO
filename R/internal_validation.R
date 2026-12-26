@@ -315,7 +315,7 @@
   nreal <- nrow(par_mat)
   if (nreal < 10 * npar) {
     .warn_class("pesto_small_ensemble_warning", sprintf(
-      paste0("%d realisations are few for %d parameter(s), so the posterior ",
+      paste0("With %d realisations for %d parameters, the posterior ",
              "spread is likely to be too narrow. Use at least %d (10 per ",
              "parameter). See \"Ensemble size\" in ?pesto_ies_callback."),
       nreal, npar, 10L * npar

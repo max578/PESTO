@@ -66,8 +66,8 @@ posterior mean by 1 to 2 posterior standard deviations and made the spread
 up to 2.3 times too large. The \code{"soft"} taper shrinks real correlations at
 every ensemble size, so its error does not go away as the ensemble grows.
 
-\code{"correlation"} is the iterative-ensemble-smoother-native automatic
-localisation of Luo & Bhakta (2020): it needs no parameter or observation
+\code{"correlation"} is the automatic localisation of Luo & Bhakta (2020) for
+iterative ensemble smoothers: it needs no parameter or observation
 coordinates, estimating a noise floor from the ensemble itself and damping
 sample correlations that fall below it (see \code{\link[=correlation_localisation]{correlation_localisation()}}).
 It is the method for parameters that carry no spatial metric. \code{"distance"} is

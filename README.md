@@ -44,25 +44,25 @@ systems.
 
 | Feature | Description |
 |----|----|
-| **Ensemble smoother** | Iterative ensemble smoother with a C++ (RcppEigen) update, in one batch or window by window |
+| **Ensemble smoother** | Iterative ensemble smoother with a C++ (RcppEigen) update, using all observations at once or one time window at a time |
 | **In-process callback** | Couple any R forward model directly – no file-exchange overhead |
-| **APSIM coupling** | First-class `apsim_callback()` adapter drives `apsimx` ensembles in-process – PESTO’s flagship simulator partner |
-| **Adaptive SVD** | Automatic backend selection: randomised SVD, LAPACK, or Eigen BDCSVD |
+| **APSIM coupling** | `apsim_callback()` runs APSIM ensembles from R through the `apsimx` package |
 | **Surrogates (experimental)** | Gaussian-process and random-feature surrogates of a model. They do not yet save any model run |
-| **Inflation & localisation** | For problems with more parameters than realisations; harmful otherwise (see `?pesto_inflation`) |
+| **Inflation & localisation** | For problems with more parameters than realisations. Either can do harm otherwise (see `?pesto_inflation` and `?pesto_localisation`) |
 | **PEST++ wrappers** | Read and write `.pst` control files, and run installed PEST++ programs, including GLM estimation and sensitivity analysis |
-| **Publication-ready plots** | Convergence, ensemble distributions, identifiability, surrogate diagnostics |
+| **Plots** | Convergence, ensemble distributions, identifiability, surrogate diagnostics |
 
 ## What to expect
 
 - **Ensemble size.** Use at least 10 realisations per parameter. With
   fewer, the posterior spread is too narrow and PESTO warns. In linear
   tests with 20 parameters and 50 realisations, nominal 90% intervals
-  held the truth 75 to 82% of the time.
+  contained the true value 75 to 82% of the time.
 - **Accuracy.** On linear problems with a known posterior and a large
   ensemble, the posterior mean and covariance match the exact answer. In
-  the *APSIM case study* vignette PESTO recovers known parameters, and
-  on field data its result brackets the optimum found by `apsimx`.
+  the *APSIM case study* vignette, run with an earlier release, the 90%
+  intervals contain the known parameters. On field data they contain the
+  values found by the optimiser of `apsimx`.
 - **Number of model runs.** An ensemble smoother needs hundreds of runs.
   For a smooth model with few parameters where a single best fit is
   enough, a gradient method such as `pestpp-glm` or

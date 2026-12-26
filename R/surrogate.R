@@ -1,9 +1,8 @@
 #' Surrogate-Accelerated IES Iteration
 #'
 #' Computes one IES update from an ensemble in which a Gaussian process (GP)
-#' replaces some of the model outputs. Experimental.
-#'
-#' **It saves no model runs.** `obs_ensemble` must already hold the model output
+#' replaces some of the model outputs. Experimental, and **it does not yet save
+#' any model run**: `obs_ensemble` must already hold the model output
 #' of every realisation, and the function never calls a model. It reports how
 #' many of those runs the GP would have replaced. The GP is evaluated at its own
 #' training points, where it is always most certain, so this count is

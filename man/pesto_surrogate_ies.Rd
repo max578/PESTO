@@ -56,15 +56,14 @@ surrogate is not trained and no upgrade is computed.
 }
 \description{
 Computes one IES update from an ensemble in which a Gaussian process (GP)
-replaces some of the model outputs. Experimental.
-}
-\details{
-\strong{It saves no model runs.} \code{obs_ensemble} must already hold the model output
+replaces some of the model outputs. Experimental, and \strong{it does not yet save
+any model run}: \code{obs_ensemble} must already hold the model output
 of every realisation, and the function never calls a model. It reports how
 many of those runs the GP would have replaced. The GP is evaluated at its own
 training points, where it is always most certain, so this count is
 optimistic and can reach 100\%.
-
+}
+\details{
 \strong{Steps:}
 \enumerate{
 \item Train a GP on the parameter-observation pairs

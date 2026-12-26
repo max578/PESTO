@@ -1,6 +1,6 @@
 # PESTO 0.12.1
 
-This release corrects results that were wrong without saying so. Rerun an
+This release fixes faults that gave wrong results with no error or warning. Rerun an
 analysis if a point under *Results that change* applies to it.
 
 ## Results that change
@@ -17,7 +17,7 @@ analysis if a point under *Results that change* applies to it.
 * `pesto_ies_filter()` works with distance localisation over several windows. A
   single window that listed the observations in another order used the wrong
   distances.
-* `phi_tol` no longer takes a rise in phi for convergence.
+* With `phi_tol`, an increase in phi is no longer reported as convergence.
 * `plot_phi()` and `plot()` draw the mean phi of a fit. They averaged phi with
   the realisation number. `plot_identifiability()` no longer gives every
   parameter the value 1.
@@ -58,7 +58,8 @@ analysis if a point under *Results that change* applies to it.
 * `print()` shows the summary of a result again. PESTO now needs S7 1.0.0.
 * `apsim_callback()` no longer stops when the last realisation fails, and
   `pesto_sweep()` reads the file given as `par_ensemble`.
-* An abstention says why the model runs failed.
+* When too few model runs succeed to fit anything, the returned
+  `pesto_abstention` says why they failed.
 * `ensemble_solution_mda()` returns a zero update, not `NaN`, when the model
   outputs do not vary.
 * The help of `ensemble_solution()` gives the right sign: add the update when
@@ -67,7 +68,7 @@ analysis if a point under *Results that change* applies to it.
   harm. The surrogate help no longer claims to save model runs. The speed
   comparison with PEST and PEST++ is withdrawn, because it timed the start-up of
   R.
-* `inst/validation/` holds 24 numerical scenarios with independent answers.
+* `inst/validation/` holds 24 numerical tests against separately derived answers.
 * Attaching the package prints a message: this is a development release.
 * The compiled code builds without warnings against RcppEigen 0.5.0.1.
 

@@ -27,8 +27,8 @@
 #'
 #' It is meant for problems with more parameters than realisations. With 100
 #' parameters and 50 realisations, `alpha = 0.8` raised the coverage of nominal
-#' 90% intervals from 54 to 74%, still short of the 86% that 50 draws from the
-#' exact posterior give. No single `alpha` suits all problems.
+#' 90% intervals from 54 to 74%, still short of the 87% or so that 50 draws
+#' from the exact posterior give. No single `alpha` suits all problems.
 #'
 #' Four methods are offered. `"rtps"` is relaxation-to-prior-spread (Whitaker &
 #' Hamill 2012): each parameter's posterior anomalies are rescaled by
@@ -36,20 +36,16 @@
 #' and \eqn{\sigma^{a}} are the background (pre-update) and analysis
 #' (post-update) standard deviations. Being per-parameter, it re-inflates the
 #' directions that collapsed hardest.
-#' `"adaptive"` is a global, magnitude-targeting scheme: it measures the mean
+#' `"adaptive"` applies one factor to all parameters. It measures the mean
 #' spread-retention ratio \eqn{q = \mathrm{mean}_j(\sigma^{a}_j/\sigma^{b}_j)}
 #' and, when `q` falls below `retention_floor`, applies a single multiplicative
-#' factor \eqn{\min(\texttt{max\_factor}, \texttt{retention\_floor}/q)} to
-#' restore the lost variance magnitude. `"multiplicative"` applies a fixed
+#' factor \eqn{\min(\texttt{max\_factor}, \texttt{retention\_floor}/q)}. `"multiplicative"` applies a fixed
 #' `factor` every iteration. `"none"` disables inflation.
 #'
-#' The companion *diagnostic* is the spectral spread-ESS
-#' ([ensemble_spread_ess()]), recorded each iteration regardless of method: it
-#' reports the effective number of variance-carrying directions and is what
-#' detects directional collapse. Because that participation ratio is invariant
-#' to a global rescaling, a global (`"multiplicative"` / `"adaptive"`) inflation
-#' restores variance *magnitude* but not the spectral *shape*; `"rtps"` is the
-#' method that reshapes the spectrum.
+#' Each iteration also records [ensemble_spread_ess()], the effective number of
+#' directions in which the ensemble still varies. `"multiplicative"` and
+#' `"adaptive"` widen all directions equally, so they do not change it. `"rtps"`
+#' can.
 #'
 #' @param method Character. One of `"none"` (default), `"rtps"`, `"adaptive"`,
 #'   `"multiplicative"`.
@@ -176,8 +172,8 @@ print.pesto_inflation <- function(x, ...) {
 #' up to 2.3 times too large. The `"soft"` taper shrinks real correlations at
 #' every ensemble size, so its error does not go away as the ensemble grows.
 #'
-#' `"correlation"` is the iterative-ensemble-smoother-native automatic
-#' localisation of Luo & Bhakta (2020): it needs no parameter or observation
+#' `"correlation"` is the automatic localisation of Luo & Bhakta (2020) for
+#' iterative ensemble smoothers: it needs no parameter or observation
 #' coordinates, estimating a noise floor from the ensemble itself and damping
 #' sample correlations that fall below it (see [correlation_localisation()]).
 #' It is the method for parameters that carry no spatial metric. `"distance"` is

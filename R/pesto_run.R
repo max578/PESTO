@@ -601,25 +601,25 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' The posterior spread is reliable only when the ensemble is large for the
 #' number of parameters. In linear tests with a known posterior and 20
 #' parameters, 50 realisations gave intervals that were 16 to 20% too narrow:
-#' nominal 90% intervals held the truth 75 to 82% of the time, against 87% for
-#' 50 draws from the exact posterior. The shortfall was 3 percentage points at
-#' 10 realisations per parameter. Below that the call gives a warning of class
-#' `pesto_small_ensemble_warning`. With more parameters than realisations the
+#' nominal 90% intervals contained the true value 75 to 82% of the time, against
+#' about 87% for 50 draws from the exact posterior. With 10 realisations per
+#' parameter the coverage was 3 percentage points below that of exact draws.
+#' Below 10 the call gives a warning of class `pesto_small_ensemble_warning`. With more parameters than realisations the
 #' spread is not usable: 100 parameters and 50 realisations gave coverage
 #' between 14 and 57%.
 #'
 #' @section Multi-fidelity:
 #' When `forward_model` is a [pesto_multifidelity_model()], `fidelity_schedule`
-#' selects which fidelity level each iteration evaluates -- a recycled / padded
-#' integer vector, one entry per iteration (default: the highest fidelity every
-#' iteration, i.e. exactly the single-fidelity behaviour).
+#' gives the level each iteration evaluates. The last entry is repeated when
+#' there are fewer entries than iterations. By default every iteration uses the
+#' highest level.
 #'
 #' Mixing levels is experimental. Each iteration assimilates a share of the
 #' data, so the bias of a cheap level stays in the posterior even when the last
 #' iteration uses the highest level, and the spread does not show it. A
 #' schedule that uses a lower level gives a warning of class
-#' `pesto_low_fidelity_warning`. Only the simulated observations returned in
-#' `obs_ensemble` are always recomputed at the highest level.
+#' `pesto_low_fidelity_warning`. The returned `obs_ensemble` is always computed
+#' at the highest level.
 #'
 #' @section Observation names:
 #' When `obs` and the columns of the model output carry the same names, they
