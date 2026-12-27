@@ -42,7 +42,8 @@ ensemble_solution_adaptive(
 
 - obs_resid:
 
-  Matrix (nobs x nreal). Observation residuals.
+  Matrix (nobs x nreal). Observation residuals, simulated minus observed
+  (`sim - obs`).
 
 - par_resid:
 
@@ -74,7 +75,7 @@ ensemble_solution_adaptive(
 
 - use_prior_scaling:
 
-  Logical. Scale by prior covariance.
+  Logical. Deprecated: `TRUE` gives a warning and changes nothing.
 
 - iter:
 
@@ -94,7 +95,9 @@ ensemble_solution_adaptive(
 
 ## Value
 
-A list with upgrade matrix and performance diagnostics.
+A list with the `upgrade` matrix (nreal x npar) and performance
+diagnostics. Add the upgrade to the ensemble, as for
+[`ensemble_solution()`](https://max578.github.io/PESTO/reference/ensemble_solution.md).
 
 ## Examples
 

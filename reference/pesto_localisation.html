@@ -17,7 +17,7 @@ default method = &quot;none&quot; leaves the standard SVD update untouched."><me
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -120,13 +120,24 @@ required for <code>method = "distance"</code>.</p></dd>
     <p>An object of class <code>"pesto_localisation"</code>.</p>
     </div>
     <div class="section level2">
-    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p><code>"correlation"</code> is the iterative-ensemble-smoother-native automatic
-localisation of Luo &amp; Bhakta (2020): it needs no parameter or observation
+    <h2 id="when-to-use-it">When to use it<a class="anchor" aria-label="anchor" href="#when-to-use-it"></a></h2>
+
+
+<p>Localisation is meant for problems with more parameters than realisations, or
+with a real distance between parameters and observations. With 100 parameters
+and 50 realisations in a linear test, <code>"correlation"</code> raised the coverage of
+nominal 90% intervals from 54 to 74%.</p>
+<p>With fewer parameters than realisations, <code>"correlation"</code> can cut correlations
+that are weak but real. With 20 parameters and 50 realisations it moved the
+posterior mean by 1 to 2 posterior standard deviations and made the spread
+up to 2.3 times too large. The <code>"soft"</code> taper shrinks real correlations at
+every ensemble size, so its error does not go away as the ensemble grows.</p>
+<p><code>"correlation"</code> is the automatic localisation of Luo &amp; Bhakta (2020) for
+iterative ensemble smoothers: it needs no parameter or observation
 coordinates, estimating a noise floor from the ensemble itself and damping
 sample correlations that fall below it (see <code><a href="correlation_localisation.html">correlation_localisation()</a></code>).
-This is the recommended default for parameter-estimation problems whose
-parameters carry no spatial metric. <code>"distance"</code> is classical
+It is the method for parameters that carry no spatial metric. <code>"distance"</code> is
+classical
 distance-based localisation: a Gaspari-Cohn taper (<code><a href="gaspari_cohn.html">gaspari_cohn()</a></code>) of a
 parameter-to-observation distance matrix, for problems where such a metric
 exists — supply either <code>distances</code> directly or <code>par_coords</code> + <code>obs_coords</code>
@@ -147,35 +158,9 @@ Engineering</em>, 184, 106559.</p>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">loc</span> <span class="op">&lt;-</span> <span class="fu">pesto_localisation</span><span class="op">(</span><span class="st">"correlation"</span>, taper <span class="op">=</span> <span class="st">"soft"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">loc</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $method</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "correlation"</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $taper</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "soft"</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $threshold</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $n_shuffle</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $quantile</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.95</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $distances</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $par_coords</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $obs_coords</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $radius</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> NULL</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"class")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "pesto_localisation"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;pesto_localisation&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   method: correlation </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   taper: soft  (automatic floor)</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

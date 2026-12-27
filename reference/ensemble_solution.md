@@ -37,11 +37,7 @@ ensemble_solution(
 - obs_resid:
 
   Matrix (nobs x nreal). Observation residuals, simulated minus observed
-  (sim - obs). This sign convention is required so that the leading
-  negative in the GLM update (\\\Delta\theta = -\Delta\theta' V s (s^2 +
-  \lambda I)^{-1} U^T r\\) yields a descent step on \\\Phi =
-  \\W(g(\theta) - d^{obs})\\^2\\. Passing (obs - sim) inverts the
-  gradient and causes phi to diverge.
+  (`sim - obs`).
 
 - par_resid:
 
@@ -73,7 +69,7 @@ ensemble_solution(
 
 - use_prior_scaling:
 
-  Logical. Scale by prior covariance.
+  Logical. Deprecated: `TRUE` gives a warning and changes nothing.
 
 - iter:
 
@@ -85,12 +81,10 @@ ensemble_solution(
 
 ## Value
 
-Matrix (nreal x npar). Parameter upgrade vectors (one row per
-realisation). The returned matrix is the *negative-direction* step from
-the Chen-Oliver 2013 GLM update formula. To advance the ensemble, apply
-by subtraction: `par_new = par_old - upgrade`. The R-side driver
-[`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md)
-handles this convention internally.
+Matrix (nreal x npar). Parameter upgrade vectors, one row per
+realisation. Add them to the ensemble: `par_new = par_old + upgrade`.
+With residuals of the opposite sign (`obs - sim`), subtract them
+instead.
 
 ## Details
 

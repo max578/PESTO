@@ -36,8 +36,8 @@ is the inversion: an iterative ensemble smoother after Chen and Oliver
 (2013) that starts from a prior ensemble, calls the forward model in
 process, and returns a posterior ensemble rather than a point estimate.
 [`as_manifest()`](https://max578.github.io/PESTO/html/as_manifest.md)
-wraps the finished run as a hash-verified `pesto_ensemble_manifest`, the
-object PESTO owns as the orchestra’s C2 manifest contract.
+wraps the finished run as a hash-verified `pesto_ensemble_manifest`,
+PESTO’s own format for storing and sharing a result.
 
 Beneath those sit the pieces you can reach for directly:
 [`ensemble_solution()`](https://max578.github.io/PESTO/html/ensemble_solution.md),
@@ -56,7 +56,7 @@ travels to the wider PEST toolchain.
 PESTO (Parameter ESTimation Optimised) brings the algorithms of PEST
 (Doherty 2015) and its C++ successor PEST++ (White et al. 2020) natively
 into R, and extends them with the typed forward-model contract used
-above, an in-process simulator callback, multi-fidelity acceleration,
+above, an in-process simulator callback, and experimental multi-fidelity
 and surrogate methods. Its flagship simulator partner is APSIM, coupled
 through
 [`apsim_callback()`](https://max578.github.io/PESTO/html/apsim_callback.md)
@@ -146,6 +146,9 @@ fit <- pesto_ies_callback(
   seed           = 20260902L,
   verbose        = FALSE
 )
+#> Warning: 2 of 120 realisations missed at least one update because their model
+#> run failed. They stay in the returned ensemble but are not posterior draws, and
+#> they distort its spread. Leave out the rows listed in `$missed_update`.
 
 tab_post <- as.matrix(fit$par_ensemble[, -1L])
 round(colMeans(tab_post), 3)
@@ -387,7 +390,7 @@ elapsed_ms <- 1000 * system.time(
   } # ends i1, over the timing repetitions
 )[["elapsed"]] / s1_rep
 round(elapsed_ms, 3)
-#> [1] 0.09
+#> [1] 0.11
 ```
 
 **The decomposition backend.** The update needs a singular value
@@ -408,9 +411,9 @@ res_svd <- adaptive_svd(mat_a, k = 20L, method = "auto")
 res_svd$method_used
 #> [1] "rsvd (Halko-Martinsson-Tropp)"
 round(res_svd$time_ms, 1)
-#> [1] 6.8
+#> [1] 8.7
 round(res_svd$d[seq_len(5L)], 2)
-#> [1] 51.93 50.87 50.19 49.83 49.68
+#> [1] 52.23 51.33 50.47 50.02 49.74
 ```
 
 [`ensemble_solution_adaptive()`](https://max578.github.io/PESTO/reference/ensemble_solution_adaptive.md)
@@ -549,7 +552,7 @@ is available when it should abort the run instead.
 recommends 180 realisations against the 120 used here, because the
 coefficient of variation of the final misfit is 0.78: a few realisations
 still fit markedly better than the rest, and more of them would even
-that out. One update of the C++ kernel costs 0.09 milliseconds on this
+that out. One update of the C++ kernel costs 0.11 milliseconds on this
 problem, with the decomposition backend chosen automatically as rsvd
 (Halko-Martinsson-Tropp); both sit far below the cost of a real forward
 model, which is the regime the whole design assumes.
@@ -640,15 +643,15 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.0.9000
+#> [1] PESTO_0.12.1
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.52         
-#>  [4] rlang_1.3.0         xfun_0.63           otel_0.3.0         
-#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.0.0     
+#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         
+#>  [4] rlang_1.3.0         xfun_0.64           otel_0.3.0         
+#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.1.0     
 #> [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         
 #> [13] htmltools_0.5.9     ragg_1.6.0          sass_0.5.0         
-#> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         
+#> [16] scales_1.4.0        rmarkdown_2.33      grid_4.6.2         
 #> [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      
 #> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     
 #> [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         

@@ -31,9 +31,13 @@ apsim_callback(
 - param_map:
 
   Named list. Names are the parameter columns expected in `theta`;
-  values are character node paths understood by the appropriate
-  `apsimx::edit_*` function (e.g. `"Manager.SowingRule.Rule.Population"`
-  for Next Gen).
+  values are character node paths. For Next Gen a path starts at the
+  root of the file and names every node on the way, for example
+  `".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"`.
+  [`apsimx::inspect_apsimx()`](https://rdrr.io/pkg/apsimx/man/inspect_apsimx.html)
+  shows the nodes of a file. A path that does not lead to an existing
+  value stops the call with an error of class `pesto_input_error`. Paths
+  are not checked for `.apsim` files, or when you supply `param_writer`.
 
 - output_extractor:
 
@@ -146,16 +150,15 @@ if (FALSE) { # \dontrun{
 fm <- apsim_callback(
   template  = "wheat_wagga.apsimx",
   param_map = list(
-    RUE       = "Wheat.Leaf.Photosynthesis.RUE.FixedValue",
-    CN2       = "Soil.SoilWater.CN2Bare"
+    CN2 = ".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"
   ),
   output_extractor = function(sim) {
     # sim is a data.frame; extract end-of-season yield trajectory
     as.numeric(sim$Wheat.Grain.Total.Wt)
   }
 )
-prior <- matrix(c(runif(40, 1.0, 2.0), runif(40, 60, 90)),
-                ncol = 2, dimnames = list(NULL, c("RUE", "CN2")))
+prior <- matrix(runif(40, 60, 90), ncol = 1,
+                dimnames = list(NULL, "CN2"))
 fit <- pesto_ies_callback(
   forward_model  = fm,
   prior_ensemble = prior,

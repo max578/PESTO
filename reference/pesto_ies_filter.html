@@ -19,7 +19,7 @@ window and is available after each."><meta property="og:image" content="https://
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -101,7 +101,8 @@ columns of that output. A bare function is auto-wrapped via
 
 <dt id="arg-obs">obs<a class="anchor" aria-label="anchor" href="#arg-obs"></a></dt>
 <dd><p>Named numeric vector of length <code>nobs</code>. The full set of
-target observations; <code>windows</code> indexes into it.</p></dd>
+target observations; <code>windows</code> indexes into it. Missing or infinite
+values are refused.</p></dd>
 
 
 <dt id="arg-obs-sd">obs_sd<a class="anchor" aria-label="anchor" href="#arg-obs-sd"></a></dt>
@@ -138,35 +139,38 @@ level for a <code><a href="pesto_multifidelity_model.html">pesto_multifidelity_m
 
 
 <dt id="arg-parcov">parcov<a class="anchor" aria-label="anchor" href="#arg-parcov"></a></dt>
-<dd><p>Numeric vector of length <code>npar</code>, the diagonal of the
-prior parameter covariance. Defaults to the prior ensemble's
-column-wise variance (non-positive entries replaced with <code>1</code>).</p></dd>
+<dd><p>Deprecated: it changes nothing and gives a warning. The prior
+spread is that of <code>prior_ensemble</code>.</p></dd>
 
 
 <dt id="arg-eigthresh">eigthresh<a class="anchor" aria-label="anchor" href="#arg-eigthresh"></a></dt>
-<dd><p>Numeric. SVD eigenvalue truncation (default <code>1e-6</code>).</p></dd>
+<dd><p>Numeric. Singular values below this fraction of the largest
+are dropped (default <code>1e-6</code>). Must be less than 1.</p></dd>
 
 
 <dt id="arg-use-approx">use_approx<a class="anchor" aria-label="anchor" href="#arg-use-approx"></a></dt>
-<dd><p>Logical. If <code>TRUE</code> (default) skip the prior-scaling
-correction, matching the <code>pestpp-ies</code> default.</p></dd>
+<dd><p>Deprecated: <code>FALSE</code> changes nothing and gives a warning.</p></dd>
 
 
 <dt id="arg-inflation">inflation<a class="anchor" aria-label="anchor" href="#arg-inflation"></a></dt>
-<dd><p>A <code><a href="pesto_inflation.html">pesto_inflation()</a></code> specification, or <code>NULL</code> (default).
-Applied within each window's inner update to counteract ensemble
-under-dispersion. See <code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code>.</p></dd>
+<dd><p>A <code><a href="pesto_inflation.html">pesto_inflation()</a></code> specification, or <code>NULL</code> (default),
+applied within each window's inner update. Read <em>When to use it</em> in
+<code><a href="pesto_inflation.html">pesto_inflation()</a></code> first.</p></dd>
 
 
 <dt id="arg-localisation">localisation<a class="anchor" aria-label="anchor" href="#arg-localisation"></a></dt>
 <dd><p>A <code><a href="pesto_localisation.html">pesto_localisation()</a></code> specification, or <code>NULL</code>
-(default). Tapers the per-window Kalman gain to suppress spurious
-finite-sample correlations. See <code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code>.</p></dd>
+(default), applied to the gain of each window. See
+<code><a href="pesto_localisation.html">pesto_localisation()</a></code> for when it helps. For
+<code>method = "distance"</code>, give the distances (or <code>obs_coords</code>) for all of
+<code>obs</code>; each window uses the columns of its own observations.</p></dd>
 
 
 <dt id="arg-on-failure">on_failure<a class="anchor" aria-label="anchor" href="#arg-on-failure"></a></dt>
 <dd><p>Character. <code>"na"</code> (default) tolerates failed
-realisations; <code>"stop"</code> aborts on any failure.</p></dd>
+realisations, lists them in <code>missed_update</code> and warns; <code>"stop"</code> aborts
+on any failure. A run fails when any of its outputs is missing or
+infinite.</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
@@ -223,7 +227,11 @@ failure count.</p></dd>
 
 <dt>n_failures</dt>
 <dd><p>Total number of realisation-level evaluations that
-returned NA, as in <code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code>.</p></dd>
+failed, as in <code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code>.</p></dd>
+
+<dt>missed_update</dt>
+<dd><p>Indices of the realisations that missed at least
+one update, as in <code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code>.</p></dd>
 
 <dt>fidelity</dt>
 <dd><p>Multi-fidelity provenance (or <code>NULL</code>), as in
@@ -245,9 +253,17 @@ rows are the <em>last window's</em> observation block.</p></dd>
 prior mean and assimilates every observation together. Here each window
 forms residuals against the <em>current</em> (carried-forward) ensemble mean
 and assimilates only its own block, so information accrues sequentially.
-With the default <code>use_approx = TRUE</code> the carried-forward ensemble itself
-encodes the background covariance, so the sequential behaviour comes
-from propagating the ensemble, not from an explicit prior term.</p>
+The carried-forward ensemble itself encodes the background covariance, so
+the sequential behaviour comes from propagating the ensemble, not from an
+explicit prior term.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="ensemble-size">Ensemble size<a class="anchor" aria-label="anchor" href="#ensemble-size"></a></h2>
+
+
+<p>The spread is reliable only when the ensemble is large for the number of
+parameters. Below 10 realisations per parameter the call gives a warning of
+class <code>pesto_small_ensemble_warning</code>; see <code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="multi-fidelity">Multi-fidelity<a class="anchor" aria-label="anchor" href="#multi-fidelity"></a></h2>
@@ -255,8 +271,28 @@ from propagating the ensemble, not from an explicit prior term.</p>
 
 <p>When <code>forward_model</code> is a <code><a href="pesto_multifidelity_model.html">pesto_multifidelity_model()</a></code>, <code>fidelity_schedule</code>
 selects the fidelity level evaluated at each <em>window</em> (recycled / padded
-to the number of windows; default: highest fidelity throughout). The
-final ensemble refresh always uses the highest fidelity.</p>
+to the number of windows; default: highest fidelity throughout). Mixing
+levels is experimental: the bias of a cheap level stays in the posterior, and
+a schedule that uses one gives a warning of class
+<code>pesto_low_fidelity_warning</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="observation-names">Observation names<a class="anchor" aria-label="anchor" href="#observation-names"></a></h2>
+
+
+<p>When <code>obs</code> and the columns of the model output carry the same names, they
+are matched by name, whatever their order. When both are named and the names
+differ, they are matched by position, with a warning of class
+<code>pesto_obs_names_warning</code>. A named <code>obs_sd</code> follows the same rule.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="refused-inputs">Refused inputs<a class="anchor" aria-label="anchor" href="#refused-inputs"></a></h2>
+
+
+<p>A <code>prior_ensemble</code> with fewer than two realisations or with values that are
+not finite, an <code>obs</code> with missing or infinite values, an <code>obs_sd</code> that is not
+positive or has the wrong length, and invalid <code>windows</code> stop the call with an error of class <code>pesto_input_error</code>,
+which <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch()</a></code> can handle by name.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

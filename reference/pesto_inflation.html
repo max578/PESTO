@@ -17,7 +17,7 @@ update byte-identical to the un-inflated smoother."><meta property="og:image" co
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -100,26 +100,33 @@ inflation factor for <code>"rtps"</code> and <code>"adaptive"</code> (default 5)
     <p>An object of class <code>"pesto_inflation"</code>.</p>
     </div>
     <div class="section level2">
-    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Four methods are offered. <code>"rtps"</code> is relaxation-to-prior-spread (Whitaker &amp;
+    <h2 id="when-to-use-it">When to use it<a class="anchor" aria-label="anchor" href="#when-to-use-it"></a></h2>
+
+
+<p>Leave inflation off unless you can check the spread against a known answer.
+With fewer parameters than realisations it does harm. In linear tests with a
+known posterior, 50 realisations and 5 or 20 parameters, <code>"rtps"</code> with
+<code>alpha</code> between 0.5 and 0.8 made the posterior standard deviation 1.8 to 6
+times too large. More realisations correct the spread, inflation does not.</p>
+<p>It is meant for problems with more parameters than realisations. With 100
+parameters and 50 realisations, <code>alpha = 0.8</code> raised the coverage of nominal
+90% intervals from 54 to 74%, still short of the 87% or so that 50 draws
+from the exact posterior give. No single <code>alpha</code> suits all problems.</p>
+<p>Four methods are offered. <code>"rtps"</code> is relaxation-to-prior-spread (Whitaker &amp;
 Hamill 2012): each parameter's posterior anomalies are rescaled by
 \(\alpha(\sigma^{b} - \sigma^{a})/\sigma^{a} + 1\), where \(\sigma^{b}\)
 and \(\sigma^{a}\) are the background (pre-update) and analysis
 (post-update) standard deviations. Being per-parameter, it re-inflates the
-directions that collapsed hardest, so it is the spectrally-aware workhorse.
-<code>"adaptive"</code> is a global, magnitude-targeting scheme: it measures the mean
+directions that collapsed hardest.
+<code>"adaptive"</code> applies one factor to all parameters. It measures the mean
 spread-retention ratio \(q = \mathrm{mean}_j(\sigma^{a}_j/\sigma^{b}_j)\)
 and, when <code>q</code> falls below <code>retention_floor</code>, applies a single multiplicative
-factor \(\min(\texttt{max\_factor}, \texttt{retention\_floor}/q)\) to
-restore the lost variance magnitude. <code>"multiplicative"</code> applies a fixed
+factor \(\min(\texttt{max\_factor}, \texttt{retention\_floor}/q)\). <code>"multiplicative"</code> applies a fixed
 <code>factor</code> every iteration. <code>"none"</code> disables inflation.</p>
-<p>The companion <em>diagnostic</em> is the spectral spread-ESS
-(<code><a href="ensemble_spread_ess.html">ensemble_spread_ess()</a></code>), recorded each iteration regardless of method: it
-reports the effective number of variance-carrying directions and is what
-detects directional collapse. Because that participation ratio is invariant
-to a global rescaling, a global (<code>"multiplicative"</code> / <code>"adaptive"</code>) inflation
-restores variance <em>magnitude</em> but not the spectral <em>shape</em>; <code>"rtps"</code> is the
-method that reshapes the spectrum. The two compose well.</p>
+<p>Each iteration also records <code><a href="ensemble_spread_ess.html">ensemble_spread_ess()</a></code>, the effective number of
+directions in which the ensemble still varies. <code>"multiplicative"</code> and
+<code>"adaptive"</code> widen all directions equally, so they do not change it. <code>"rtps"</code>
+can.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
@@ -137,23 +144,9 @@ system errors in ensemble data assimilation. <em>Monthly Weather Review</em>,
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">inf</span> <span class="op">&lt;-</span> <span class="fu">pesto_inflation</span><span class="op">(</span><span class="st">"rtps"</span>, alpha <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">inf</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $method</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "rtps"</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $alpha</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.5</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $factor</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $retention_floor</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.5</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $max_factor</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 5</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"class")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "pesto_inflation"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;pesto_inflation&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   method: rtps </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   alpha: 0.5 (max_factor 5)</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

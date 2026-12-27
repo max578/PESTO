@@ -37,6 +37,10 @@ A list with components U (m x k), d (k), V (n x k).
 
 Complexity: O(mn*k) vs O(mn*min(m,n)) for full SVD.
 
+The projections are drawn with R's random number generator, so call
+[`set.seed()`](https://rdrr.io/r/base/Random.html) first for a
+reproducible result.
+
 ## References
 
 Halko, N., Martinsson, P.G., & Tropp, J.A. (2011). Finding structure

@@ -30,6 +30,7 @@ columns. The first column `real_name` contains realisation names.
 ## Examples
 
 ``` r
+set.seed(1L)
 ens <- data.table::data.table(
   real_name = sprintf("real_%02d", 1:10),
   k1 = rnorm(10, mean = 1.0, sd = 0.2),

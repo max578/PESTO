@@ -45,6 +45,7 @@ A ggplot2 object.
 ## Examples
 
 ``` r
+set.seed(1L)
 posterior <- data.table::data.table(
   real_name = sprintf("real_%02d", 1:50),
   k1 = rnorm(50, 1.0, 0.15),

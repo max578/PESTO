@@ -23,7 +23,8 @@ pesto_sweep(
 
 - par_ensemble:
 
-  data.table or path. Parameter ensemble.
+  data.frame, or path to a CSV file. Parameter ensemble. It is written
+  or copied to `sweep_in.csv` in `working_dir`.
 
 - exe:
 
@@ -39,7 +40,9 @@ pesto_sweep(
 
 ## Value
 
-A list containing observation outputs for each realisation.
+A list whose `results` holds the outputs of each realisation. A failed
+run is an error of class `pesto_pestpp_error`, as in
+[`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md).
 
 ## Examples
 
@@ -64,8 +67,10 @@ if (nzchar(Sys.which("pestpp-swp"))) {
     k1 = c(0.8, 1.0, 1.2),
     k2 = c(0.4, 0.5, 0.6)
   )
-  res <- pesto_sweep(tf, par_ensemble = par_ens, verbose = FALSE)
-  res$exit_code
+  tryCatch(
+    pesto_sweep(tf, par_ensemble = par_ens, verbose = FALSE),
+    pesto_pestpp_error = function(e) e$exit_code
+  )
 }
 # }
 ```

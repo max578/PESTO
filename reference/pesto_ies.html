@@ -11,7 +11,7 @@ and uncertainty quantification."><meta property="og:image" content="https://max5
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,9 +51,9 @@ and uncertainty quantification.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">pesto_ies</span><span class="op">(</span></span>
 <span>  <span class="va">pst_file</span>,</span>
 <span>  exe <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  num_reals <span class="op">=</span> <span class="fl">50</span>,</span>
+<span>  num_reals <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  noptmax <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  lambda_scale_fac <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.5</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>  lambda_scale_fac <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  ies_par_en <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  extra_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  working_dir <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -77,8 +77,9 @@ you supply.</p></dd>
 
 
 <dt id="arg-num-reals">num_reals<a class="anchor" aria-label="anchor" href="#arg-num-reals"></a></dt>
-<dd><p>Integer. Number of ensemble realisations (overrides
-the value in the .pst file).</p></dd>
+<dd><p>Integer or <code>NULL</code>. Number of ensemble realisations, written
+to the control file as <code>ies_num_reals</code>. <code>NULL</code> (the default) leaves the
+control file's own value alone; PEST++ uses 50 when the file has none.</p></dd>
 
 
 <dt id="arg-noptmax">noptmax<a class="anchor" aria-label="anchor" href="#arg-noptmax"></a></dt>
@@ -88,7 +89,9 @@ field 1 of line 7 of the control file's <code>* control data</code> section. <co
 
 
 <dt id="arg-lambda-scale-fac">lambda_scale_fac<a class="anchor" aria-label="anchor" href="#arg-lambda-scale-fac"></a></dt>
-<dd><p>Numeric vector. Lambda scaling factors.</p></dd>
+<dd><p>Numeric vector or <code>NULL</code>. Lambda multipliers,
+written to the control file as <code>ies_lambda_mults</code>. <code>NULL</code> (the default)
+leaves the control file's own value, or the PEST++ default, alone.</p></dd>
 
 
 <dt id="arg-ies-par-en">ies_par_en<a class="anchor" aria-label="anchor" href="#arg-ies-par-en"></a></dt>
@@ -117,10 +120,12 @@ Defaults to the directory containing the .pst file.</p></dd>
 <dd><p>data.table of objective function values per iteration</p></dd>
 
 <dt>par_ensemble</dt>
-<dd><p>Final parameter ensemble (data.table)</p></dd>
+<dd><p>Parameter ensemble of the last iteration
+(data.table)</p></dd>
 
 <dt>obs_ensemble</dt>
-<dd><p>Final observation ensemble (data.table)</p></dd>
+<dd><p>Observation ensemble of the last iteration
+(data.table)</p></dd>
 
 <dt>exit_code</dt>
 <dd><p>Integer exit code from pestpp-ies</p></dd>
@@ -130,6 +135,26 @@ Defaults to the directory containing the .pst file.</p></dd>
 
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="failed-runs-and-old-files">Failed runs and old files<a class="anchor" aria-label="anchor" href="#failed-runs-and-old-files"></a></h2>
+
+
+<p>When pestpp-ies exits with a non-zero code, the call stops with an error of
+class <code>pesto_pestpp_error</code>, whose <code>exit_code</code> field holds the code. Results
+are read only from files that this run wrote or rewrote. Output of an
+earlier run in the same directory is left in place and never returned.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="observation-noise">Observation noise<a class="anchor" aria-label="anchor" href="#observation-noise"></a></h2>
+
+
+<p>From version 5.2.10, pestpp-ies assimilates the observations without noise
+unless the control file says otherwise. The resulting ensemble is too narrow
+to be read as uncertainty. PESTO keeps that PEST++ default and gives a
+warning of class <code>pesto_no_noise_warning</code> when it applies. Set
+<code>extra_args = list(ies_no_noise = "false")</code> to use observation noise, or
+<code>"true"</code> to run without it and without the warning.</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
@@ -148,8 +173,11 @@ Defaults to the directory containing the .pst file.</p></dd>
 <span class="r-in"><span>  <span class="va">tf</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".pst"</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">tf</span><span class="op">)</span>, add <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="write_pst.html">write_pst</a></span><span class="op">(</span><span class="va">pst</span>, <span class="va">tf</span><span class="op">)</span></span></span>
-<span class="r-in"><span>  <span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">pesto_ies</span><span class="op">(</span><span class="va">tf</span>, num_reals <span class="op">=</span> <span class="fl">3</span>, noptmax <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
-<span class="r-in"><span>  <span class="va">res</span><span class="op">$</span><span class="va">exit_code</span></span></span>
+<span class="r-in"><span>  <span class="co"># "echo run" writes no model output, so PEST++ fails and says so.</span></span></span>
+<span class="r-in"><span>  <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="fu">pesto_ies</span><span class="op">(</span><span class="va">tf</span>, num_reals <span class="op">=</span> <span class="fl">3</span>, noptmax <span class="op">=</span> <span class="fl">1</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    pesto_pestpp_error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span><span class="op">$</span><span class="va">exit_code</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 </code></pre></div>

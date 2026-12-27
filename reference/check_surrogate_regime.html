@@ -17,7 +17,7 @@ caller can decide whether to fall back to pure IES."><meta property="og:image" c
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -92,10 +92,8 @@ Called for the warning side-effect.</p>
 <code><a href="../articles/surrogate-ies.html">vignette("surrogate-ies", package = "PESTO")</a></code>. Below that floor the
 GP posterior variance typically stays above the uncertainty-driven
 switching threshold and surrogate savings collapse to near zero.</p>
-<p>This is exposed as a stand-alone helper so users can call it
-explicitly before scheduling an expensive ensemble. It is <strong>not</strong>
-invoked automatically by <code><a href="pesto_surrogate_ies.html">pesto_surrogate_ies()</a></code> in the current
-release; that wiring is tracked as a v0.2 enhancement candidate.</p>
+<p><code><a href="pesto_surrogate_ies.html">pesto_surrogate_ies()</a></code> makes the same check and returns a
+<code><a href="pesto_abstention.html">pesto_abstention()</a></code> when it fails.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

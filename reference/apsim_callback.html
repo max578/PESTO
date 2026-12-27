@@ -13,7 +13,7 @@ Year-1 §D4 of the UQ ag-stack roadmap (uq_ag_stack_roadmap_v0.md)."><meta prope
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,9 +74,13 @@ into <code>workdir</code>; the template itself is never modified.</p></dd>
 
 <dt id="arg-param-map">param_map<a class="anchor" aria-label="anchor" href="#arg-param-map"></a></dt>
 <dd><p>Named list. Names are the parameter columns expected
-in <code>theta</code>; values are character node paths understood by the
-appropriate <code>apsimx::edit_*</code> function (e.g.
-<code>"Manager.SowingRule.Rule.Population"</code> for Next Gen).</p></dd>
+in <code>theta</code>; values are character node paths. For Next Gen a path starts at
+the root of the file and names every node on the way, for example
+<code>".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"</code>.
+<code><a href="https://rdrr.io/pkg/apsimx/man/inspect_apsimx.html" class="external-link">apsimx::inspect_apsimx()</a></code> shows the nodes of a file. A path that does not
+lead to an existing value stops the call with an error of class
+<code>pesto_input_error</code>. Paths are not checked for <code>.apsim</code> files, or when you
+supply <code>param_writer</code>.</p></dd>
 
 
 <dt id="arg-output-extractor">output_extractor<a class="anchor" aria-label="anchor" href="#arg-output-extractor"></a></dt>
@@ -179,16 +183,15 @@ for the classic <code>.pst</code>-file path.</p></div>
 <span class="r-in"><span><span class="va">fm</span> <span class="op">&lt;-</span> <span class="fu">apsim_callback</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  template  <span class="op">=</span> <span class="st">"wheat_wagga.apsimx"</span>,</span></span>
 <span class="r-in"><span>  param_map <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span></span>
-<span class="r-in"><span>    RUE       <span class="op">=</span> <span class="st">"Wheat.Leaf.Photosynthesis.RUE.FixedValue"</span>,</span></span>
-<span class="r-in"><span>    CN2       <span class="op">=</span> <span class="st">"Soil.SoilWater.CN2Bare"</span></span></span>
+<span class="r-in"><span>    CN2 <span class="op">=</span> <span class="st">".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span>,</span></span>
 <span class="r-in"><span>  output_extractor <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">sim</span><span class="op">)</span> <span class="op">{</span></span></span>
 <span class="r-in"><span>    <span class="co"># sim is a data.frame; extract end-of-season yield trajectory</span></span></span>
 <span class="r-in"><span>    <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">sim</span><span class="op">$</span><span class="va">Wheat.Grain.Total.Wt</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="op">}</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">prior</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">1.0</span>, <span class="fl">2.0</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">60</span>, <span class="fl">90</span><span class="op">)</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>                ncol <span class="op">=</span> <span class="fl">2</span>, dimnames <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="cn">NULL</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"RUE"</span>, <span class="st">"CN2"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">prior</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">60</span>, <span class="fl">90</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">1</span>,</span></span>
+<span class="r-in"><span>                dimnames <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="cn">NULL</span>, <span class="st">"CN2"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="pesto_ies_callback.html">pesto_ies_callback</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  forward_model  <span class="op">=</span> <span class="va">fm</span>,</span></span>
 <span class="r-in"><span>  prior_ensemble <span class="op">=</span> <span class="va">prior</span>,</span></span>

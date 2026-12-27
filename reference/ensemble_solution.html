@@ -11,7 +11,7 @@ This is the computational hotspot of the iterative ensemble smoother."><meta pro
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -78,12 +78,8 @@ This is the computational hotspot of the iterative ensemble smoother.</p>
 
 
 <dt id="arg-obs-resid">obs_resid<a class="anchor" aria-label="anchor" href="#arg-obs-resid"></a></dt>
-<dd><p>Matrix (nobs x nreal). Observation residuals,
-simulated minus observed (sim - obs). This sign convention is required so
-that the leading negative in the GLM update
-(\(\Delta\theta = -\Delta\theta' V s (s^2 + \lambda I)^{-1} U^T r\))
-yields a descent step on \(\Phi = \|W(g(\theta) - d^{obs})\|^2\).
-Passing (obs - sim) inverts the gradient and causes phi to diverge.</p></dd>
+<dd><p>Matrix (nobs x nreal). Observation residuals, simulated
+minus observed (<code>sim - obs</code>).</p></dd>
 
 
 <dt id="arg-par-resid">par_resid<a class="anchor" aria-label="anchor" href="#arg-par-resid"></a></dt>
@@ -115,7 +111,8 @@ Passing (obs - sim) inverts the gradient and causes phi to diverge.</p></dd>
 
 
 <dt id="arg-use-prior-scaling">use_prior_scaling<a class="anchor" aria-label="anchor" href="#arg-use-prior-scaling"></a></dt>
-<dd><p>Logical. Scale by prior covariance.</p></dd>
+<dd><p>Logical. Deprecated: <code>TRUE</code> gives a warning and
+changes nothing.</p></dd>
 
 
 <dt id="arg-iter">iter<a class="anchor" aria-label="anchor" href="#arg-iter"></a></dt>
@@ -128,11 +125,9 @@ Passing (obs - sim) inverts the gradient and causes phi to diverge.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Matrix (nreal x npar). Parameter upgrade vectors (one row per realisation).
-The returned matrix is the <em>negative-direction</em> step from the Chen-Oliver
-2013 GLM update formula. To advance the ensemble, apply by subtraction:
-<code>par_new = par_old - upgrade</code>. The R-side driver
-<code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code> handles this convention internally.</p>
+    <p>Matrix (nreal x npar). Parameter upgrade vectors, one row per
+realisation. Add them to the ensemble: <code>par_new = par_old + upgrade</code>.
+With residuals of the opposite sign (<code>obs - sim</code>), subtract them instead.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

@@ -11,7 +11,7 @@ of the error covariance."><meta property="og:image" content="https://max578.gith
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,7 +71,8 @@ of the error covariance.</p>
 
 
 <dt id="arg-obs-resid">obs_resid<a class="anchor" aria-label="anchor" href="#arg-obs-resid"></a></dt>
-<dd><p>Matrix (nobs x nreal). Observation residuals.</p></dd>
+<dd><p>Matrix (nobs x nreal). Observation residuals, simulated
+minus observed (<code>sim - obs</code>).</p></dd>
 
 
 <dt id="arg-obs-err">obs_err<a class="anchor" aria-label="anchor" href="#arg-obs-err"></a></dt>
@@ -88,7 +89,8 @@ of the error covariance.</p>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Matrix (nreal x npar). Parameter upgrade vectors.</p>
+    <p>Matrix (nreal x npar). Parameter upgrade vectors. Add them to the
+ensemble: <code>par_new = par_old + upgrade</code>.</p>
     </div>
 
     <div class="section level2">

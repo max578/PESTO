@@ -58,7 +58,8 @@ pesto_ies_filter(
 - obs:
 
   Named numeric vector of length `nobs`. The full set of target
-  observations; `windows` indexes into it.
+  observations; `windows` indexes into it. Missing or infinite values
+  are refused.
 
 - obs_sd:
 
@@ -96,39 +97,43 @@ pesto_ies_filter(
 
 - parcov:
 
-  Numeric vector of length `npar`, the diagonal of the prior parameter
-  covariance. Defaults to the prior ensemble's column-wise variance
-  (non-positive entries replaced with `1`).
+  Deprecated: it changes nothing and gives a warning. The prior spread
+  is that of `prior_ensemble`.
 
 - eigthresh:
 
-  Numeric. SVD eigenvalue truncation (default `1e-6`).
+  Numeric. Singular values below this fraction of the largest are
+  dropped (default `1e-6`). Must be less than 1.
 
 - use_approx:
 
-  Logical. If `TRUE` (default) skip the prior-scaling correction,
-  matching the `pestpp-ies` default.
+  Deprecated: `FALSE` changes nothing and gives a warning.
 
 - inflation:
 
   A
   [`pesto_inflation()`](https://max578.github.io/PESTO/reference/pesto_inflation.md)
-  specification, or `NULL` (default). Applied within each window's inner
-  update to counteract ensemble under-dispersion. See
-  [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md).
+  specification, or `NULL` (default), applied within each window's inner
+  update. Read *When to use it* in
+  [`pesto_inflation()`](https://max578.github.io/PESTO/reference/pesto_inflation.md)
+  first.
 
 - localisation:
 
   A
   [`pesto_localisation()`](https://max578.github.io/PESTO/reference/pesto_localisation.md)
-  specification, or `NULL` (default). Tapers the per-window Kalman gain
-  to suppress spurious finite-sample correlations. See
-  [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md).
+  specification, or `NULL` (default), applied to the gain of each
+  window. See
+  [`pesto_localisation()`](https://max578.github.io/PESTO/reference/pesto_localisation.md)
+  for when it helps. For `method = "distance"`, give the distances (or
+  `obs_coords`) for all of `obs`; each window uses the columns of its
+  own observations.
 
 - on_failure:
 
-  Character. `"na"` (default) tolerates failed realisations; `"stop"`
-  aborts on any failure.
+  Character. `"na"` (default) tolerates failed realisations, lists them
+  in `missed_update` and warns; `"stop"` aborts on any failure. A run
+  fails when any of its outputs is missing or infinite.
 
 - verbose:
 
@@ -192,7 +197,12 @@ components:
 
 - n_failures:
 
-  Total number of realisation-level evaluations that returned NA, as in
+  Total number of realisation-level evaluations that failed, as in
+  [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md).
+
+- missed_update:
+
+  Indices of the realisations that missed at least one update, as in
   [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md).
 
 - fidelity:
@@ -213,10 +223,17 @@ components:
 forms parameter residuals against the *original* prior mean and
 assimilates every observation together. Here each window forms residuals
 against the *current* (carried-forward) ensemble mean and assimilates
-only its own block, so information accrues sequentially. With the
-default `use_approx = TRUE` the carried-forward ensemble itself encodes
-the background covariance, so the sequential behaviour comes from
-propagating the ensemble, not from an explicit prior term.
+only its own block, so information accrues sequentially. The
+carried-forward ensemble itself encodes the background covariance, so
+the sequential behaviour comes from propagating the ensemble, not from
+an explicit prior term.
+
+## Ensemble size
+
+The spread is reliable only when the ensemble is large for the number of
+parameters. Below 10 realisations per parameter the call gives a warning
+of class `pesto_small_ensemble_warning`; see
+[`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md).
 
 ## Multi-fidelity
 
@@ -224,8 +241,25 @@ When `forward_model` is a
 [`pesto_multifidelity_model()`](https://max578.github.io/PESTO/reference/pesto_multifidelity_model.md),
 `fidelity_schedule` selects the fidelity level evaluated at each
 *window* (recycled / padded to the number of windows; default: highest
-fidelity throughout). The final ensemble refresh always uses the highest
-fidelity.
+fidelity throughout). Mixing levels is experimental: the bias of a cheap
+level stays in the posterior, and a schedule that uses one gives a
+warning of class `pesto_low_fidelity_warning`.
+
+## Observation names
+
+When `obs` and the columns of the model output carry the same names,
+they are matched by name, whatever their order. When both are named and
+the names differ, they are matched by position, with a warning of class
+`pesto_obs_names_warning`. A named `obs_sd` follows the same rule.
+
+## Refused inputs
+
+A `prior_ensemble` with fewer than two realisations or with values that
+are not finite, an `obs` with missing or infinite values, an `obs_sd`
+that is not positive or has the wrong length, and invalid `windows` stop
+the call with an error of class `pesto_input_error`, which
+[`tryCatch()`](https://rdrr.io/r/base/conditions.html) can handle by
+name.
 
 ## References
 

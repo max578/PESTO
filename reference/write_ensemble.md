@@ -37,6 +37,7 @@ Invisible `NULL`.
 ## Examples
 
 ``` r
+set.seed(1L)
 ens <- data.table::data.table(
   real_name = sprintf("real_%02d", 1:5),
   k1 = runif(5, 0.1, 10),

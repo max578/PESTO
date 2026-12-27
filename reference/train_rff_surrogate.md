@@ -48,7 +48,9 @@ A list containing the trained RFF model.
 The RBF kernel k(x,x') = sigma^2 exp(-\|\|x-x'\|\|^2 / 2l^2) is
 approximated by k(x,x') ~ z(x)^T z(x') where z(x) = sqrt(2/D) \*
 cos(W*x + b), where W are random frequencies. with w_j ~ N(0, I/l^2) and
-b_j ~ Uniform(0, 2*pi).
+b_j ~ Uniform(0, 2*pi). They are drawn with R's random number generator,
+so call [`set.seed()`](https://rdrr.io/r/base/Random.html) first for a
+reproducible fit.
 
 ## Examples
 
@@ -58,7 +60,7 @@ X_train <- matrix(rnorm(30 * 4), 30, 4)
 Y_train <- matrix(rnorm(30 * 6), 30, 6)
 rff <- train_rff_surrogate(X_train, Y_train, n_features = 100L)
 rff$train_mse
-#> [1] 0.01009735
+#> [1] 0.0100245
 X_new <- matrix(rnorm(5 * 4), 5, 4)
 pred  <- predict_rff_surrogate(rff, X_new)
 dim(pred$mean)

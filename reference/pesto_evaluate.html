@@ -3,13 +3,17 @@
 policy and concurrency strategy, returning a shape-guaranteed
 nreal x nobs observation matrix. Failed realisations populate NA
 rows (when on_failure = &quot;na&quot;). The returned matrix carries two
-attributes: &quot;n_failures&quot; (integer count of NA rows) and
-&quot;fail_idx&quot; (integer realisation indices that failed)."><meta property="og:description" content="Runs the forward model on a parameter matrix under its own failure
+attributes: &quot;n_failures&quot; (integer count of rows with a missing or infinite
+value) and
+&quot;fail_idx&quot; (integer realisation indices that failed). When any failed, a
+third, &quot;first_failure&quot;, describes the first of them."><meta property="og:description" content="Runs the forward model on a parameter matrix under its own failure
 policy and concurrency strategy, returning a shape-guaranteed
 nreal x nobs observation matrix. Failed realisations populate NA
 rows (when on_failure = &quot;na&quot;). The returned matrix carries two
-attributes: &quot;n_failures&quot; (integer count of NA rows) and
-&quot;fail_idx&quot; (integer realisation indices that failed)."><meta property="og:image" content="https://max578.github.io/PESTO/logo.png"></head><body>
+attributes: &quot;n_failures&quot; (integer count of rows with a missing or infinite
+value) and
+&quot;fail_idx&quot; (integer realisation indices that failed). When any failed, a
+third, &quot;first_failure&quot;, describes the first of them."><meta property="og:image" content="https://max578.github.io/PESTO/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -17,7 +21,7 @@ attributes: &quot;n_failures&quot; (integer count of NA rows) and
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,8 +55,10 @@ attributes: &quot;n_failures&quot; (integer count of NA rows) and
 policy and concurrency strategy, returning a shape-guaranteed
 <code>nreal x nobs</code> observation matrix. Failed realisations populate <code>NA</code>
 rows (when <code>on_failure = "na"</code>). The returned matrix carries two
-attributes: <code>"n_failures"</code> (integer count of <code>NA</code> rows) and
-<code>"fail_idx"</code> (integer realisation indices that failed).</p>
+attributes: <code>"n_failures"</code> (integer count of rows with a missing or infinite
+value) and
+<code>"fail_idx"</code> (integer realisation indices that failed). When any failed, a
+third, <code>"first_failure"</code>, describes the first of them.</p>
     </div>
 
     <div class="section level2">

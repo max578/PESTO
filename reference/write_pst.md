@@ -1,6 +1,6 @@
 # Write a PEST Control File (.pst)
 
-Writes a `pesto_pst` object to a PEST-format control file.
+Writes a `pesto_pst` object to a control file that PEST++ can run.
 
 ## Usage
 
@@ -22,6 +22,18 @@ write_pst(pst, file)
 ## Value
 
 Invisible `NULL`. File is written as a side effect.
+
+## Details
+
+The file does not keep everything that
+[`read_pst()`](https://max578.github.io/PESTO/reference/read_pst.md)
+read from another one: parameter and observation groups, prior
+information, singular value decomposition settings and most control
+variables are lost. To change options in an existing control file, use
+the `extra_args` of
+[`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
+and the other run functions, which leave the rest of the file alone.
+PEST's checking program PESTCHEK does not accept the file.
 
 ## See also
 

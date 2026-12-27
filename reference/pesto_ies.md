@@ -10,9 +10,9 @@ quantification.
 pesto_ies(
   pst_file,
   exe = NULL,
-  num_reals = 50,
+  num_reals = NULL,
   noptmax = NULL,
-  lambda_scale_fac = c(0.1, 0.5, 1),
+  lambda_scale_fac = NULL,
   ies_par_en = NULL,
   extra_args = list(),
   working_dir = NULL,
@@ -35,8 +35,9 @@ pesto_ies(
 
 - num_reals:
 
-  Integer. Number of ensemble realisations (overrides the value in the
-  .pst file).
+  Integer or `NULL`. Number of ensemble realisations, written to the
+  control file as `ies_num_reals`. `NULL` (the default) leaves the
+  control file's own value alone; PEST++ uses 50 when the file has none.
 
 - noptmax:
 
@@ -46,7 +47,9 @@ pesto_ies(
 
 - lambda_scale_fac:
 
-  Numeric vector. Lambda scaling factors.
+  Numeric vector or `NULL`. Lambda multipliers, written to the control
+  file as `ies_lambda_mults`. `NULL` (the default) leaves the control
+  file's own value, or the PEST++ default, alone.
 
 - ies_par_en:
 
@@ -78,11 +81,11 @@ A list of class `pesto_ies_result` containing:
 
 - par_ensemble:
 
-  Final parameter ensemble (data.table)
+  Parameter ensemble of the last iteration (data.table)
 
 - obs_ensemble:
 
-  Final observation ensemble (data.table)
+  Observation ensemble of the last iteration (data.table)
 
 - exit_code:
 
@@ -91,6 +94,23 @@ A list of class `pesto_ies_result` containing:
 - runtime_seconds:
 
   Total wall-clock runtime
+
+## Failed runs and old files
+
+When pestpp-ies exits with a non-zero code, the call stops with an error
+of class `pesto_pestpp_error`, whose `exit_code` field holds the code.
+Results are read only from files that this run wrote or rewrote. Output
+of an earlier run in the same directory is left in place and never
+returned.
+
+## Observation noise
+
+From version 5.2.10, pestpp-ies assimilates the observations without
+noise unless the control file says otherwise. The resulting ensemble is
+too narrow to be read as uncertainty. PESTO keeps that PEST++ default
+and gives a warning of class `pesto_no_noise_warning` when it applies.
+Set `extra_args = list(ies_no_noise = "false")` to use observation
+noise, or `"true"` to run without it and without the warning.
 
 ## Examples
 
@@ -110,8 +130,11 @@ if (nzchar(Sys.which("pestpp-ies"))) {
   tf <- tempfile(fileext = ".pst")
   on.exit(unlink(tf), add = TRUE)
   write_pst(pst, tf)
-  res <- pesto_ies(tf, num_reals = 3, noptmax = 1, verbose = FALSE)
-  res$exit_code
+  # "echo run" writes no model output, so PEST++ fails and says so.
+  tryCatch(
+    pesto_ies(tf, num_reals = 3, noptmax = 1, verbose = FALSE),
+    pesto_pestpp_error = function(e) e$exit_code
+  )
 }
 # }
 ```

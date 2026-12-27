@@ -50,7 +50,10 @@ pesto_glm(
 
 ## Value
 
-A list of class `pesto_glm_result`.
+A list of class `pesto_glm_result`. A run that exits with a non-zero
+code stops with an error of class `pesto_pestpp_error`, and only files
+that this run wrote are read, as in
+[`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md).
 
 ## Examples
 
@@ -70,8 +73,11 @@ if (nzchar(Sys.which("pestpp-glm"))) {
   tf <- tempfile(fileext = ".pst")
   on.exit(unlink(tf), add = TRUE)
   write_pst(pst, tf)
-  res <- pesto_glm(tf, noptmax = 1, verbose = FALSE)
-  res$exit_code
+  # "echo run" writes no model output, so PEST++ fails and says so.
+  tryCatch(
+    pesto_glm(tf, noptmax = 1, verbose = FALSE),
+    pesto_pestpp_error = function(e) e$exit_code
+  )
 }
 # }
 ```

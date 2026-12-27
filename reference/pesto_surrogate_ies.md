@@ -1,7 +1,12 @@
 # Surrogate-Accelerated IES Iteration
 
-Performs a single IES iteration using a Gaussian Process surrogate to
-reduce the number of expensive full-model evaluations.
+Computes one IES update from an ensemble in which a Gaussian process
+(GP) replaces some of the model outputs. Experimental, and **it does not
+yet save any model run**: `obs_ensemble` must already hold the model
+output of every realisation, and the function never calls a model. It
+reports how many of those runs the GP would have replaced. The GP is
+evaluated at its own training points, where it is always most certain,
+so this count is optimistic and can reach 100%.
 
 ## Usage
 
@@ -61,21 +66,26 @@ A list containing:
 
 - upgrade:
 
-  Matrix of parameter upgrades
+  Matrix of parameter upgrades, to be added to `par_ensemble`
 
 - n_model_runs:
 
-  Number of full model evaluations needed
+  Number of realisations whose model output was kept
 
 - n_surrogate_runs:
 
-  Number of surrogate-only evaluations
+  Number of realisations whose output came from the GP
 
 - savings_pct:
 
-  Percentage of model runs saved
+  Percentage of realisations whose output came from the GP. No run is
+  saved.
 
-- gp_diagnostics:
+- mean_uncertainty, max_uncertainty, threshold_used:
+
+  GP uncertainty and the threshold applied to it
+
+- gp_log_ml, gp_length_scale:
 
   GP training diagnostics
 
@@ -88,20 +98,17 @@ and no upgrade is computed.
 
 ## Details
 
-**How it works:**
+**Steps:**
 
-1.  A GP surrogate is trained on existing parameter-observation pairs
+1.  Train a GP on the parameter-observation pairs
 
-2.  The surrogate predicts model outputs for all ensemble members
+2.  Predict the outputs of every realisation with it
 
-3.  Only members with high prediction uncertainty trigger full model
-    runs
+3.  Keep the model output where the GP is uncertain
 
-4.  Control-variate bias correction blends surrogate and model results
+4.  Shift the GP output elsewhere by the mean model-minus-GP difference
 
-5.  Standard IES update is computed on the blended ensemble
-
-This typically saves 50-90% of model evaluations per iteration.
+5.  Compute the IES update from the blended ensemble
 
 ## References
 

@@ -1,10 +1,14 @@
 # Plot Parameter Identifiability
 
 Creates a ranked lollipop plot of parameter identifiability based on the
-singular value decomposition of the Jacobian matrix. Accepts either a
-numeric Jacobian matrix in memory or a path to a `.jco` (PEST binary)
-file. High-dimensional problems are kept legible by showing only the
-most identifiable parameters (see `top_n`).
+singular value decomposition of the Jacobian matrix. A parameter's
+identifiability is the share of it that lies in the space of the
+retained singular vectors: 1 when the observations determine it, 0 when
+they say nothing about it. Weights are not applied, so scale the rows of
+the Jacobian by the observation weights first if they differ. Accepts
+either a numeric Jacobian matrix in memory or a path to a `.jco` (PEST
+binary) file. High-dimensional problems are kept legible by showing only
+the most identifiable parameters (see `top_n`).
 
 ## Usage
 
@@ -42,7 +46,8 @@ plot_identifiability(
 
 - n_sv:
 
-  Integer. Number of singular values to retain.
+  Integer. Number of singular values to retain. `NULL` (default) keeps
+  those whose square is at least 1e-7 of the largest squared value.
 
 - top_n:
 
@@ -63,6 +68,7 @@ A ggplot2 object.
 ## Examples
 
 ``` r
+set.seed(1L)
 J <- matrix(rnorm(30 * 8), nrow = 30, ncol = 8)
 J[, 7] <- 0.5 * J[, 1] + 0.5 * J[, 2]
 J[, 8] <- 1e-6 * rnorm(30)

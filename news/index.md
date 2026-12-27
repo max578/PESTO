@@ -1,11 +1,112 @@
 # Changelog
 
-## PESTO (development version)
+## PESTO 0.12.1
 
-- Attaching the package prints a message: this is a development release,
-  all exports are experimental, and it is not on CRAN.
-- The compiled code builds without warnings against RcppEigen 0.5.0.1
-  (Eigen 5) as well as earlier versions.
+This release fixes faults that gave wrong results with no error or
+warning. Rerun an analysis if a point under *Results that change*
+applies to it.
+
+### Results that change
+
+- [`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
+  returns the last iteration. With ten or more iterations it returned
+  iteration 9, and after a failed run it could return the files of an
+  earlier one.
+- [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md)
+  and
+  [`pesto_ies_filter()`](https://max578.github.io/PESTO/reference/pesto_ies_filter.md)
+  match a named `obs`, a named `obs_sd` and the model output by name.
+  Names used to be ignored, so output in another order gave wrong
+  estimates.
+- A missing or infinite value in `obs`, or an infinite model output,
+  could turn the whole posterior into `NaN`. The first is now refused
+  and the second counts as a failed run.
+- [`pesto_ies_filter()`](https://max578.github.io/PESTO/reference/pesto_ies_filter.md)
+  works with distance localisation over several windows. A single window
+  that listed the observations in another order used the wrong
+  distances.
+- With `phi_tol`, an increase in phi is no longer reported as
+  convergence.
+- [`plot_phi()`](https://max578.github.io/PESTO/reference/plot_phi.md)
+  and [`plot()`](https://rdrr.io/r/graphics/plot.default.html) draw the
+  mean phi of a fit. They averaged phi with the realisation number.
+  [`plot_identifiability()`](https://max578.github.io/PESTO/reference/plot_identifiability.md)
+  no longer gives every parameter the value 1.
+- [`read_pst()`](https://max578.github.io/PESTO/reference/read_pst.md)
+  returns the parameters of a file that
+  [`write_pst()`](https://max578.github.io/PESTO/reference/write_pst.md)
+  wrote, and
+  [`write_pst()`](https://max578.github.io/PESTO/reference/write_pst.md)
+  keeps 15 significant digits instead of 7.
+- [`rsvd()`](https://max578.github.io/PESTO/reference/rsvd.md) and
+  [`train_rff_surrogate()`](https://max578.github.io/PESTO/reference/train_rff_surrogate.md)
+  draw from R’s random number generator, so
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) applies to them.
+
+### New warnings
+
+- `pesto_small_ensemble_warning`: fewer than 10 realisations per
+  parameter. The posterior spread is then too narrow.
+- `pesto_missed_update_warning`: some model runs failed. The
+  realisations are listed in the new `missed_update` element and are not
+  posterior draws.
+- `pesto_low_fidelity_warning`: a schedule uses a cheap fidelity level,
+  whose bias stays in the posterior.
+- `pesto_obs_names_warning`: the names of `obs` and of the output
+  differ, so they are matched by position.
+- `pesto_no_noise_warning`: pestpp-ies ran without observation noise.
+
+### New errors
+
+- [`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md),
+  [`pesto_glm()`](https://max578.github.io/PESTO/reference/pesto_glm.md),
+  [`pesto_sweep()`](https://max578.github.io/PESTO/reference/pesto_sweep.md)
+  and
+  [`pesto_sensitivity()`](https://max578.github.io/PESTO/reference/pesto_sensitivity.md)
+  stop with class `pesto_pestpp_error` when the PEST++ program fails,
+  and read only files that the run wrote.
+- [`apsim_callback()`](https://max578.github.io/PESTO/reference/apsim_callback.md)
+  refuses a node path that leads to no value in an `.apsimx` template. A
+  misspelt parameter used to be ignored by APSIM.
+- The compiled functions check the shape, size and values of their
+  inputs. A mismatch could end the R session.
+- An invalid `prior_ensemble`, `obs`, `obs_sd`, `windows`, `eigthresh`
+  or `lambda` gives an error of class `pesto_input_error`. `noptmax`,
+  `window_noptmax` and `seed` must be whole numbers.
+
+### Other changes
+
+- [`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
+  leaves `ies_num_reals` and `ies_lambda_mults` in the control file
+  alone unless `num_reals` or `lambda_scale_fac` is given.
+- `parcov`, `use_approx` and `use_prior_scaling` are deprecated. The
+  first two never had an effect, and the third gave a wrong update.
+- [`print()`](https://rdrr.io/r/base/print.html) shows the summary of a
+  result again. PESTO now needs S7 1.0.0.
+- [`apsim_callback()`](https://max578.github.io/PESTO/reference/apsim_callback.md)
+  no longer stops when the last realisation fails, and
+  [`pesto_sweep()`](https://max578.github.io/PESTO/reference/pesto_sweep.md)
+  reads the file given as `par_ensemble`.
+- When too few model runs succeed to fit anything, the returned
+  `pesto_abstention` says why they failed.
+- [`ensemble_solution_mda()`](https://max578.github.io/PESTO/reference/ensemble_solution_mda.md)
+  returns a zero update, not `NaN`, when the model outputs do not vary.
+- The help of
+  [`ensemble_solution()`](https://max578.github.io/PESTO/reference/ensemble_solution.md)
+  gives the right sign: add the update when the residuals are
+  `sim - obs`.
+- The help of
+  [`pesto_inflation()`](https://max578.github.io/PESTO/reference/pesto_inflation.md)
+  and
+  [`pesto_localisation()`](https://max578.github.io/PESTO/reference/pesto_localisation.md)
+  says when they do harm. The surrogate help no longer claims to save
+  model runs. The speed comparison with PEST and PEST++ is withdrawn,
+  because it timed the start-up of
+  18. 
+- `inst/validation/` holds 24 numerical tests against separately derived
+  answers.
+- Attaching the package prints a message: this is a development release.
+- The compiled code builds without warnings against RcppEigen 0.5.0.1.
 
 ## PESTO 0.12.0
 

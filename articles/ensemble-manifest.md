@@ -25,9 +25,8 @@ carrying the parameter ensemble, the simulated outputs, the assimilation
 context (weights and target observations), the seed, the method, the
 lambda schedule, the failure rate, provenance strings, and a SHA-256
 hash over the data. It is a versioned *data contract*, not a convenience
-wrapper: PESTO owns it as the orchestra’s C2 contract, and consuming
-members read it through the four verbs below rather than through PESTO’s
-list internals.
+wrapper: PESTO defines the format, and other code reads it through the
+four verbs below rather than through PESTO’s list internals.
 
 [`as_manifest()`](https://max578.github.io/PESTO/html/as_manifest.md)
 builds one from a run.
@@ -93,6 +92,9 @@ fit <- pesto_ies_callback(
   seed           = 20260902L,
   verbose        = FALSE
 )
+#> Warning: 2 of 120 realisations missed at least one update because their model
+#> run failed. They stay in the returned ensemble but are not posterior draws, and
+#> they distort its spread. Leave out the rows listed in `$missed_update`.
 ```
 
 ### Wrapping it
@@ -102,12 +104,12 @@ fit <- pesto_ies_callback(
 man <- as_manifest(fit, seed = 20260902L, apsim_version = NA_character_)
 man
 #> <pesto_ensemble_manifest> schema 1.1.0
-#>   run_id        : ies_callback_20261211_082851_db01310c
+#>   run_id        : ies_callback_20261227_075211_edd861cc
 #>   method        : ies_callback  (noptmax=8)
 #>   ensemble      : 120 realisations x 3 parameters | 12 observations
 #>   failure rate  : 1.20%
-#>   pesto version : 0.12.0.9000  apsim: NA
-#>   timestamp     : 2026-12-11T08:28:51+0000
+#>   pesto version : 0.12.1  apsim: NA
+#>   timestamp     : 2026-12-27T07:52:11+0000
 #>   data hash     : sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80
 ```
 
@@ -117,7 +119,7 @@ a consumer uses instead of reaching into a list:
 ``` r
 
 man@run_id
-#> [1] "ies_callback_20261211_082851_db01310c"
+#> [1] "ies_callback_20261227_075211_edd861cc"
 man@schema_version
 #> [1] "1.1.0"
 man@data_hash
@@ -183,7 +185,7 @@ cat(paste(
   collapse = "\n"
 ))
 #> schema_version: 1.1.0
-#> run_id: ies_callback_20261211_082851_db01310c
+#> run_id: ies_callback_20261227_075211_edd861cc
 #> data_hash: sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80
 #> format: rds
 #> integrity: verifiable
@@ -195,7 +197,7 @@ cat(paste(
 #> seed: 20260902
 #> fidelity: ~
 #> apsim_version: ~
-#> pesto_version: 0.12.0.9000
+#> pesto_version: 0.12.1
 ```
 
 ### Three formats, three integrity contracts
@@ -363,28 +365,12 @@ res_off <- pesto_surrogate_ies(
 is_pesto_abstention(res_off)
 #> [1] TRUE
 res_off
-#> $reason
-#> [1] "surrogate_off_design"
-#> 
-#> $detail
-#> [1] "surrogate training regime is unfavourable: n_train = 30 for n_params = 12 (ratio 2.50 < the check_surrogate_regime() default floor of 5)."
-#> 
-#> $diagnostics
-#> $diagnostics$n_train
-#> [1] 30
-#> 
-#> $diagnostics$n_params
-#> [1] 12
-#> 
-#> 
-#> $scope
-#> [1] "call"
-#> 
-#> $abstained
-#> [1] TRUE
-#> 
-#> attr(,"class")
-#> [1] "pesto_abstention"
+#> <pesto_abstention>
+#>   scope:  call
+#>   reason: surrogate_off_design
+#>   detail: surrogate training regime is unfavourable: n_train = 30 for n_params = 12 (ratio 2.50 < the check_surrogate_regime() default floor of 5).
+#>   n_train: 30
+#>   n_params: 12
 ```
 
 ``` r
@@ -441,7 +427,7 @@ consume <- function(path, max_failure = 0.05) {
 }
 
 consume(file.path(dir_both, "wagga_2026_run01.yaml"))
-#> [1] "accepted: 120 realisations, run ies_callback_20261211_082851_db01310c"
+#> [1] "accepted: 120 realisations, run ies_callback_20261227_075211_edd861cc"
 consume(file.path(dir_export, "snapshot.yaml"))
 #> [1] "declined: integrity not verifiable"
 consume(file.path(dir_declined, "declined.yaml"))
@@ -554,15 +540,15 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.0.9000
+#> [1] PESTO_0.12.1
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.52         
-#>  [4] rlang_1.3.0         xfun_0.63           otel_0.3.0         
-#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.0.0     
+#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         
+#>  [4] rlang_1.3.0         xfun_0.64           otel_0.3.0         
+#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.1.0     
 #> [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         
 #> [13] htmltools_0.5.9     ragg_1.6.0          sass_0.5.0         
-#> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         
+#> [16] scales_1.4.0        rmarkdown_2.33      grid_4.6.2         
 #> [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      
 #> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     
 #> [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         

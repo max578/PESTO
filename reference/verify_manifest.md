@@ -51,6 +51,7 @@ m <- as_manifest(
   ),
   seed = 1L
 )
+#> Warning: With 10 realisations for 2 parameters, the posterior spread is likely to be too narrow. Use at least 20 (10 per parameter). See "Ensemble size" in ?pesto_ies_callback.
 verify_manifest(m)$ok
 #> [1] TRUE
 ```

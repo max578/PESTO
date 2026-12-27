@@ -11,7 +11,7 @@ problems where the target rank k is much smaller than min(m,n)."><meta property=
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,6 +79,8 @@ matrices with slowly decaying singular values.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Complexity: O(mn<em>k) vs O(mn</em>min(m,n)) for full SVD.</p>
+<p>The projections are drawn with R's random number generator, so call
+<code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> first for a reproducible result.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

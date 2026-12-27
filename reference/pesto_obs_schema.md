@@ -59,7 +59,7 @@ schema <- pesto_obs_schema(
   ),
   params = data.frame(
     name      = "rue",
-    apsim_node = "Wheat.Leaf.Photosynthesis.RUE.FixedValue",
+    apsim_node = "[Wheat].Leaf.Photosynthesis.RUE.FixedValue",
     unit      = "g/MJ",
     stringsAsFactors = FALSE
   )
@@ -75,7 +75,7 @@ str(schema, max.level = 2L)
 #>   ..$ evidence_path: chr [1:2] NA NA
 #>  $ params :'data.frame': 1 obs. of  6 variables:
 #>   ..$ name         : chr "rue"
-#>   ..$ apsim_node   : chr "Wheat.Leaf.Photosynthesis.RUE.FixedValue"
+#>   ..$ apsim_node   : chr "[Wheat].Leaf.Photosynthesis.RUE.FixedValue"
 #>   ..$ unit         : chr "g/MJ"
 #>   ..$ verified_on  : Date[1:1], format: NA
 #>   ..$ oracle_kind  : chr NA

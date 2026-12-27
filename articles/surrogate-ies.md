@@ -392,28 +392,12 @@ res_off <- pesto_surrogate_ies(
 is_pesto_abstention(res_off)
 #> [1] TRUE
 res_off
-#> $reason
-#> [1] "surrogate_off_design"
-#> 
-#> $detail
-#> [1] "surrogate training regime is unfavourable: n_train = 30 for n_params = 12 (ratio 2.50 < the check_surrogate_regime() default floor of 5)."
-#> 
-#> $diagnostics
-#> $diagnostics$n_train
-#> [1] 30
-#> 
-#> $diagnostics$n_params
-#> [1] 12
-#> 
-#> 
-#> $scope
-#> [1] "call"
-#> 
-#> $abstained
-#> [1] TRUE
-#> 
-#> attr(,"class")
-#> [1] "pesto_abstention"
+#> <pesto_abstention>
+#>   scope:  call
+#>   reason: surrogate_off_design
+#>   detail: surrogate training regime is unfavourable: n_train = 30 for n_params = 12 (ratio 2.50 < the check_surrogate_regime() default floor of 5).
+#>   n_train: 30
+#>   n_params: 12
 ```
 
 The same gate is callable on its own, before an expensive ensemble is
@@ -518,7 +502,7 @@ rmse_rff <- sqrt(mean((pred_rff$mean - obs_ens)^2))
 round(c(rff_train_mse = rff$train_mse, rff_rmse = rmse_rff,
         exact_gp_rmse = rmse_in), 6)
 #> rff_train_mse      rff_rmse exact_gp_rmse 
-#>      0.000000      0.000540      0.000119
+#>      0.000000      0.000621      0.000119
 ```
 
 ``` r
@@ -634,11 +618,11 @@ before any compute is committed.
 
 The approximation for large ensembles trades what it says it trades. At
 50 training points the random Fourier feature surrogate reaches an
-in-sample root-mean-square error of 5^{-4} against the exact process’s
+in-sample root-mean-square error of 6^{-4} against the exact process’s
 0.00012, a large relative loss on a quantity that is near zero by
 construction. What it buys is in the scaling figure: over ensemble sizes
 from 30 to 500 the exact process’s training time grows by a factor of
-1700, while the approximation’s grows by a factor of 4.
+2100, while the approximation’s grows by a factor of 4.
 
 ## Limits
 
@@ -719,15 +703,15 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.0.9000
+#> [1] PESTO_0.12.1
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.52         
-#>  [4] rlang_1.3.0         xfun_0.63           otel_0.3.0         
-#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.0.0     
+#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         
+#>  [4] rlang_1.3.0         xfun_0.64           otel_0.3.0         
+#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.1.0     
 #> [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         
 #> [13] htmltools_0.5.9     ragg_1.6.0          sass_0.5.0         
-#> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         
+#> [16] scales_1.4.0        rmarkdown_2.33      grid_4.6.2         
 #> [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      
 #> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     
 #> [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         

@@ -47,12 +47,10 @@ Below that floor the GP posterior variance typically stays above the
 uncertainty-driven switching threshold and surrogate savings collapse to
 near zero.
 
-This is exposed as a stand-alone helper so users can call it explicitly
-before scheduling an expensive ensemble. It is **not** invoked
-automatically by
 [`pesto_surrogate_ies()`](https://max578.github.io/PESTO/reference/pesto_surrogate_ies.md)
-in the current release; that wiring is tracked as a v0.2 enhancement
-candidate.
+makes the same check and returns a
+[`pesto_abstention()`](https://max578.github.io/PESTO/reference/pesto_abstention.md)
+when it fails.
 
 ## References
 

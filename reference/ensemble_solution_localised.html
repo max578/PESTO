@@ -27,7 +27,7 @@ weighted residuals."><meta property="og:image" content="https://max578.github.io
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -97,7 +97,7 @@ weighted residuals.</p>
 
 <dt id="arg-obs-resid">obs_resid<a class="anchor" aria-label="anchor" href="#arg-obs-resid"></a></dt>
 <dd><p>Matrix (nobs x nreal). Observation residuals
-(sim - obs); see <code><a href="ensemble_solution.html">ensemble_solution()</a></code> for the sign rationale.</p></dd>
+(sim - obs).</p></dd>
 
 
 <dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
@@ -120,8 +120,8 @@ e.g. from <code><a href="correlation_localisation.html">correlation_localisation
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Matrix (nreal x npar). Negative-direction parameter upgrade,
-applied by subtraction.</p>
+    <p>Matrix (nreal x npar). Parameter upgrade, to be added to the
+ensemble.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -129,8 +129,8 @@ applied by subtraction.</p>
 tolerance) to <code><a href="ensemble_solution.html">ensemble_solution()</a></code> with <code>use_approx = TRUE</code>; the
 prior-scaling null-space correction (<code>upgrade_2</code>) is not part of the
 localised path. The returned matrix follows the same sign convention as
-<code><a href="ensemble_solution.html">ensemble_solution()</a></code> — it is the negative-direction step, applied to
-the ensemble by subtraction (<code>par_new = par_old - upgrade</code>).</p>
+<code><a href="ensemble_solution.html">ensemble_solution()</a></code>: with residuals <code>sim - obs</code>, add it to the
+ensemble (<code>par_new = par_old + upgrade</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

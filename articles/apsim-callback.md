@@ -412,28 +412,12 @@ gate_over_determination <- function(fit, truth, z_max = 1.5) {
 is_pesto_abstention(gate_over_determination(fit_ok, theta_true))
 #> [1] FALSE
 gate_over_determination(fit_collapsed, theta_true)
-#> $reason
-#> [1] "over_determined"
-#> 
-#> $detail
-#> [1] "posterior mean sits 3.4 posterior SDs from the reference, above the tolerance of 1.5; obs_sd is too small"
-#> 
-#> $diagnostics
-#> $diagnostics$z
-#> [1] 3.37
-#> 
-#> $diagnostics$mean_post_sd
-#> [1] 0.005380416
-#> 
-#> 
-#> $scope
-#> [1] "call"
-#> 
-#> $abstained
-#> [1] TRUE
-#> 
-#> attr(,"class")
-#> [1] "pesto_abstention"
+#> <pesto_abstention>
+#>   scope:  call
+#>   reason: over_determined
+#>   detail: posterior mean sits 3.4 posterior SDs from the reference, above the tolerance of 1.5; obs_sd is too small
+#>   z: 3.37
+#>   mean_post_sd: 0.005380416
 ```
 
 ### What the spread-ESS diagnostic can and cannot see
@@ -481,12 +465,11 @@ never the standard error of an average:
   on the table and under-uses the data; an over-narrow one destroys the
   ensemble and reports false confidence.
 
-When over-determination is unavoidable, with many observations and few
-realisations, the covariance inflation and localisation countermeasures
-in *My posterior looks too confident: is the ensemble collapsing?*
-replenish the collapsing spread rather than only diagnosing it. A
-correctly specified `obs_sd` is the first line of defence and those
-countermeasures the second.
+A correctly specified `obs_sd` is the first line of defence, and an
+ensemble of at least 10 realisations per parameter is the second. *My
+posterior looks too confident: is the ensemble collapsing?* shows what
+covariance inflation and localisation can and cannot do when neither is
+possible.
 
 ### Driving APSIM through `apsim_callback()`
 
@@ -507,8 +490,7 @@ library(apsimx)   # >= 2.7.0 from CRAN; needs a working APSIM Next Gen
 forward_apsim <- apsim_callback(
   template  = "wheat_wagga.apsimx",
   param_map = list(
-    RUE = "Wheat.Leaf.Photosynthesis.RUE.FixedValue",
-    CN2 = "Soil.SoilWater.CN2Bare"
+    CN2 = ".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"
   ),
   output_extractor = function(sim) {
     # sim is the data.frame of report-table variables.
@@ -516,10 +498,7 @@ forward_apsim <- apsim_callback(
   }
 )
 
-prior_apsim <- cbind(
-  RUE = runif(40L, 1.0, 2.0),
-  CN2 = runif(40L, 60, 90)
-)
+prior_apsim <- cbind(CN2 = runif(40L, 60, 90))
 
 fit_apsim <- pesto_ies_callback(
   forward_model  = forward_apsim,
@@ -530,11 +509,17 @@ fit_apsim <- pesto_ies_callback(
 )
 ```
 
+Each path starts at the root of the `.apsimx` file and names every node
+on the way. A path that leads to no value in the template stops
+[`apsim_callback()`](https://max578.github.io/PESTO/reference/apsim_callback.md)
+with an error that names it.
+
 Per-realisation APSIM crashes, whether a corrupt configuration, a solver
 divergence or a missing report variable, are caught by the adapter and
 emerge as `NA` rows. The driver’s default `on_failure = "na"` carries
-those realisations forward unchanged so the ensemble survives partial
-failure; `on_failure = "stop"` aborts as soon as one row is missing.
+those realisations forward unchanged, lists them in `missed_update` and
+warns, because they are not posterior draws; `on_failure = "stop"`
+aborts as soon as one row is missing.
 
 The closure writes each realisation to its own uniquely named working
 file, so it is safe to evaluate in parallel: wrap it in a
@@ -554,9 +539,10 @@ profile is expensive.
 [`pesto_multifidelity_model()`](https://max578.github.io/PESTO/reference/pesto_multifidelity_model.md)
 makes that dial first class. It bundles an ordered stack of fidelity
 levels, cheapest first, and the driver picks a level per iteration
-through a `fidelity_schedule`, so early iterations explore cheaply and
-late ones sharpen against the expensive truth. The final ensemble is
-always refreshed at the highest fidelity.
+through a `fidelity_schedule`. Mixing levels this way is experimental,
+because each iteration assimilates a share of the data and whatever bias
+the cheap level has stays in the posterior. PESTO warns when a schedule
+uses a level below the highest, and the example shows the cost.
 
 ``` r
 
@@ -573,7 +559,7 @@ mf <- pesto_multifidelity_model(
   costs = c(1, 25)   # the expensive level is about 25 times dearer per run
 )
 
-# Ramp: two cheap iterations, then four expensive ones.
+# Two cheap iterations, then four expensive ones.
 fit_mf <- pesto_ies_callback(
   forward_model     = mf,
   prior_ensemble    = prior,
@@ -584,6 +570,8 @@ fit_mf <- pesto_ies_callback(
   seed              = 42L,
   verbose           = FALSE
 )
+#> Warning: 2 of 6 updates use a fidelity level below the highest. Any bias of
+#> that level stays in the posterior.
 
 mf_rmse <- sqrt(mean(
   (colMeans(as.matrix(fit_mf$par_ensemble[, -1L])) - theta_true)^2
@@ -592,6 +580,9 @@ round(c(single_fidelity_rmse = post_rmse, multi_fidelity_rmse = mf_rmse), 4)
 #> single_fidelity_rmse  multi_fidelity_rmse 
 #>               0.0231               0.0968
 ```
+
+The two cheap iterations carried a third of the data’s information, and
+that share was fitted to the biased model. The last four cannot undo it.
 
 When the cheap level is run over the whole ensemble and the expensive
 level over only a subset,
@@ -661,6 +652,9 @@ prior_crop <- cbind(
 )
 fit_crop <- pesto_ies_callback(crop, prior_crop, y_crop, obs_sd = 20,
                               noptmax = 8L, seed = 42L, verbose = FALSE)
+#> Warning: 1 of 120 realisations missed at least one update because their model
+#> run failed. They stay in the returned ensemble but are not posterior draws, and
+#> they distort its spread. Leave out the rows listed in `$missed_update`.
 post_crop <- colMeans(
   as.matrix(fit_crop$par_ensemble[, -1L])
 )[names(theta_crop)]
@@ -674,6 +668,10 @@ post_crop <- colMeans(
 
 Recovery of the logistic growth parameters from a noisy biomass series.
 {.table}
+
+The warning counts realisations that the smoother pushed out of the
+model’s range. `fit_crop$missed_update` lists them, so they can be left
+out.
 
 [`seir_forward_model()`](https://max578.github.io/PESTO/reference/seir_forward_model.md)
 is the closed-population susceptible-exposed-infectious-recovered
@@ -923,8 +921,8 @@ The filter’s posterior spread after each window. The value of the filter
 is the trajectory, not only the endpoint. {.table}
 
 A multi-fidelity stack plugs in through `fidelity_schedule`, one level
-per window, so a run can be cheap early and sharpen late, and the result
-wraps into the same manifest contract through
+per window, with the same warning about bias. The result wraps into the
+same manifest contract through
 [`as_manifest()`](https://max578.github.io/PESTO/reference/as_manifest.md),
 tagged `method = "ies_filter"`.
 
@@ -1090,23 +1088,23 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.0.9000
+#> [1] PESTO_0.12.1
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] bit_4.6.0           gtable_0.3.6        jsonlite_2.0.0     
+#>  [1] bit_4.6.0           gtable_0.3.6        jsonlite_2.1.0     
 #>  [4] compiler_4.6.2      Rcpp_1.1.2          xml2_1.6.0         
 #>  [7] blob_1.3.0          jquerylib_0.1.4     systemfonts_1.3.6  
 #> [10] scales_1.4.0        textshaping_1.1.0   apsimx_2.8.271     
 #> [13] yaml_2.3.12         fastmap_1.2.0       ggplot2_4.0.5      
-#> [16] R6_2.6.1            labeling_0.4.3      knitr_1.52         
+#> [16] R6_2.6.1            labeling_0.4.3      knitr_1.53         
 #> [19] desc_1.4.3          DBI_1.4.0           bslib_0.12.0       
 #> [22] RColorBrewer_1.1-3  rlang_1.3.0         cachem_1.1.0       
-#> [25] xfun_0.63           fs_2.1.0            sass_0.5.0         
+#> [25] xfun_0.64           fs_2.1.0            sass_0.5.0         
 #> [28] S7_1.0.1            bit64_4.8.6         otel_0.3.0         
 #> [31] memoise_2.0.1       viridisLite_0.4.3   RSQLite_3.54.1     
 #> [34] cli_3.6.6           pkgdown_2.2.1       withr_3.0.3        
 #> [37] digest_0.6.39       grid_4.6.2          lifecycle_1.0.5    
 #> [40] vctrs_0.7.4         evaluate_1.0.5      glue_1.8.1         
 #> [43] data.table_1.18.6.1 farver_2.1.2        ragg_1.6.0         
-#> [46] rmarkdown_2.32      tools_4.6.2         htmltools_0.5.9
+#> [46] rmarkdown_2.33      tools_4.6.2         htmltools_0.5.9
 ```

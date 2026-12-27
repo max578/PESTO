@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -80,13 +80,13 @@
 <p>I already have a PEST workflow that works, and switching an
 established calibration to a new tool is a risk I need a reason to take.
 Before I move, the question I want answered is: <em>is PESTO’s smoother
-actually the same algorithm as the one I am running now, does it get the
-same answers, and what does going native in R cost or buy me?</em> This
-vignette answers it in three parts: a lineage table saying which tool
-implements which estimator, a frozen head-to-head benchmark of PESTO
-against classic PEST and PEST++ on identical inverse problems, and a
-live worked example in which PESTO’s smoother is compared against an
-independent reference implementation of the same update.</p>
+actually the same algorithm as the one I am running now, and does it get
+the same answers?</em> This vignette answers it in three parts: a
+lineage table saying which tool implements which estimator, a frozen
+head-to-head benchmark of PESTO against classic PEST and PEST++ on
+identical inverse problems, and a live worked example in which PESTO’s
+smoother is compared against an independent reference implementation of
+the same update.</p>
 </div>
 <div class="section level2">
 <h2 id="what">What<a class="anchor" aria-label="anchor" href="#what"></a>
@@ -104,13 +104,14 @@ ensemble smoother after Chen and Oliver (2013), which classic PEST does
 not provide.</p>
 <p><strong>PESTO</strong> brings that smoother family natively into R
 through <a href="../html/pesto_ies_callback.html"><code>pesto_ies_callback()</code></a>,
-and adds surrogate acceleration, multi-fidelity, inflation and
-localisation, and an in-process forward-model callback. <a href="../html/pesto_ies.html"><code>pesto_ies()</code></a> drives the
-external <code>pestpp-ies</code> binary when one is wanted, and <a href="../html/pestpp_available.html"><code>pestpp_available()</code></a>
+and adds inflation and localisation, and an in-process forward-model
+callback. <a href="../html/pesto_ies.html"><code>pesto_ies()</code></a>
+drives the external <code>pestpp-ies</code> binary when one is wanted,
+and <a href="../html/pestpp_available.html"><code>pestpp_available()</code></a>
 probes for it without erroring. <a href="../html/create_pest_scenario.html"><code>create_pest_scenario()</code></a>,
-<a href="../html/write_pst.html"><code>write_pst()</code></a> and <a href="../html/read_pst.html"><code>read_pst()</code></a> build and
-round-trip a PEST control file from R, so a problem defined in R is
-readable by the wider PEST toolchain. <a href="../html/pesto_reference_ies.html"><code>pesto_reference_ies()</code></a>
+<a href="../html/write_pst.html"><code>write_pst()</code></a> and <a href="../html/read_pst.html"><code>read_pst()</code></a> build, write
+and read a control file, so that PEST++ can run a problem defined in R.
+<a href="../html/pesto_reference_ies.html"><code>pesto_reference_ies()</code></a>
 is a compact pure-R implementation of the same smoother update, shipped
 as the comparison target the worked example uses.</p>
 <table class="table">
@@ -239,28 +240,21 @@ between the algorithm classes. Twenty seeds each.</caption>
 <span>  Problem          <span class="op">=</span> <span class="va">problem</span>,</span>
 <span>  Method           <span class="op">=</span> <span class="va">method</span>,</span>
 <span>  `RMSE (median)`  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">rmse_med</span>, <span class="fl">4</span><span class="op">)</span>,</span>
-<span>  `CI90 coverage`  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">ci90_cov</span>, <span class="fl">3</span><span class="op">)</span>,</span>
-<span>  `Wall-clock (s)` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">wallclock_s</span>, <span class="fl">2</span><span class="op">)</span>,</span>
 <span>  `Forward evals`  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">fwd_evals</span><span class="op">)</span></span>
 <span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <table class="table">
-<caption>Medians over 20 seeds. RMSE is to the known truth; the target
-for CI90 coverage is 0.90; forward evaluations are per single
-inversion.</caption>
+<caption>Medians over 20 seeds. RMSE is to the known truth; forward
+evaluations are per single inversion.</caption>
 <colgroup>
-<col width="18%">
-<col width="28%">
-<col width="13%">
-<col width="13%">
-<col width="14%">
-<col width="13%">
+<col width="25%">
+<col width="38%">
+<col width="17%">
+<col width="17%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">Problem</th>
 <th align="left">Method</th>
 <th align="right">RMSE (median)</th>
-<th align="right">CI90 coverage</th>
-<th align="right">Wall-clock (s)</th>
 <th align="right">Forward evals</th>
 </tr></thead>
 <tbody>
@@ -268,81 +262,48 @@ inversion.</caption>
 <td align="left">linear (well-posed)</td>
 <td align="left">PESTO (native IES)</td>
 <td align="right">0.0232</td>
-<td align="right">0.128</td>
-<td align="right">0.23</td>
 <td align="right">550</td>
 </tr>
 <tr class="even">
 <td align="left">linear (well-posed)</td>
 <td align="left">PEST (classic, GLM + PREDUNC)</td>
 <td align="right">0.0239</td>
-<td align="right">0.805</td>
-<td align="right">82.10</td>
 <td align="right">378</td>
 </tr>
 <tr class="odd">
 <td align="left">linear (well-posed)</td>
 <td align="left">PEST++ (pestpp-ies)</td>
 <td align="right">0.0243</td>
-<td align="right">0.218</td>
-<td align="right">197.32</td>
 <td align="right">950</td>
 </tr>
 <tr class="even">
 <td align="left">non-linear ODE</td>
 <td align="left">PESTO (native IES)</td>
 <td align="right">0.1371</td>
-<td align="right">0.540</td>
-<td align="right">1.51</td>
 <td align="right">1050</td>
 </tr>
 <tr class="odd">
 <td align="left">non-linear ODE</td>
 <td align="left">PEST (classic, GLM + PREDUNC)</td>
 <td align="right">1.3230</td>
-<td align="right">0.970</td>
-<td align="right">62.93</td>
 <td align="right">262</td>
 </tr>
 <tr class="even">
 <td align="left">non-linear ODE</td>
 <td align="left">PEST++ (pestpp-ies)</td>
 <td align="right">0.1651</td>
-<td align="right">0.395</td>
-<td align="right">421.90</td>
 <td align="right">1850</td>
 </tr>
 </tbody>
 </table>
+<p>Two columns of the original study are left out because they do not
+compare the methods fairly. <strong>Times:</strong> the model command
+given to the external programs started a new R session for every run, so
+their times measure R starting up. <strong>Interval coverage:</strong>
+neither ensemble method perturbed the observations. PESTO did not do so
+at the time, and <code>pestpp-ies</code> does not unless told to. The
+intervals of both were therefore far too narrow.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">wide</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/dcast.data.table.html" class="external-link">dcast</a></span><span class="op">(</span><span class="va">primary</span>, <span class="va">problem</span> <span class="op">~</span> <span class="va">tool</span>, value.var <span class="op">=</span> <span class="st">"wallclock_s"</span><span class="op">)</span></span>
-<span><span class="va">tab_speed</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a></span><span class="op">(</span></span>
-<span>  Problem                 <span class="op">=</span> <span class="va">wide</span><span class="op">$</span><span class="va">problem</span>,</span>
-<span>  `PESTO vs classic PEST` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">wide</span><span class="op">$</span><span class="va">pest_predunc</span> <span class="op">/</span> <span class="va">wide</span><span class="op">$</span><span class="va">pesto_callback</span><span class="op">)</span>,</span>
-<span>  `PESTO vs PEST++`       <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">wide</span><span class="op">$</span><span class="va">pestpp_ies</span> <span class="op">/</span> <span class="va">wide</span><span class="op">$</span><span class="va">pesto_callback</span><span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<table class="table">
-<caption>Wall-clock speed-up factor, median over 20 seeds: how many
-times faster one inversion is under PESTO’s in-process driver.</caption>
-<thead><tr class="header">
-<th align="left">Problem</th>
-<th align="right">PESTO vs classic PEST</th>
-<th align="right">PESTO vs PEST++</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td align="left">linear (well-posed)</td>
-<td align="right">359</td>
-<td align="right">862</td>
-</tr>
-<tr class="even">
-<td align="left">non-linear ODE</td>
-<td align="right">42</td>
-<td align="right">280</td>
-</tr>
-</tbody>
-</table>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">primary</span>, <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">method</span>, <span class="va">rmse_med</span>, colour <span class="op">=</span> <span class="va">method</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_linerange.html" class="external-link">geom_pointrange</a></span><span class="op">(</span></span>
 <span>    <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>ymin <span class="op">=</span> <span class="va">rmse_iqr_lo</span>, ymax <span class="op">=</span> <span class="va">rmse_iqr_hi</span><span class="op">)</span>, linewidth <span class="op">=</span> <span class="fl">0.7</span></span>
@@ -368,30 +329,6 @@ while the linearised deterministic posterior degrades by an order of
 magnitude with a long upper whisker across seeds.
 </p>
 </div>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">primary</span>, <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">method</span>, <span class="va">wallclock_s</span>, fill <span class="op">=</span> <span class="va">method</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_bar.html" class="external-link">geom_col</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="op">~</span> <span class="va">problem</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html" class="external-link">scale_y_log10</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_fill_manual</a></span><span class="op">(</span>values <span class="op">=</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">PAL</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>, <span class="va">PAL</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span>, <span class="va">PAL</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span><span class="op">)</span>, <span class="va">m_order</span></span>
-<span>  <span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span></span>
-<span>    x <span class="op">=</span> <span class="cn">NULL</span>, y <span class="op">=</span> <span class="st">"wall-clock per inversion, s (log scale)"</span>,</span>
-<span>    title <span class="op">=</span> <span class="st">"Cost: in-process PESTO against file-coupled binaries"</span></span>
-<span>  <span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span>base_size <span class="op">=</span> <span class="fl">11</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.position <span class="op">=</span> <span class="st">"none"</span>,</span>
-<span>                 axis.text.x <span class="op">=</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_text</a></span><span class="op">(</span>angle <span class="op">=</span> <span class="fl">20</span>, hjust <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<div class="figure">
-<img src="pestpp-comparison-and-simulation_files/figure-html/speed-figure-1.png" class="r-plt" alt="Median wall-clock seconds per inversion on a logarithmic axis. PESTO's in-process driver sits below one second on the linear problem and near one second on the ODE; the file-coupled binaries sit in the tens to hundreds of seconds. The gap is two to three orders of magnitude and is an exchange cost, not an algorithmic one." width="1050"><p class="caption">
-Median wall-clock seconds per inversion on a logarithmic axis. PESTO’s
-in-process driver sits below one second on the linear problem and near
-one second on the ODE; the file-coupled binaries sit in the tens to
-hundreds of seconds. The gap is two to three orders of magnitude and is
-an exchange cost, not an algorithmic one.
-</p>
-</div>
 </div>
 <div class="section level3">
 <h3 id="does-pesto-drive-the-binary-faithfully">Does PESTO drive the binary faithfully?<a class="anchor" aria-label="anchor" href="#does-pesto-drive-the-binary-faithfully"></a>
@@ -407,49 +344,6 @@ the posterior ensembles element by element: the two agreed to the last
 bit, with a maximum absolute difference of zero. That record is cited
 here, not recomputed: reproducing it needs the external
 <code>pestpp-ies</code> binary, which no package build can assume.</p>
-</div>
-<div class="section level3">
-<h3 id="where-the-cost-model-comes-from">Where the cost model comes from<a class="anchor" aria-label="anchor" href="#where-the-cost-model-comes-from"></a>
-</h3>
-<p>PESTO’s performance rests on four levers, each with a cost model and
-a measured outcome.</p>
-<p><strong>Speed at matched accuracy.</strong> The speed-up is <span class="math inline">S = t_{\text{ref}} / t_{\text{PESTO}}</span>, median
-wall-clock per inversion, which the table above reports. It follows from
-a cost model rather than from fewer solves. A smoother with <span class="math inline">N</span> realisations over <span class="math inline">T</span> iterations performs about <span class="math inline">N(T{+}1)</span> forward solves; a file-coupled
-engine pays, per solve, the model cost <span class="math inline">c_m</span> plus an exchange overhead <span class="math inline">c_{io}</span> for the template write, the output
-parse and the process spawn, while the in-process callback pays <span class="math inline">c_m</span> alone: <span class="math display">t_{\text{file}} \approx N(T{+}1)\,(c_m + c_{io}),
-\qquad
-  t_{\text{PESTO}} \approx N(T{+}1)\,c_m + c_{\text{upd}} .</span> When
-the exchange dominates, which is the cheap-model regime of this
-benchmark, the speed-up approaches <span class="math inline">1 + c_{io}
-/ c_m</span>: the same number of solves at far lower per-solve overhead,
-with a C++ update kernel. The accuracy column and <em>Can PESTO recover
-APSIM’s own parameters?</em>, which recovers a known truth and brackets
-an independent optimiser on real data, are what say the accuracy is not
-paid away for it.</p>
-<p><strong>Evaluation economy.</strong> When the forward model itself is
-expensive, cost shifts to the <em>number</em> of expensive solves. A
-Gaussian-process surrogate (Rasmussen and Williams 2006) predicts the
-confident realisations and sends only the uncertain ones to the full
-model, <span class="math display">\text{saving} = 1 -
-\frac{n_{\text{model}}}{n_{\text{total}}},</span> a realisation taking
-the full model only when its predictive standard deviation exceeds a
-threshold. The saving is regime-dependent and the current release
-computes it as a projection rather than realising it, which <em>When can
-a surrogate stand in for the simulator?</em> sets out in full.</p>
-<p><strong>Cost-accuracy trade.</strong> With a cheap and an expensive
-fidelity correlated at <span class="math inline">\rho</span>, the
-control-variate combiner <a href="../html/mf_control_variate.html"><code>mf_control_variate()</code></a>
-(Kennedy and O’Hagan 2000; Glasserman 2003) attains <span class="math inline">\mathrm{Var}(\hat\mu_{\text{CV}}) =
-(1-\rho^2)\,\mathrm{Var}(\hat\mu_{\text{H}})</span>, so a
-well-correlated cheap model cuts the expensive-evaluation budget for a
-target variance by about <span class="math inline">(1-\rho^2)</span>.</p>
-<p><strong>Iteration economy.</strong> With <span class="math inline">\phi(\theta) = \sum_i w_i (d_i -
-g_i(\theta))^2</span> the weighted objective, the optional
-<code>phi_tol</code> stops once the relative reduction <span class="math inline">(\phi_{k-1}-\phi_k)/\phi_{k-1}</span> falls below a
-tolerance, spending no iterations on a plateau.</p>
-<p>These are gains in wall-clock time and evaluation budget, not in the
-number of base solves, and not in raw-interval calibration.</p>
 </div>
 <div class="section level3">
 <h3 id="a-worked-example-that-runs-here">A worked example that runs here<a class="anchor" aria-label="anchor" href="#a-worked-example-that-runs-here"></a>
@@ -470,7 +364,7 @@ actually identifies: every observation is the same weighted sum <span class="mat
 Fifteen observations therefore pin down one number, and no individual
 parameter, which is what makes this a searching test of two
 implementations rather than an easy one.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">20260425L</span><span class="op">)</span></span>
 <span><span class="va">n_par</span> <span class="op">&lt;-</span> <span class="fl">8L</span></span>
 <span><span class="va">par_names_A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"p%d"</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n_par</span><span class="op">)</span><span class="op">)</span></span>
@@ -485,10 +379,9 @@ implementations rather than an easy one.</p>
 <span><span class="va">obs_noise_sd_A</span> <span class="op">&lt;-</span> <span class="fl">0.02</span></span>
 <span><span class="va">y_obs_A</span> <span class="op">&lt;-</span> <span class="va">y_true_A</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">y_true_A</span><span class="op">)</span>, sd <span class="op">=</span> <span class="va">obs_noise_sd_A</span><span class="op">)</span></span>
 <span><span class="va">weights_A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">/</span> <span class="va">obs_noise_sd_A</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">y_obs_A</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>PESTO defines problems programmatically, with no pre-existing control
-file needed, and round-trips them through the PEST control-file format,
-so a problem built in R is readable by the wider PEST toolchain:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<p>PESTO can write a problem defined in R to a control file for
+PEST++:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">parameters_A</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a></span><span class="op">(</span></span>
 <span>  parnme <span class="op">=</span> <span class="va">par_names_A</span>, partrans <span class="op">=</span> <span class="st">"log"</span>, parchglim <span class="op">=</span> <span class="st">"factor"</span>,</span>
 <span>  parval1 <span class="op">=</span> <span class="fl">0.5</span>, parlbnd <span class="op">=</span> <span class="fl">0.001</span>, parubnd <span class="op">=</span> <span class="fl">5.0</span>, pargp <span class="op">=</span> <span class="st">"pgrp"</span></span>
@@ -500,13 +393,13 @@ so a problem built in R is readable by the wider PEST toolchain:</p>
 <span><span class="va">pst_A</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/create_pest_scenario.html">create_pest_scenario</a></span><span class="op">(</span></span>
 <span>  parameters <span class="op">=</span> <span class="va">parameters_A</span>, observations <span class="op">=</span> <span class="va">observations_A</span>,</span>
 <span>  model_command <span class="op">=</span> <span class="st">"python3 forward.py"</span>,</span>
-<span>  pestpp_options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ies_num_reals <span class="op">=</span> <span class="fl">60L</span><span class="op">)</span></span>
+<span>  pestpp_options <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ies_num_reals <span class="op">=</span> <span class="fl">80L</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">scratch_A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"pesto_scenA"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">scratch_A</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/write_pst.html">write_pst</a></span><span class="op">(</span><span class="va">pst_A</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">scratch_A</span>, <span class="st">"scenA.pst"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">pst_A_rt</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read_pst.html">read_pst</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">scratch_A</span>, <span class="st">"scenA.pst"</span><span class="op">)</span><span class="op">)</span>   <span class="co"># round-trip check</span></span>
+<span><span class="va">pst_A_rt</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read_pst.html">read_pst</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">scratch_A</span>, <span class="st">"scenA.pst"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>parameters_written <span class="op">=</span> <span class="va">pst_A_rt</span><span class="op">$</span><span class="va">control_data</span><span class="op">$</span><span class="va">npar</span>,</span>
 <span>  observations_written <span class="op">=</span> <span class="va">pst_A_rt</span><span class="op">$</span><span class="va">control_data</span><span class="op">$</span><span class="va">nobs</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   parameters_written observations_written </span></span>
@@ -515,9 +408,9 @@ so a problem built in R is readable by the wider PEST toolchain:</p>
 forward model: it keeps the C++ ensemble kernel but drives the outer
 loop in R, calling the forward model directly. The contract is the
 subject of <em>Wiring your own simulator into PESTO</em>.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">20260425L</span><span class="op">)</span></span>
-<span><span class="va">n_real_A</span> <span class="op">&lt;-</span> <span class="fl">60L</span></span>
+<span><span class="va">n_real_A</span> <span class="op">&lt;-</span> <span class="fl">80L</span></span>
 <span><span class="va">prior_A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n_real_A</span> <span class="op">*</span> <span class="va">n_par</span>, mean <span class="op">=</span> <span class="fl">0.5</span>, sd <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span>,</span>
 <span>                  nrow <span class="op">=</span> <span class="va">n_real_A</span>, ncol <span class="op">=</span> <span class="va">n_par</span>,</span>
 <span>                  dimnames <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="cn">NULL</span>, <span class="va">par_names_A</span><span class="op">)</span><span class="op">)</span></span>
@@ -542,12 +435,12 @@ subject of <em>Wiring your own simulator into PESTO</em>.</p>
 <span><span class="va">rmse_pesto_A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">post_mean_pesto</span> <span class="op">-</span> <span class="va">theta_true_A</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>seconds <span class="op">=</span> <span class="va">runtime_pesto_A</span>, posterior_rmse <span class="op">=</span> <span class="va">rmse_pesto_A</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt;        seconds posterior_rmse </span></span>
-<span><span class="co">#&gt;         0.0410         0.3072</span></span></code></pre></div>
+<span><span class="co">#&gt;          0.057          0.317</span></span></code></pre></div>
 <p>The package ships a compact pure-R reference produced by
 <code><a href="../reference/pesto_reference_ies.html">pesto_reference_ies()</a></code>, an independent implementation of the
 Chen and Oliver update on the same problem. It is the comparison target
 every reader sees by default.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cache_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"pestpp_cache"</span>,</span>
 <span>                          <span class="st">"scenario_a_reference.rds"</span>, package <span class="op">=</span> <span class="st">"PESTO"</span><span class="op">)</span></span>
 <span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nzchar</a></span><span class="op">(</span><span class="va">cache_path</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
@@ -576,7 +469,7 @@ every reader sees by default.</p>
 posterior has a closed form. Its posterior standard deviation follows
 from the prior precision plus the summed squared design weights over the
 observation variance.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s_of</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">theta</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">theta</span><span class="op">)</span> <span class="op">*</span> <span class="va">theta</span><span class="op">)</span></span>
 <span><span class="va">kernel_A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fl">15L</span><span class="op">)</span> <span class="op">/</span> <span class="fl">10.0</span><span class="op">)</span></span>
 <span><span class="va">prior_var_S</span> <span class="op">&lt;-</span> <span class="fl">0.4</span><span class="op">^</span><span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n_par</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
@@ -593,8 +486,8 @@ observation variance.</p>
 <span><span class="co">#&gt;            truth       pesto_mean   reference_mean analytic_post_sd </span></span>
 <span><span class="co">#&gt;          10.8900          10.8846          10.8387           0.0097 </span></span>
 <span><span class="co">#&gt;         pesto_sd     reference_sd </span></span>
-<span><span class="co">#&gt;           0.0112           0.1836</span></span></code></pre></div>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<span><span class="co">#&gt;           0.0093           0.1836</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tab_s</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/rbindlist.html" class="external-link">rbindlist</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a></span><span class="op">(</span>value <span class="op">=</span> <span class="va">s_pesto</span>, source <span class="op">=</span> <span class="st">"PESTO"</span><span class="op">)</span>,</span>
 <span>  <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a></span><span class="op">(</span>value <span class="op">=</span> <span class="va">s_ref</span>, source <span class="op">=</span> <span class="va">ref_label</span><span class="op">)</span></span>
@@ -625,7 +518,7 @@ deviations. Both implementations locate S; PESTO’s spread matches the
 analytic width closely, while the reference’s is markedly wider.
 </p>
 </div>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tab_agreement</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a></span><span class="op">(</span></span>
 <span>  Parameter  <span class="op">=</span> <span class="va">par_names_A</span>,</span>
 <span>  Truth      <span class="op">=</span> <span class="va">theta_true_A</span>,</span>
@@ -669,94 +562,94 @@ implementation.</caption>
 <tr class="odd">
 <td align="left">p1</td>
 <td align="right">1.20</td>
-<td align="right">0.5077</td>
-<td align="right">0.0109</td>
-<td align="right">1.1928</td>
+<td align="right">0.4782</td>
+<td align="right">-0.2239</td>
+<td align="right">1.0922</td>
 <td align="right">0.3343</td>
 <td align="right">0.1491</td>
 <td align="right">0.5620</td>
-<td align="right">51.87</td>
+<td align="right">43.05</td>
 </tr>
 <tr class="even">
 <td align="left">p2</td>
 <td align="right">0.85</td>
-<td align="right">0.4140</td>
-<td align="right">-0.3338</td>
-<td align="right">1.1004</td>
+<td align="right">0.3898</td>
+<td align="right">-0.3660</td>
+<td align="right">1.0667</td>
 <td align="right">0.4269</td>
 <td align="right">0.2208</td>
 <td align="right">0.8497</td>
-<td align="right">3.02</td>
+<td align="right">8.69</td>
 </tr>
 <tr class="odd">
 <td align="left">p3</td>
 <td align="right">0.55</td>
-<td align="right">0.4316</td>
-<td align="right">-0.1959</td>
-<td align="right">1.0516</td>
+<td align="right">0.4400</td>
+<td align="right">-0.1101</td>
+<td align="right">0.9457</td>
 <td align="right">0.4277</td>
 <td align="right">0.1613</td>
 <td align="right">0.8239</td>
-<td align="right">0.91</td>
+<td align="right">2.88</td>
 </tr>
 <tr class="even">
 <td align="left">p4</td>
 <td align="right">0.40</td>
-<td align="right">0.5053</td>
-<td align="right">-0.0473</td>
-<td align="right">1.0336</td>
+<td align="right">0.3194</td>
+<td align="right">-0.2331</td>
+<td align="right">0.9205</td>
 <td align="right">0.2854</td>
 <td align="right">0.0745</td>
 <td align="right">0.5547</td>
-<td align="right">77.05</td>
+<td align="right">11.91</td>
 </tr>
 <tr class="odd">
 <td align="left">p5</td>
 <td align="right">0.30</td>
-<td align="right">0.3713</td>
-<td align="right">-0.2503</td>
-<td align="right">0.9923</td>
+<td align="right">0.3307</td>
+<td align="right">-0.3070</td>
+<td align="right">0.9916</td>
 <td align="right">0.2716</td>
 <td align="right">0.1125</td>
 <td align="right">0.5962</td>
-<td align="right">36.71</td>
+<td align="right">21.76</td>
 </tr>
 <tr class="even">
 <td align="left">p6</td>
 <td align="right">0.22</td>
-<td align="right">0.4052</td>
-<td align="right">-0.2265</td>
-<td align="right">1.1666</td>
+<td align="right">0.2615</td>
+<td align="right">-0.3118</td>
+<td align="right">0.8333</td>
 <td align="right">0.2754</td>
 <td align="right">0.1491</td>
 <td align="right">0.4011</td>
-<td align="right">47.13</td>
+<td align="right">5.05</td>
 </tr>
 <tr class="odd">
 <td align="left">p7</td>
 <td align="right">0.16</td>
-<td align="right">0.0522</td>
-<td align="right">-0.3813</td>
-<td align="right">0.5085</td>
+<td align="right">0.1752</td>
+<td align="right">-0.3168</td>
+<td align="right">0.7434</td>
 <td align="right">0.2985</td>
 <td align="right">0.1580</td>
 <td align="right">0.4556</td>
-<td align="right">82.51</td>
+<td align="right">41.31</td>
 </tr>
 <tr class="even">
 <td align="left">p8</td>
 <td align="right">0.10</td>
-<td align="right">0.1975</td>
-<td align="right">-0.3541</td>
-<td align="right">0.7525</td>
+<td align="right">0.3225</td>
+<td align="right">-0.1110</td>
+<td align="right">0.8340</td>
 <td align="right">0.2658</td>
 <td align="right">0.1386</td>
 <td align="right">0.4441</td>
-<td align="right">25.70</td>
+<td align="right">21.33</td>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tab_pp</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/rbindlist.html" class="external-link">rbindlist</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a></span><span class="op">(</span>parameter <span class="op">=</span> <span class="va">par_names_A</span>, mean <span class="op">=</span> <span class="va">post_mean_pesto</span>,</span>
 <span>                         q05 <span class="op">=</span> <span class="va">post_q05_pesto</span>, q95 <span class="op">=</span> <span class="va">post_q95_pesto</span>,</span>
@@ -818,47 +711,26 @@ degrades to 1.32, a factor of 8 worse, with an upper quartile of 51
 across seeds. The linearisation is reliable where the forward map is
 near-linear and fragile where it is not, and that is the whole content
 of the choice between the two families.</p>
-<p><strong>Speed is wall-clock, not fewer evaluations.</strong> PESTO is
-between 42 and 862 times faster in wall-clock across the four
-comparisons in the speed-up table. The cause is not fewer forward
-solves: on the linear problem PESTO takes 550 forward evaluations
-against classic PEST’s 378, so the gradient-based method uses the
-fewest. PESTO evaluates the forward model in process and updates the
-ensemble in C++, avoiding the per-evaluation file exchange and process
-spawn the file-coupled binaries pay on every call. The conformance arm
-cited above says the other half of the same story: when PESTO is asked
-to drive the binary rather than replace it, the answer it returns is the
-binary’s own answer, bit for bit.</p>
-<p><strong>The CI90 column is a pre-fix figure and should be read as
-one.</strong> PESTO’s benchmarked raw credible intervals under-cover
-badly, at 0.128 on the linear problem against a nominal 0.90. The cause
-has since been identified and fixed: the smoother assimilated the same
-unperturbed observation vector into every realisation, so the ensemble
-was a cloud around the best fit rather than a posterior sample. The
-development version perturbs the observations per realisation under an
-ES-MDA schedule and recovers the analytic posterior covariance and
-nominal interval coverage on a linear-Gaussian problem with a
-closed-form answer, as <em>Posterior spread and observation
-perturbation</em> in <a href="../html/pesto_ies_callback.html"><code>?pesto_ies_callback</code></a>
-sets out. Re-running this benchmark needs the external PEST and PEST++
-binaries, which are absent here, so the table still carries the pre-fix
-calibration row; the accuracy, cost and forward-evaluation columns are
-unaffected. Measure coverage on your own problem in either case.</p>
+<p><strong>The gradient method needs the fewest model runs.</strong> On
+the linear problem PESTO takes 550 forward evaluations against classic
+PEST’s 378. When each run is expensive, the model is smooth and a best
+fit with linearised uncertainty is enough, PEST or
+<code>pestpp-glm</code> is the better choice.</p>
 <p>The worked example closes the loop with a live comparison, and it is
 the most searching of the three because the design identifies only one
 number. On the quantity the data can constrain, the weighted sum <span class="math inline">S</span>, PESTO’s posterior mean sits 0.05 per cent
 from the truth and the reference’s 0.47 per cent, and the two agree with
-each other to 0.42 per cent. PESTO’s posterior spread on <span class="math inline">S</span> is 1.16 times the closed-form posterior
+each other to 0.42 per cent. PESTO’s posterior spread on <span class="math inline">S</span> is 0.97 times the closed-form posterior
 standard deviation, so it is close to correctly calibrated on the
 identified direction; the reference implementation’s is 19 times that
 width, which is the visible difference between the two densities in the
 figure.</p>
 <p>The per-parameter numbers tell the other half of the story and should
 not be read as disagreement about the answer. Root-mean-square error to
-the true parameter vector is 0.307 for PESTO and 0.355 for the
+the true parameter vector is 0.317 for PESTO and 0.355 for the
 reference, both large beside parameter values that run from 1.2 down to
-0.1, and the inversion itself took 0.04 seconds. Individual posterior
-means differ by up to 83 per cent between the two implementations, and
+0.1, and the inversion itself took 0.06 seconds. Individual posterior
+means differ by up to 43 per cent between the two implementations, and
 neither recovers the individual truths, because a rank-one design leaves
 seven of the eight directions unconstrained by the data: the smoothers
 move those directions only as far as their own prior draws and damping
@@ -875,39 +747,28 @@ figure shows.</p>
 <p>The benchmark is two problems, both small and both synthetic, at
 twenty seeds each; it establishes the direction of the differences
 between the algorithm classes and not their size on a real
-simulator-backed calibration, where the forward model rather than the
-exchange overhead dominates the cost. The speed-up figures come from a
-cheap-model regime by construction: where a single forward solve costs a
-minute, the exchange overhead is a rounding error and the same table
-would show ratios near one. The calibration column predates the
-observation-perturbation fix and cannot be regenerated without the
-external binaries, so it records the earlier behaviour rather than the
-current one. Inflation strength is problem dependent, and two
-independent instruments, a joint-calibration coverage test and this
-cross-tool benchmark, disagreed on the optimal relaxation strength,
-which means there is no universal default: report coverage and tune to
-it. The conformance result cited above covers one problem, one option
-set and one binary version, so it establishes that PESTO drove
-<code>pestpp-ies</code> faithfully in that configuration rather than in
-every configuration. The worked example compares PESTO against a
-reference implementation shipped in the same package, which is a weaker
-independence than the external-binary comparison; the external
-comparison is the frozen benchmark, and the two are meant to be read
-together.</p>
+simulator-backed calibration, where the model itself takes most of the
+time. The frozen PESTO results predate its current default, which
+perturbs the observations for each realisation. The benchmark says
+nothing about speed or about interval coverage. The conformance result
+cited above covers one problem, one option set and one binary version,
+so it establishes that PESTO drove <code>pestpp-ies</code> faithfully in
+that configuration rather than in every configuration. The worked
+example compares PESTO against a reference implementation shipped in the
+same package, which is a weaker independence than the external-binary
+comparison; the external comparison is the frozen benchmark, and the two
+are meant to be read together.</p>
 </div>
 <div class="section level2">
 <h2 id="what-to-read-next">What to read next<a class="anchor" aria-label="anchor" href="#what-to-read-next"></a>
 </h2>
 <p><em>Wiring your own simulator into PESTO</em> is the contract the
-in-process driver is built on, and the reason the wall-clock gap above
-exists at all. <em>Can PESTO recover APSIM’s own parameters?</em> is the
-same comparison against a real simulator, including a cross-check
-against an independent optimiser on real measured biomass. <em>My
-posterior looks too confident: is the ensemble collapsing?</em> is where
-the calibration question raised by the CI90 column is worked through
-against a closed-form posterior. <em>When can a surrogate stand in for
-the simulator?</em> takes up the evaluation-economy lever named in the
-cost model.</p>
+in-process driver is built on. <em>Can PESTO recover APSIM’s own
+parameters?</em> is the same comparison against a real simulator,
+including a cross-check against an independent optimiser on real
+measured biomass. <em>My posterior looks too confident: is the ensemble
+collapsing?</em> checks interval width against a closed-form
+posterior.</p>
 </div>
 <div class="section level2">
 <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a>
@@ -920,19 +781,9 @@ uncertainty quantification. <em>Computational Geosciences</em>, 17(4),
 <li>Doherty, J. (2015). <em>Calibration and Uncertainty Analysis for
 Complex Environmental Models</em>. Watermark Numerical Computing,
 Brisbane.</li>
-<li>Emerick, A. A., &amp; Reynolds, A. C. (2013). Ensemble smoother with
-multiple data assimilation. <em>Computers &amp; Geosciences</em>, 55,
-3-15.</li>
 <li>Evensen, G. (2018). Analysis of iterative ensemble smoothers for
 solving inverse problems. <em>Computational Geosciences</em>, 22(3),
 885-908.</li>
-<li>Glasserman, P. (2003). <em>Monte Carlo Methods in Financial
-Engineering</em>. Springer, New York.</li>
-<li>Kennedy, M. C., &amp; O’Hagan, A. (2000). Predicting the output from
-a complex computer code when fast approximations are available.
-<em>Biometrika</em>, 87(1), 1-13.</li>
-<li>Rasmussen, C. E., &amp; Williams, C. K. I. (2006). <em>Gaussian
-Processes for Machine Learning</em>. MIT Press, Cambridge, MA.</li>
 <li>White, J. T., Hunt, R. J., Fienen, M. N., &amp; Doherty, J. E.
 (2020). <em>Approaches to Highly Parameterized Inversion: PEST++ Version
 5</em>. U.S. Geological Survey Techniques and Methods 7-C26.</li>
@@ -955,7 +806,7 @@ classic PEST 18.25 and <code>pestpp-ies</code> 5.2.16, twenty seeds per
 cell; the conformance result cited in the <em>Do</em> section was run on
 2026-07-16 against <code>pestpp-ies</code> 5.2.16. Neither is recomputed
 here. Package versions for this rendering follow.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; R version 4.6.2 (2026-10-29)</span></span>
 <span><span class="co">#&gt; Platform: x86_64-pc-linux-gnu</span></span>
@@ -978,15 +829,15 @@ here. Package versions for this rendering follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.12.0.9000</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.12.1</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
-<span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.52         </span></span>
-<span><span class="co">#&gt;  [4] rlang_1.3.0         xfun_0.63           otel_0.3.0         </span></span>
-<span><span class="co">#&gt;  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.0.0     </span></span>
+<span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         </span></span>
+<span><span class="co">#&gt;  [4] rlang_1.3.0         xfun_0.64           otel_0.3.0         </span></span>
+<span><span class="co">#&gt;  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.1.0     </span></span>
 <span><span class="co">#&gt; [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         </span></span>
 <span><span class="co">#&gt; [13] htmltools_0.5.9     ragg_1.6.0          sass_0.5.0         </span></span>
-<span><span class="co">#&gt; [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         </span></span>
+<span><span class="co">#&gt; [16] scales_1.4.0        rmarkdown_2.33      grid_4.6.2         </span></span>
 <span><span class="co">#&gt; [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      </span></span>
 <span><span class="co">#&gt; [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     </span></span>
 <span><span class="co">#&gt; [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         </span></span>

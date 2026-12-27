@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -91,9 +91,9 @@ S7 class carrying the parameter ensemble, the simulated outputs, the
 assimilation context (weights and target observations), the seed, the
 method, the lambda schedule, the failure rate, provenance strings, and a
 SHA-256 hash over the data. It is a versioned <em>data contract</em>,
-not a convenience wrapper: PESTO owns it as the orchestra’s C2 contract,
-and consuming members read it through the four verbs below rather than
-through PESTO’s list internals.</p>
+not a convenience wrapper: PESTO defines the format, and other code
+reads it through the four verbs below rather than through PESTO’s list
+internals.</p>
 <p><a href="../html/as_manifest.html"><code>as_manifest()</code></a>
 builds one from a run. <a href="../html/write_manifest.html"><code>write_manifest()</code></a>
 serialises it as a YAML entry plus sidecar files, in one of three
@@ -150,7 +150,10 @@ here so the handover has something real to carry.</p>
 <span>  noptmax        <span class="op">=</span> <span class="fl">8L</span>,</span>
 <span>  seed           <span class="op">=</span> <span class="fl">20260902L</span>,</span>
 <span>  verbose        <span class="op">=</span> <span class="cn">FALSE</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: 2 of 120 realisations missed at least one update because their model</span></span>
+<span><span class="co">#&gt; run failed. They stay in the returned ensemble but are not posterior draws, and</span></span>
+<span><span class="co">#&gt; they distort its spread. Leave out the rows listed in `$missed_update`.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="wrapping-it">Wrapping it<a class="anchor" aria-label="anchor" href="#wrapping-it"></a>
@@ -159,18 +162,18 @@ here so the handover has something real to carry.</p>
 <code class="sourceCode R"><span><span class="va">man</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_manifest.html">as_manifest</a></span><span class="op">(</span><span class="va">fit</span>, seed <span class="op">=</span> <span class="fl">20260902L</span>, apsim_version <span class="op">=</span> <span class="cn">NA_character_</span><span class="op">)</span></span>
 <span><span class="va">man</span></span>
 <span><span class="co">#&gt; &lt;pesto_ensemble_manifest&gt; schema 1.1.0</span></span>
-<span><span class="co">#&gt;   run_id        : ies_callback_20261211_082851_db01310c</span></span>
+<span><span class="co">#&gt;   run_id        : ies_callback_20261227_075211_edd861cc</span></span>
 <span><span class="co">#&gt;   method        : ies_callback  (noptmax=8)</span></span>
 <span><span class="co">#&gt;   ensemble      : 120 realisations x 3 parameters | 12 observations</span></span>
 <span><span class="co">#&gt;   failure rate  : 1.20%</span></span>
-<span><span class="co">#&gt;   pesto version : 0.12.0.9000  apsim: NA</span></span>
-<span><span class="co">#&gt;   timestamp     : 2026-12-11T08:28:51+0000</span></span>
+<span><span class="co">#&gt;   pesto version : 0.12.1  apsim: NA</span></span>
+<span><span class="co">#&gt;   timestamp     : 2026-12-27T07:52:11+0000</span></span>
 <span><span class="co">#&gt;   data hash     : sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80</span></span></code></pre></div>
 <p>Every slot is reachable through the standard S7 accessor, which is
 what a consumer uses instead of reaching into a list:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">man</span><span class="op">@</span><span class="va">run_id</span></span>
-<span><span class="co">#&gt; [1] "ies_callback_20261211_082851_db01310c"</span></span>
+<span><span class="co">#&gt; [1] "ies_callback_20261227_075211_edd861cc"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">schema_version</span></span>
 <span><span class="co">#&gt; [1] "1.1.0"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">data_hash</span></span>
@@ -279,7 +282,7 @@ else:</p>
 <span>  collapse <span class="op">=</span> <span class="st">"\n"</span></span>
 <span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; schema_version: 1.1.0</span></span>
-<span><span class="co">#&gt; run_id: ies_callback_20261211_082851_db01310c</span></span>
+<span><span class="co">#&gt; run_id: ies_callback_20261227_075211_edd861cc</span></span>
 <span><span class="co">#&gt; data_hash: sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80</span></span>
 <span><span class="co">#&gt; format: rds</span></span>
 <span><span class="co">#&gt; integrity: verifiable</span></span>
@@ -291,7 +294,7 @@ else:</p>
 <span><span class="co">#&gt; seed: 20260902</span></span>
 <span><span class="co">#&gt; fidelity: ~</span></span>
 <span><span class="co">#&gt; apsim_version: ~</span></span>
-<span><span class="co">#&gt; pesto_version: 0.12.0.9000</span></span></code></pre></div>
+<span><span class="co">#&gt; pesto_version: 0.12.1</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="three-formats-three-integrity-contracts">Three formats, three integrity contracts<a class="anchor" aria-label="anchor" href="#three-formats-three-integrity-contracts"></a>
@@ -460,28 +463,12 @@ would have seen a posterior, rather than a missing file.</p>
 <span><span class="fu"><a href="../reference/is_pesto_abstention.html">is_pesto_abstention</a></span><span class="op">(</span><span class="va">res_off</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span>
 <span><span class="va">res_off</span></span>
-<span><span class="co">#&gt; $reason</span></span>
-<span><span class="co">#&gt; [1] "surrogate_off_design"</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $detail</span></span>
-<span><span class="co">#&gt; [1] "surrogate training regime is unfavourable: n_train = 30 for n_params = 12 (ratio 2.50 &lt; the check_surrogate_regime() default floor of 5)."</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $diagnostics</span></span>
-<span><span class="co">#&gt; $diagnostics$n_train</span></span>
-<span><span class="co">#&gt; [1] 30</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $diagnostics$n_params</span></span>
-<span><span class="co">#&gt; [1] 12</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $scope</span></span>
-<span><span class="co">#&gt; [1] "call"</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $abstained</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; attr(,"class")</span></span>
-<span><span class="co">#&gt; [1] "pesto_abstention"</span></span></code></pre></div>
+<span><span class="co">#&gt; &lt;pesto_abstention&gt;</span></span>
+<span><span class="co">#&gt;   scope:  call</span></span>
+<span><span class="co">#&gt;   reason: surrogate_off_design</span></span>
+<span><span class="co">#&gt;   detail: surrogate training regime is unfavourable: n_train = 30 for n_params = 12 (ratio 2.50 &lt; the check_surrogate_regime() default floor of 5).</span></span>
+<span><span class="co">#&gt;   n_train: 30</span></span>
+<span><span class="co">#&gt;   n_params: 12</span></span></code></pre></div>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">man_declined</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_manifest.html">as_manifest</a></span><span class="op">(</span><span class="va">res_off</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">man_declined</span><span class="op">@</span><span class="va">params</span><span class="op">)</span></span>
@@ -532,7 +519,7 @@ obligation:</p>
 <span><span class="op">}</span></span>
 <span></span>
 <span><span class="fu">consume</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_both</span>, <span class="st">"wagga_2026_run01.yaml"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "accepted: 120 realisations, run ies_callback_20261211_082851_db01310c"</span></span>
+<span><span class="co">#&gt; [1] "accepted: 120 realisations, run ies_callback_20261227_075211_edd861cc"</span></span>
 <span><span class="fu">consume</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_export</span>, <span class="st">"snapshot.yaml"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "declined: integrity not verifiable"</span></span>
 <span><span class="fu">consume</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_declined</span>, <span class="st">"declined.yaml"</span><span class="op">)</span><span class="op">)</span></span>
@@ -644,15 +631,15 @@ vignette. Package versions follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.12.0.9000</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.12.1</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
-<span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.52         </span></span>
-<span><span class="co">#&gt;  [4] rlang_1.3.0         xfun_0.63           otel_0.3.0         </span></span>
-<span><span class="co">#&gt;  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.0.0     </span></span>
+<span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         </span></span>
+<span><span class="co">#&gt;  [4] rlang_1.3.0         xfun_0.64           otel_0.3.0         </span></span>
+<span><span class="co">#&gt;  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.1.0     </span></span>
 <span><span class="co">#&gt; [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         </span></span>
 <span><span class="co">#&gt; [13] htmltools_0.5.9     ragg_1.6.0          sass_0.5.0         </span></span>
-<span><span class="co">#&gt; [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         </span></span>
+<span><span class="co">#&gt; [16] scales_1.4.0        rmarkdown_2.33      grid_4.6.2         </span></span>
 <span><span class="co">#&gt; [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      </span></span>
 <span><span class="co">#&gt; [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     </span></span>
 <span><span class="co">#&gt; [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         </span></span>

@@ -14,13 +14,13 @@ PAL <- c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#F0E442",
 I already have a PEST workflow that works, and switching an established
 calibration to a new tool is a risk I need a reason to take. Before I
 move, the question I want answered is: *is PESTO’s smoother actually the
-same algorithm as the one I am running now, does it get the same
-answers, and what does going native in R cost or buy me?* This vignette
-answers it in three parts: a lineage table saying which tool implements
-which estimator, a frozen head-to-head benchmark of PESTO against
-classic PEST and PEST++ on identical inverse problems, and a live worked
-example in which PESTO’s smoother is compared against an independent
-reference implementation of the same update.
+same algorithm as the one I am running now, and does it get the same
+answers?* This vignette answers it in three parts: a lineage table
+saying which tool implements which estimator, a frozen head-to-head
+benchmark of PESTO against classic PEST and PEST++ on identical inverse
+problems, and a live worked example in which PESTO’s smoother is
+compared against an independent reference implementation of the same
+update.
 
 ## What
 
@@ -39,17 +39,17 @@ Oliver (2013), which classic PEST does not provide.
 
 **PESTO** brings that smoother family natively into R through
 [`pesto_ies_callback()`](https://max578.github.io/PESTO/html/pesto_ies_callback.md),
-and adds surrogate acceleration, multi-fidelity, inflation and
-localisation, and an in-process forward-model callback.
+and adds inflation and localisation, and an in-process forward-model
+callback.
 [`pesto_ies()`](https://max578.github.io/PESTO/html/pesto_ies.md) drives
 the external `pestpp-ies` binary when one is wanted, and
 [`pestpp_available()`](https://max578.github.io/PESTO/html/pestpp_available.md)
 probes for it without erroring.
 [`create_pest_scenario()`](https://max578.github.io/PESTO/html/create_pest_scenario.md),
 [`write_pst()`](https://max578.github.io/PESTO/html/write_pst.md) and
-[`read_pst()`](https://max578.github.io/PESTO/html/read_pst.md) build
-and round-trip a PEST control file from R, so a problem defined in R is
-readable by the wider PEST toolchain.
+[`read_pst()`](https://max578.github.io/PESTO/html/read_pst.md) build,
+write and read a control file, so that PEST++ can run a problem defined
+in R.
 [`pesto_reference_ies()`](https://max578.github.io/PESTO/html/pesto_reference_ies.md)
 is a compact pure-R implementation of the same smoother update, shipped
 as the comparison target the worked example uses.
@@ -134,41 +134,29 @@ tab_primary <- primary[, .(
   Problem          = problem,
   Method           = method,
   `RMSE (median)`  = round(rmse_med, 4),
-  `CI90 coverage`  = round(ci90_cov, 3),
-  `Wall-clock (s)` = round(wallclock_s, 2),
   `Forward evals`  = round(fwd_evals)
 )]
 ```
 
-| Problem | Method | RMSE (median) | CI90 coverage | Wall-clock (s) | Forward evals |
-|:---|:---|---:|---:|---:|---:|
-| linear (well-posed) | PESTO (native IES) | 0.0232 | 0.128 | 0.23 | 550 |
-| linear (well-posed) | PEST (classic, GLM + PREDUNC) | 0.0239 | 0.805 | 82.10 | 378 |
-| linear (well-posed) | PEST++ (pestpp-ies) | 0.0243 | 0.218 | 197.32 | 950 |
-| non-linear ODE | PESTO (native IES) | 0.1371 | 0.540 | 1.51 | 1050 |
-| non-linear ODE | PEST (classic, GLM + PREDUNC) | 1.3230 | 0.970 | 62.93 | 262 |
-| non-linear ODE | PEST++ (pestpp-ies) | 0.1651 | 0.395 | 421.90 | 1850 |
+| Problem | Method | RMSE (median) | Forward evals |
+|:---|:---|---:|---:|
+| linear (well-posed) | PESTO (native IES) | 0.0232 | 550 |
+| linear (well-posed) | PEST (classic, GLM + PREDUNC) | 0.0239 | 378 |
+| linear (well-posed) | PEST++ (pestpp-ies) | 0.0243 | 950 |
+| non-linear ODE | PESTO (native IES) | 0.1371 | 1050 |
+| non-linear ODE | PEST (classic, GLM + PREDUNC) | 1.3230 | 262 |
+| non-linear ODE | PEST++ (pestpp-ies) | 0.1651 | 1850 |
 
-Medians over 20 seeds. RMSE is to the known truth; the target for CI90
-coverage is 0.90; forward evaluations are per single inversion. {.table}
+Medians over 20 seeds. RMSE is to the known truth; forward evaluations
+are per single inversion. {.table}
 
-``` r
-
-wide <- data.table::dcast(primary, problem ~ tool, value.var = "wallclock_s")
-tab_speed <- data.table::data.table(
-  Problem                 = wide$problem,
-  `PESTO vs classic PEST` = round(wide$pest_predunc / wide$pesto_callback),
-  `PESTO vs PEST++`       = round(wide$pestpp_ies / wide$pesto_callback)
-)
-```
-
-| Problem             | PESTO vs classic PEST | PESTO vs PEST++ |
-|:--------------------|----------------------:|----------------:|
-| linear (well-posed) |                   359 |             862 |
-| non-linear ODE      |                    42 |             280 |
-
-Wall-clock speed-up factor, median over 20 seeds: how many times faster
-one inversion is under PESTO’s in-process driver. {.table}
+Two columns of the original study are left out because they do not
+compare the methods fairly. **Times:** the model command given to the
+external programs started a new R session for every run, so their times
+measure R starting up. **Interval coverage:** neither ensemble method
+perturbed the observations. PESTO did not do so at the time, and
+`pestpp-ies` does not unless told to. The intervals of both were
+therefore far too narrow.
 
 ``` r
 
@@ -203,37 +191,6 @@ together; on the non-linear ODE the two ensemble methods stay close
 while the linearised deterministic posterior degrades by an order of
 magnitude with a long upper whisker across seeds.
 
-``` r
-
-ggplot2::ggplot(primary, ggplot2::aes(method, wallclock_s, fill = method)) +
-  ggplot2::geom_col() +
-  ggplot2::facet_wrap(~ problem) +
-  ggplot2::scale_y_log10() +
-  ggplot2::scale_fill_manual(values = stats::setNames(
-    c(PAL[1], PAL[2], PAL[3]), m_order
-  )) +
-  ggplot2::labs(
-    x = NULL, y = "wall-clock per inversion, s (log scale)",
-    title = "Cost: in-process PESTO against file-coupled binaries"
-  ) +
-  ggplot2::theme_minimal(base_size = 11) +
-  ggplot2::theme(legend.position = "none",
-                 axis.text.x = ggplot2::element_text(angle = 20, hjust = 1))
-```
-
-![Median wall-clock seconds per inversion on a logarithmic axis. PESTO's
-in-process driver sits below one second on the linear problem and near
-one second on the ODE; the file-coupled binaries sit in the tens to
-hundreds of seconds. The gap is two to three orders of magnitude and is
-an exchange cost, not an algorithmic
-one.](pestpp-comparison-and-simulation_files/figure-html/speed-figure-1.png)
-
-Median wall-clock seconds per inversion on a logarithmic axis. PESTO’s
-in-process driver sits below one second on the linear problem and near
-one second on the ODE; the file-coupled binaries sit in the tens to
-hundreds of seconds. The gap is two to three orders of magnitude and is
-an exchange cost, not an algorithmic one.
-
 ### Does PESTO drive the binary faithfully?
 
 The benchmark above compares algorithms. A separate question is whether
@@ -248,54 +205,6 @@ element: the two agreed to the last bit, with a maximum absolute
 difference of zero. That record is cited here, not recomputed:
 reproducing it needs the external `pestpp-ies` binary, which no package
 build can assume.
-
-### Where the cost model comes from
-
-PESTO’s performance rests on four levers, each with a cost model and a
-measured outcome.
-
-**Speed at matched accuracy.** The speed-up is S = t\_{\text{ref}} /
-t\_{\text{PESTO}}, median wall-clock per inversion, which the table
-above reports. It follows from a cost model rather than from fewer
-solves. A smoother with N realisations over T iterations performs about
-N(T{+}1) forward solves; a file-coupled engine pays, per solve, the
-model cost c_m plus an exchange overhead c\_{io} for the template write,
-the output parse and the process spawn, while the in-process callback
-pays c_m alone: t\_{\text{file}} \approx N(T{+}1)\\(c_m + c\_{io}),
-\qquad t\_{\text{PESTO}} \approx N(T{+}1)\\c_m + c\_{\text{upd}} . When
-the exchange dominates, which is the cheap-model regime of this
-benchmark, the speed-up approaches 1 + c\_{io} / c_m: the same number of
-solves at far lower per-solve overhead, with a C++ update kernel. The
-accuracy column and *Can PESTO recover APSIM’s own parameters?*, which
-recovers a known truth and brackets an independent optimiser on real
-data, are what say the accuracy is not paid away for it.
-
-**Evaluation economy.** When the forward model itself is expensive, cost
-shifts to the *number* of expensive solves. A Gaussian-process surrogate
-(Rasmussen and Williams 2006) predicts the confident realisations and
-sends only the uncertain ones to the full model, \text{saving} = 1 -
-\frac{n\_{\text{model}}}{n\_{\text{total}}}, a realisation taking the
-full model only when its predictive standard deviation exceeds a
-threshold. The saving is regime-dependent and the current release
-computes it as a projection rather than realising it, which *When can a
-surrogate stand in for the simulator?* sets out in full.
-
-**Cost-accuracy trade.** With a cheap and an expensive fidelity
-correlated at \rho, the control-variate combiner
-[`mf_control_variate()`](https://max578.github.io/PESTO/html/mf_control_variate.md)
-(Kennedy and O’Hagan 2000; Glasserman 2003) attains
-\mathrm{Var}(\hat\mu\_{\text{CV}}) =
-(1-\rho^2)\\\mathrm{Var}(\hat\mu\_{\text{H}}), so a well-correlated
-cheap model cuts the expensive-evaluation budget for a target variance
-by about (1-\rho^2).
-
-**Iteration economy.** With \phi(\theta) = \sum_i w_i (d_i -
-g_i(\theta))^2 the weighted objective, the optional `phi_tol` stops once
-the relative reduction (\phi\_{k-1}-\phi_k)/\phi\_{k-1} falls below a
-tolerance, spending no iterations on a plateau.
-
-These are gains in wall-clock time and evaluation budget, not in the
-number of base solves, and not in raw-interval calibration.
 
 ### A worked example that runs here
 
@@ -337,9 +246,7 @@ y_obs_A <- y_true_A + rnorm(length(y_true_A), sd = obs_noise_sd_A)
 weights_A <- rep(1 / obs_noise_sd_A, length(y_obs_A))
 ```
 
-PESTO defines problems programmatically, with no pre-existing control
-file needed, and round-trips them through the PEST control-file format,
-so a problem built in R is readable by the wider PEST toolchain:
+PESTO can write a problem defined in R to a control file for PEST++:
 
 ``` r
 
@@ -354,13 +261,13 @@ observations_A <- data.table::data.table(
 pst_A <- create_pest_scenario(
   parameters = parameters_A, observations = observations_A,
   model_command = "python3 forward.py",
-  pestpp_options = list(ies_num_reals = 60L)
+  pestpp_options = list(ies_num_reals = 80L)
 )
 
 scratch_A <- file.path(tempdir(), "pesto_scenA")
 dir.create(scratch_A, showWarnings = FALSE, recursive = TRUE)
 write_pst(pst_A, file.path(scratch_A, "scenA.pst"))
-pst_A_rt <- read_pst(file.path(scratch_A, "scenA.pst"))   # round-trip check
+pst_A_rt <- read_pst(file.path(scratch_A, "scenA.pst"))
 c(parameters_written = pst_A_rt$control_data$npar,
   observations_written = pst_A_rt$control_data$nobs)
 #>   parameters_written observations_written 
@@ -375,7 +282,7 @@ calling the forward model directly. The contract is the subject of
 ``` r
 
 set.seed(20260425L)
-n_real_A <- 60L
+n_real_A <- 80L
 prior_A <- matrix(rnorm(n_real_A * n_par, mean = 0.5, sd = 0.4),
                   nrow = n_real_A, ncol = n_par,
                   dimnames = list(NULL, par_names_A))
@@ -400,7 +307,7 @@ post_q95_pesto <- apply(post_A, 2L, quantile, 0.95)
 rmse_pesto_A <- sqrt(mean((post_mean_pesto - theta_true_A)^2))
 round(c(seconds = runtime_pesto_A, posterior_rmse = rmse_pesto_A), 4)
 #>        seconds posterior_rmse 
-#>         0.0410         0.3072
+#>          0.057          0.317
 ```
 
 The package ships a compact pure-R reference produced by
@@ -459,7 +366,7 @@ round(c(truth = s_truth, pesto_mean = mean(s_pesto),
 #>            truth       pesto_mean   reference_mean analytic_post_sd 
 #>          10.8900          10.8846          10.8387           0.0097 
 #>         pesto_sd     reference_sd 
-#>           0.0112           0.1836
+#>           0.0093           0.1836
 ```
 
 ``` r
@@ -520,14 +427,14 @@ tab_agreement[, `Relative difference (%)` :=
 
 | Parameter | Truth | PESTO mean | PESTO 5% | PESTO 95% | Reference mean | Reference 5% | Reference 95% | Relative difference (%) |
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p1 | 1.20 | 0.5077 | 0.0109 | 1.1928 | 0.3343 | 0.1491 | 0.5620 | 51.87 |
-| p2 | 0.85 | 0.4140 | -0.3338 | 1.1004 | 0.4269 | 0.2208 | 0.8497 | 3.02 |
-| p3 | 0.55 | 0.4316 | -0.1959 | 1.0516 | 0.4277 | 0.1613 | 0.8239 | 0.91 |
-| p4 | 0.40 | 0.5053 | -0.0473 | 1.0336 | 0.2854 | 0.0745 | 0.5547 | 77.05 |
-| p5 | 0.30 | 0.3713 | -0.2503 | 0.9923 | 0.2716 | 0.1125 | 0.5962 | 36.71 |
-| p6 | 0.22 | 0.4052 | -0.2265 | 1.1666 | 0.2754 | 0.1491 | 0.4011 | 47.13 |
-| p7 | 0.16 | 0.0522 | -0.3813 | 0.5085 | 0.2985 | 0.1580 | 0.4556 | 82.51 |
-| p8 | 0.10 | 0.1975 | -0.3541 | 0.7525 | 0.2658 | 0.1386 | 0.4441 | 25.70 |
+| p1 | 1.20 | 0.4782 | -0.2239 | 1.0922 | 0.3343 | 0.1491 | 0.5620 | 43.05 |
+| p2 | 0.85 | 0.3898 | -0.3660 | 1.0667 | 0.4269 | 0.2208 | 0.8497 | 8.69 |
+| p3 | 0.55 | 0.4400 | -0.1101 | 0.9457 | 0.4277 | 0.1613 | 0.8239 | 2.88 |
+| p4 | 0.40 | 0.3194 | -0.2331 | 0.9205 | 0.2854 | 0.0745 | 0.5547 | 11.91 |
+| p5 | 0.30 | 0.3307 | -0.3070 | 0.9916 | 0.2716 | 0.1125 | 0.5962 | 21.76 |
+| p6 | 0.22 | 0.2615 | -0.3118 | 0.8333 | 0.2754 | 0.1491 | 0.4011 | 5.05 |
+| p7 | 0.16 | 0.1752 | -0.3168 | 0.7434 | 0.2985 | 0.1580 | 0.4556 | 41.31 |
+| p8 | 0.10 | 0.3225 | -0.1110 | 0.8340 | 0.2658 | 0.1386 | 0.4441 | 21.33 |
 
 Posterior summaries on the same problem instance: PESTO’s native
 smoother against the shipped pure-R reference implementation. {.table}
@@ -601,40 +508,18 @@ reliable where the forward map is near-linear and fragile where it is
 not, and that is the whole content of the choice between the two
 families.
 
-**Speed is wall-clock, not fewer evaluations.** PESTO is between 42 and
-862 times faster in wall-clock across the four comparisons in the
-speed-up table. The cause is not fewer forward solves: on the linear
-problem PESTO takes 550 forward evaluations against classic PEST’s 378,
-so the gradient-based method uses the fewest. PESTO evaluates the
-forward model in process and updates the ensemble in C++, avoiding the
-per-evaluation file exchange and process spawn the file-coupled binaries
-pay on every call. The conformance arm cited above says the other half
-of the same story: when PESTO is asked to drive the binary rather than
-replace it, the answer it returns is the binary’s own answer, bit for
-bit.
-
-**The CI90 column is a pre-fix figure and should be read as one.**
-PESTO’s benchmarked raw credible intervals under-cover badly, at 0.128
-on the linear problem against a nominal 0.90. The cause has since been
-identified and fixed: the smoother assimilated the same unperturbed
-observation vector into every realisation, so the ensemble was a cloud
-around the best fit rather than a posterior sample. The development
-version perturbs the observations per realisation under an ES-MDA
-schedule and recovers the analytic posterior covariance and nominal
-interval coverage on a linear-Gaussian problem with a closed-form
-answer, as *Posterior spread and observation perturbation* in
-[`?pesto_ies_callback`](https://max578.github.io/PESTO/html/pesto_ies_callback.md)
-sets out. Re-running this benchmark needs the external PEST and PEST++
-binaries, which are absent here, so the table still carries the pre-fix
-calibration row; the accuracy, cost and forward-evaluation columns are
-unaffected. Measure coverage on your own problem in either case.
+**The gradient method needs the fewest model runs.** On the linear
+problem PESTO takes 550 forward evaluations against classic PEST’s 378.
+When each run is expensive, the model is smooth and a best fit with
+linearised uncertainty is enough, PEST or `pestpp-glm` is the better
+choice.
 
 The worked example closes the loop with a live comparison, and it is the
 most searching of the three because the design identifies only one
 number. On the quantity the data can constrain, the weighted sum S,
 PESTO’s posterior mean sits 0.05 per cent from the truth and the
 reference’s 0.47 per cent, and the two agree with each other to 0.42 per
-cent. PESTO’s posterior spread on S is 1.16 times the closed-form
+cent. PESTO’s posterior spread on S is 0.97 times the closed-form
 posterior standard deviation, so it is close to correctly calibrated on
 the identified direction; the reference implementation’s is 19 times
 that width, which is the visible difference between the two densities in
@@ -642,10 +527,10 @@ the figure.
 
 The per-parameter numbers tell the other half of the story and should
 not be read as disagreement about the answer. Root-mean-square error to
-the true parameter vector is 0.307 for PESTO and 0.355 for the
+the true parameter vector is 0.317 for PESTO and 0.355 for the
 reference, both large beside parameter values that run from 1.2 down to
-0.1, and the inversion itself took 0.04 seconds. Individual posterior
-means differ by up to 83 per cent between the two implementations, and
+0.1, and the inversion itself took 0.06 seconds. Individual posterior
+means differ by up to 43 per cent between the two implementations, and
 neither recovers the individual truths, because a rank-one design leaves
 seven of the eight directions unconstrained by the data: the smoothers
 move those directions only as far as their own prior draws and damping
@@ -661,37 +546,26 @@ figure shows.
 The benchmark is two problems, both small and both synthetic, at twenty
 seeds each; it establishes the direction of the differences between the
 algorithm classes and not their size on a real simulator-backed
-calibration, where the forward model rather than the exchange overhead
-dominates the cost. The speed-up figures come from a cheap-model regime
-by construction: where a single forward solve costs a minute, the
-exchange overhead is a rounding error and the same table would show
-ratios near one. The calibration column predates the
-observation-perturbation fix and cannot be regenerated without the
-external binaries, so it records the earlier behaviour rather than the
-current one. Inflation strength is problem dependent, and two
-independent instruments, a joint-calibration coverage test and this
-cross-tool benchmark, disagreed on the optimal relaxation strength,
-which means there is no universal default: report coverage and tune to
-it. The conformance result cited above covers one problem, one option
-set and one binary version, so it establishes that PESTO drove
-`pestpp-ies` faithfully in that configuration rather than in every
-configuration. The worked example compares PESTO against a reference
-implementation shipped in the same package, which is a weaker
-independence than the external-binary comparison; the external
-comparison is the frozen benchmark, and the two are meant to be read
-together.
+calibration, where the model itself takes most of the time. The frozen
+PESTO results predate its current default, which perturbs the
+observations for each realisation. The benchmark says nothing about
+speed or about interval coverage. The conformance result cited above
+covers one problem, one option set and one binary version, so it
+establishes that PESTO drove `pestpp-ies` faithfully in that
+configuration rather than in every configuration. The worked example
+compares PESTO against a reference implementation shipped in the same
+package, which is a weaker independence than the external-binary
+comparison; the external comparison is the frozen benchmark, and the two
+are meant to be read together.
 
 ## What to read next
 
 *Wiring your own simulator into PESTO* is the contract the in-process
-driver is built on, and the reason the wall-clock gap above exists at
-all. *Can PESTO recover APSIM’s own parameters?* is the same comparison
-against a real simulator, including a cross-check against an independent
-optimiser on real measured biomass. *My posterior looks too confident:
-is the ensemble collapsing?* is where the calibration question raised by
-the CI90 column is worked through against a closed-form posterior. *When
-can a surrogate stand in for the simulator?* takes up the
-evaluation-economy lever named in the cost model.
+driver is built on. *Can PESTO recover APSIM’s own parameters?* is the
+same comparison against a real simulator, including a cross-check
+against an independent optimiser on real measured biomass. *My posterior
+looks too confident: is the ensemble collapsing?* checks interval width
+against a closed-form posterior.
 
 ## References
 
@@ -701,17 +575,8 @@ evaluation-economy lever named in the cost model.
   689-703.
 - Doherty, J. (2015). *Calibration and Uncertainty Analysis for Complex
   Environmental Models*. Watermark Numerical Computing, Brisbane.
-- Emerick, A. A., & Reynolds, A. C. (2013). Ensemble smoother with
-  multiple data assimilation. *Computers & Geosciences*, 55, 3-15.
 - Evensen, G. (2018). Analysis of iterative ensemble smoothers for
   solving inverse problems. *Computational Geosciences*, 22(3), 885-908.
-- Glasserman, P. (2003). *Monte Carlo Methods in Financial Engineering*.
-  Springer, New York.
-- Kennedy, M. C., & O’Hagan, A. (2000). Predicting the output from a
-  complex computer code when fast approximations are available.
-  *Biometrika*, 87(1), 1-13.
-- Rasmussen, C. E., & Williams, C. K. I. (2006). *Gaussian Processes for
-  Machine Learning*. MIT Press, Cambridge, MA.
 - White, J. T., Hunt, R. J., Fienen, M. N., & Doherty, J. E. (2020).
   *Approaches to Highly Parameterized Inversion: PEST++ Version 5*. U.S.
   Geological Survey Techniques and Methods 7-C26.
@@ -755,15 +620,15 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.0.9000
+#> [1] PESTO_0.12.1
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.52         
-#>  [4] rlang_1.3.0         xfun_0.63           otel_0.3.0         
-#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.0.0     
+#>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         
+#>  [4] rlang_1.3.0         xfun_0.64           otel_0.3.0         
+#>  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.1.0     
 #> [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         
 #> [13] htmltools_0.5.9     ragg_1.6.0          sass_0.5.0         
-#> [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         
+#> [16] scales_1.4.0        rmarkdown_2.33      grid_4.6.2         
 #> [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      
 #> [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     
 #> [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         

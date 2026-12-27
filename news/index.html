@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -36,10 +36,70 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="pesto-development-version">PESTO (development version)<a class="anchor" aria-label="anchor" href="#pesto-development-version"></a></h2>
-<ul><li>Attaching the package prints a message: this is a development release, all exports are experimental, and it is not on CRAN.</li>
-<li>The compiled code builds without warnings against RcppEigen 0.5.0.1 (Eigen 5) as well as earlier versions.</li>
+<h2 class="pkg-version" data-toc-text="0.12.1" id="pesto-0121">PESTO 0.12.1<a class="anchor" aria-label="anchor" href="#pesto-0121"></a></h2>
+<p>This release fixes faults that gave wrong results with no error or warning. Rerun an analysis if a point under <em>Results that change</em> applies to it.</p>
+<div class="section level3">
+<h3 id="results-that-change-0-12-1">Results that change<a class="anchor" aria-label="anchor" href="#results-that-change-0-12-1"></a></h3>
+<ul><li>
+<code><a href="../reference/pesto_ies.html">pesto_ies()</a></code> returns the last iteration. With ten or more iterations it returned iteration 9, and after a failed run it could return the files of an earlier one.</li>
+<li>
+<code><a href="../reference/pesto_ies_callback.html">pesto_ies_callback()</a></code> and <code><a href="../reference/pesto_ies_filter.html">pesto_ies_filter()</a></code> match a named <code>obs</code>, a named <code>obs_sd</code> and the model output by name. Names used to be ignored, so output in another order gave wrong estimates.</li>
+<li>A missing or infinite value in <code>obs</code>, or an infinite model output, could turn the whole posterior into <code>NaN</code>. The first is now refused and the second counts as a failed run.</li>
+<li>
+<code><a href="../reference/pesto_ies_filter.html">pesto_ies_filter()</a></code> works with distance localisation over several windows. A single window that listed the observations in another order used the wrong distances.</li>
+<li>With <code>phi_tol</code>, an increase in phi is no longer reported as convergence.</li>
+<li>
+<code><a href="../reference/plot_phi.html">plot_phi()</a></code> and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> draw the mean phi of a fit. They averaged phi with the realisation number. <code><a href="../reference/plot_identifiability.html">plot_identifiability()</a></code> no longer gives every parameter the value 1.</li>
+<li>
+<code><a href="../reference/read_pst.html">read_pst()</a></code> returns the parameters of a file that <code><a href="../reference/write_pst.html">write_pst()</a></code> wrote, and <code><a href="../reference/write_pst.html">write_pst()</a></code> keeps 15 significant digits instead of 7.</li>
+<li>
+<code><a href="../reference/rsvd.html">rsvd()</a></code> and <code><a href="../reference/train_rff_surrogate.html">train_rff_surrogate()</a></code> draw from R’s random number generator, so <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> applies to them.</li>
 </ul></div>
+<div class="section level3">
+<h3 id="new-warnings-0-12-1">New warnings<a class="anchor" aria-label="anchor" href="#new-warnings-0-12-1"></a></h3>
+<ul><li>
+<code>pesto_small_ensemble_warning</code>: fewer than 10 realisations per parameter. The posterior spread is then too narrow.</li>
+<li>
+<code>pesto_missed_update_warning</code>: some model runs failed. The realisations are listed in the new <code>missed_update</code> element and are not posterior draws.</li>
+<li>
+<code>pesto_low_fidelity_warning</code>: a schedule uses a cheap fidelity level, whose bias stays in the posterior.</li>
+<li>
+<code>pesto_obs_names_warning</code>: the names of <code>obs</code> and of the output differ, so they are matched by position.</li>
+<li>
+<code>pesto_no_noise_warning</code>: pestpp-ies ran without observation noise.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="new-errors-0-12-1">New errors<a class="anchor" aria-label="anchor" href="#new-errors-0-12-1"></a></h3>
+<ul><li>
+<code><a href="../reference/pesto_ies.html">pesto_ies()</a></code>, <code><a href="../reference/pesto_glm.html">pesto_glm()</a></code>, <code><a href="../reference/pesto_sweep.html">pesto_sweep()</a></code> and <code><a href="../reference/pesto_sensitivity.html">pesto_sensitivity()</a></code> stop with class <code>pesto_pestpp_error</code> when the PEST++ program fails, and read only files that the run wrote.</li>
+<li>
+<code><a href="../reference/apsim_callback.html">apsim_callback()</a></code> refuses a node path that leads to no value in an <code>.apsimx</code> template. A misspelt parameter used to be ignored by APSIM.</li>
+<li>The compiled functions check the shape, size and values of their inputs. A mismatch could end the R session.</li>
+<li>An invalid <code>prior_ensemble</code>, <code>obs</code>, <code>obs_sd</code>, <code>windows</code>, <code>eigthresh</code> or <code>lambda</code> gives an error of class <code>pesto_input_error</code>. <code>noptmax</code>, <code>window_noptmax</code> and <code>seed</code> must be whole numbers.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="other-changes-0-12-1">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-0-12-1"></a></h3>
+<ul><li>
+<code><a href="../reference/pesto_ies.html">pesto_ies()</a></code> leaves <code>ies_num_reals</code> and <code>ies_lambda_mults</code> in the control file alone unless <code>num_reals</code> or <code>lambda_scale_fac</code> is given.</li>
+<li>
+<code>parcov</code>, <code>use_approx</code> and <code>use_prior_scaling</code> are deprecated. The first two never had an effect, and the third gave a wrong update.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows the summary of a result again. PESTO now needs S7 1.0.0.</li>
+<li>
+<code><a href="../reference/apsim_callback.html">apsim_callback()</a></code> no longer stops when the last realisation fails, and <code><a href="../reference/pesto_sweep.html">pesto_sweep()</a></code> reads the file given as <code>par_ensemble</code>.</li>
+<li>When too few model runs succeed to fit anything, the returned <code>pesto_abstention</code> says why they failed.</li>
+<li>
+<code><a href="../reference/ensemble_solution_mda.html">ensemble_solution_mda()</a></code> returns a zero update, not <code>NaN</code>, when the model outputs do not vary.</li>
+<li>The help of <code><a href="../reference/ensemble_solution.html">ensemble_solution()</a></code> gives the right sign: add the update when the residuals are <code>sim - obs</code>.</li>
+<li>The help of <code><a href="../reference/pesto_inflation.html">pesto_inflation()</a></code> and <code><a href="../reference/pesto_localisation.html">pesto_localisation()</a></code> says when they do harm. The surrogate help no longer claims to save model runs. The speed comparison with PEST and PEST++ is withdrawn, because it timed the start-up of
+<ol start="18" style="list-style-type: upper-alpha"><li></li>
+</ol></li>
+<li>
+<code>inst/validation/</code> holds 24 numerical tests against separately derived answers.</li>
+<li>Attaching the package prints a message: this is a development release.</li>
+<li>The compiled code builds without warnings against RcppEigen 0.5.0.1.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.12.0" id="pesto-0120">PESTO 0.12.0<a class="anchor" aria-label="anchor" href="#pesto-0120"></a></h2>
 <ul><li><p><code><a href="../reference/ode_forward_model.html">ode_forward_model()</a></code> takes driver series (weather, irrigation, a management schedule) through a new <code>drivers</code> argument: a table with a <code>time</code> column and one column per driver. The derivative function then receives the drivers at the current time, interpolated linearly between grid points, as a fourth argument, with both the built-in RK4 solver and <code>deSolve</code>. Outside the grid the first and last values are held constant (<code>deSolve</code> can evaluate the right-hand side slightly past the last time). Calls without <code>drivers</code> are unchanged.</p></li>

@@ -18,8 +18,10 @@ plot_phi(
 
 - result:
 
-  A `pesto_ies_result` or `pesto_glm_result` object, or a data.table
-  with columns `iteration` and `phi` (at minimum).
+  A `pesto_ies_result`, or a table of phi values in one of three
+  layouts: one row per iteration with columns `mean`, `min` and `max`;
+  one row per iteration with one column per realisation; or one row per
+  iteration and realisation with columns `realisation` and `phi`.
 
 - log_scale:
 

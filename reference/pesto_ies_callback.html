@@ -11,7 +11,7 @@ Each iteration:"><meta property="og:image" content="https://max578.github.io/PES
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -90,14 +90,17 @@ bare function.</p></dd>
 
 <dt id="arg-prior-ensemble">prior_ensemble<a class="anchor" aria-label="anchor" href="#arg-prior-ensemble"></a></dt>
 <dd><p>Matrix or data.table, <code>nreal x npar</code>. Columns are
-parameters; an optional <code>real_name</code> column is preserved if present.
-Column names supply parameter names. To <strong>warm-start</strong>, pass the parameter
-columns of a previous run's <code>par_ensemble</code> as the prior of the next: a
-posterior ensemble is itself a valid prior ensemble.</p></dd>
+parameters; a <code>real_name</code> column is ignored, and the result numbers the
+realisations <code>real_1</code>, <code>real_2</code> and so on, in the same order. Column names
+supply parameter names. To add <strong>new</strong> observations to an earlier
+calibration, pass the parameter columns of its <code>par_ensemble</code> as the prior.
+Do not do this with the same observations: they would be counted twice, and
+the posterior would be too narrow.</p></dd>
 
 
 <dt id="arg-obs">obs<a class="anchor" aria-label="anchor" href="#arg-obs"></a></dt>
-<dd><p>Named numeric vector. Target observations.</p></dd>
+<dd><p>Named numeric vector. Target observations. Missing or infinite
+values are refused; leave out an observation that was not made.</p></dd>
 
 
 <dt id="arg-obs-sd">obs_sd<a class="anchor" aria-label="anchor" href="#arg-obs-sd"></a></dt>
@@ -129,40 +132,37 @@ evaluate at each iteration (recycled / right-padded to <code>noptmax</code>). <c
 
 
 <dt id="arg-parcov">parcov<a class="anchor" aria-label="anchor" href="#arg-parcov"></a></dt>
-<dd><p>Numeric vector of length <code>npar</code>, the diagonal of the prior
-parameter covariance. Defaults to the column-wise variance of
-<code>prior_ensemble</code>; zero or negative entries are replaced with 1.0.</p></dd>
+<dd><p>Deprecated: it changes nothing and gives a warning. The prior
+spread is that of <code>prior_ensemble</code>.</p></dd>
 
 
 <dt id="arg-eigthresh">eigthresh<a class="anchor" aria-label="anchor" href="#arg-eigthresh"></a></dt>
-<dd><p>Numeric. SVD eigenvalue truncation threshold (default 1e-6).</p></dd>
+<dd><p>Numeric. Singular values below this fraction of the largest
+are dropped (default 1e-6). Must be less than 1.</p></dd>
 
 
 <dt id="arg-use-approx">use_approx<a class="anchor" aria-label="anchor" href="#arg-use-approx"></a></dt>
-<dd><p>Logical. If TRUE (default), skip the prior-scaling
-correction (upgrade_2); matches the typical <code>pestpp-ies</code> default.</p></dd>
+<dd><p>Deprecated: <code>FALSE</code> changes nothing and gives a warning.</p></dd>
 
 
 <dt id="arg-inflation">inflation<a class="anchor" aria-label="anchor" href="#arg-inflation"></a></dt>
 <dd><p>A <code><a href="pesto_inflation.html">pesto_inflation()</a></code> specification, or <code>NULL</code> (default)
-for no covariance inflation. Inflation counteracts ensemble
-under-dispersion – the progressive collapse of posterior spread a
-finite-ensemble smoother suffers. <code>NULL</code> leaves the update identical to
-the un-inflated smoother.</p></dd>
+for no covariance inflation. Read <em>When to use it</em> in
+<code><a href="pesto_inflation.html">pesto_inflation()</a></code> first: with fewer parameters than realisations,
+inflation can make the posterior several times too wide.</p></dd>
 
 
 <dt id="arg-localisation">localisation<a class="anchor" aria-label="anchor" href="#arg-localisation"></a></dt>
 <dd><p>A <code><a href="pesto_localisation.html">pesto_localisation()</a></code> specification, or <code>NULL</code>
-(default) for no localisation. Localisation tapers the Kalman gain to
-suppress spurious finite-sample parameter-observation correlations; the
-active path uses <code><a href="ensemble_solution_localised.html">ensemble_solution_localised()</a></code> (approximate / upgrade_1
-form), so a non-<code>NULL</code> <code>localisation</code> with <code>use_approx = FALSE</code> warns and
-drops the null-space correction.</p></dd>
+(default) for no localisation. The same caution applies; see
+<code><a href="pesto_localisation.html">pesto_localisation()</a></code>.</p></dd>
 
 
 <dt id="arg-on-failure">on_failure<a class="anchor" aria-label="anchor" href="#arg-on-failure"></a></dt>
 <dd><p>Character. <code>"na"</code> (default) carries failed realisations
-forward unchanged and proceeds; <code>"stop"</code> aborts on any failure.</p></dd>
+forward unchanged, lists them in <code>missed_update</code> and warns; <code>"stop"</code>
+aborts on any failure. A run fails when any of its outputs is missing or
+infinite.</p></dd>
 
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
@@ -173,7 +173,8 @@ forward unchanged and proceeds; <code>"stop"</code> aborts on any failure.</p></
 <dd><p>Numeric scalar or <code>NULL</code>. Optional convergence tolerance:
 when non-<code>NULL</code>, iteration stops early once the relative reduction in the
 mean objective function (phi) between successive iterations falls below
-<code>phi_tol</code> – the phi-reduction stopping rule of White (2018). <code>NULL</code>
+<code>phi_tol</code> – the phi-reduction stopping rule of White (2018). A rise in phi
+does not count as convergence, and the run continues. <code>NULL</code>
 (default) runs the full <code>noptmax</code> iterations, leaving the update
 byte-identical to the unchecked smoother. Use a smaller <code>phi_tol</code> to
 demand more iterations, a larger one to stop sooner. Note that stopping
@@ -217,7 +218,9 @@ where <code><a href="as_manifest.html">as_manifest()</a></code> carries it into 
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list of class <code>c("pesto_ies_callback_result", "pesto_ies_result")</code>
 with components:</p><dl><dt>phi</dt>
-<dd><p>data.table of per-realisation phi by iteration.</p></dd>
+<dd><p>data.table of per-realisation phi by iteration, computed
+before that iteration's update. The phi of the returned ensemble is
+not in it.</p></dd>
 
 <dt>par_ensemble</dt>
 <dd><p>Final parameter ensemble (data.table).</p></dd>
@@ -249,12 +252,19 @@ countermeasures are active.</p></dd>
 evaluations across all iterations (including the final refresh).</p></dd>
 
 <dt>failure_rate</dt>
-<dd><p>Fraction of forward evaluations that returned NA.</p></dd>
+<dd><p>Fraction of forward evaluations that failed, that is
+returned a missing or infinite value.</p></dd>
 
 <dt>n_failures</dt>
 <dd><p>Total number of realisation-level evaluations that
-returned NA and were dropped from the update (or, in the final
-refresh, returned as NA rows of <code>obs_ensemble</code>).</p></dd>
+failed and were dropped from the update (or, in the final refresh,
+returned as they are in <code>obs_ensemble</code>).</p></dd>
+
+<dt>missed_update</dt>
+<dd><p>Integer indices of the realisations that missed at
+least one update because their model run failed. They stay in
+<code>par_ensemble</code> but are not posterior draws. When there are any, the
+call gives a warning of class <code>pesto_missed_update_warning</code>.</p></dd>
 
 <dt>converged</dt>
 <dd><p>Logical: <code>TRUE</code> if the run stopped early on the
@@ -315,9 +325,8 @@ the Marquardt damping and the MDA inflation are the same number,
 \(\alpha_k = \lambda_k + 1\), so the lambda schedule is derived from
 <code>mda_alpha</code> rather than set independently.</p>
 <p>On a linear-Gaussian problem the resulting ensemble covariance matches the
-closed-form conjugate posterior (graded in
-<code>tests/testthat/test-posterior-calibration.R</code>), and the nominal coverage of
-its central intervals is realised. The reported <code>phi</code> is unaffected: it is
+closed-form conjugate posterior when the ensemble is large (see <em>Ensemble
+size</em>). The reported <code>phi</code> is unaffected: it is
 always computed against the unperturbed observations, so it remains the fit
 to the data the user supplied.</p>
 <p><code>obs_perturbation = "none"</code> restores the unperturbed update. It is the
@@ -326,17 +335,51 @@ spread will be discarded, and the wrong choice for anything that reads the
 ensemble as uncertainty.</p>
     </div>
     <div class="section level2">
+    <h2 id="ensemble-size">Ensemble size<a class="anchor" aria-label="anchor" href="#ensemble-size"></a></h2>
+
+
+<p>The posterior spread is reliable only when the ensemble is large for the
+number of parameters. In linear tests with a known posterior and 20
+parameters, 50 realisations gave intervals that were 16 to 20% too narrow:
+nominal 90% intervals contained the true value 75 to 82% of the time, against
+about 87% for 50 draws from the exact posterior. With 10 realisations per
+parameter the coverage was 3 percentage points below that of exact draws.
+Below 10 the call gives a warning of class <code>pesto_small_ensemble_warning</code>. With more parameters than realisations the
+spread is not usable: 100 parameters and 50 realisations gave coverage
+between 14 and 57%.</p>
+    </div>
+    <div class="section level2">
     <h2 id="multi-fidelity">Multi-fidelity<a class="anchor" aria-label="anchor" href="#multi-fidelity"></a></h2>
 
 
 <p>When <code>forward_model</code> is a <code><a href="pesto_multifidelity_model.html">pesto_multifidelity_model()</a></code>, <code>fidelity_schedule</code>
-selects which fidelity level each iteration evaluates – a recycled / padded
-integer vector, one entry per iteration (default: the highest fidelity every
-iteration, i.e. exactly the single-fidelity behaviour). This supports
-fidelity ramping (cheap early iterations, expensive late ones); the final
-ensemble refresh always uses the highest fidelity so the returned posterior
-is at full resolution. The control-variate combiner <code><a href="mf_control_variate.html">mf_control_variate()</a></code>
-is the plug-in point for bias-corrected surrogate cascades.</p>
+gives the level each iteration evaluates. The last entry is repeated when
+there are fewer entries than iterations. By default every iteration uses the
+highest level.</p>
+<p>Mixing levels is experimental. Each iteration assimilates a share of the
+data, so the bias of a cheap level stays in the posterior even when the last
+iteration uses the highest level, and the spread does not show it. A
+schedule that uses a lower level gives a warning of class
+<code>pesto_low_fidelity_warning</code>. The returned <code>obs_ensemble</code> is always computed
+at the highest level.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="observation-names">Observation names<a class="anchor" aria-label="anchor" href="#observation-names"></a></h2>
+
+
+<p>When <code>obs</code> and the columns of the model output carry the same names, they
+are matched by name, whatever their order. When both are named and the names
+differ, they are matched by position, with a warning of class
+<code>pesto_obs_names_warning</code>. A named <code>obs_sd</code> follows the same rule.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="refused-inputs">Refused inputs<a class="anchor" aria-label="anchor" href="#refused-inputs"></a></h2>
+
+
+<p>A <code>prior_ensemble</code> with fewer than two realisations or with values that are
+not finite, an <code>obs</code> with missing or infinite values, and an <code>obs_sd</code> that is
+not positive or has the wrong length, stop the call with an error of class <code>pesto_input_error</code>, which
+<code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch()</a></code> can handle by name.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

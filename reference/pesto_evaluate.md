@@ -4,8 +4,10 @@ Runs the forward model on a parameter matrix under its own failure
 policy and concurrency strategy, returning a shape-guaranteed
 `nreal x nobs` observation matrix. Failed realisations populate `NA`
 rows (when `on_failure = "na"`). The returned matrix carries two
-attributes: `"n_failures"` (integer count of `NA` rows) and `"fail_idx"`
-(integer realisation indices that failed).
+attributes: `"n_failures"` (integer count of rows with a missing or
+infinite value) and `"fail_idx"` (integer realisation indices that
+failed). When any failed, a third, `"first_failure"`, describes the
+first of them.
 
 ## Usage
 

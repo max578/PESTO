@@ -29,7 +29,8 @@ ensemble_solution_mda(
 
 - obs_resid:
 
-  Matrix (nobs x nreal). Observation residuals.
+  Matrix (nobs x nreal). Observation residuals, simulated minus observed
+  (`sim - obs`).
 
 - obs_err:
 
@@ -45,7 +46,8 @@ ensemble_solution_mda(
 
 ## Value
 
-Matrix (nreal x npar). Parameter upgrade vectors.
+Matrix (nreal x npar). Parameter upgrade vectors. Add them to the
+ensemble: `par_new = par_old + upgrade`.
 
 ## Examples
 

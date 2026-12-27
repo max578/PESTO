@@ -74,16 +74,29 @@ pesto_localisation(
 
 An object of class `"pesto_localisation"`.
 
-## Details
+## When to use it
 
-`"correlation"` is the iterative-ensemble-smoother-native automatic
-localisation of Luo & Bhakta (2020): it needs no parameter or
-observation coordinates, estimating a noise floor from the ensemble
-itself and damping sample correlations that fall below it (see
+Localisation is meant for problems with more parameters than
+realisations, or with a real distance between parameters and
+observations. With 100 parameters and 50 realisations in a linear test,
+`"correlation"` raised the coverage of nominal 90% intervals from 54 to
+74%.
+
+With fewer parameters than realisations, `"correlation"` can cut
+correlations that are weak but real. With 20 parameters and 50
+realisations it moved the posterior mean by 1 to 2 posterior standard
+deviations and made the spread up to 2.3 times too large. The `"soft"`
+taper shrinks real correlations at every ensemble size, so its error
+does not go away as the ensemble grows.
+
+`"correlation"` is the automatic localisation of Luo & Bhakta (2020) for
+iterative ensemble smoothers: it needs no parameter or observation
+coordinates, estimating a noise floor from the ensemble itself and
+damping sample correlations that fall below it (see
 [`correlation_localisation()`](https://max578.github.io/PESTO/reference/correlation_localisation.md)).
-This is the recommended default for parameter-estimation problems whose
-parameters carry no spatial metric. `"distance"` is classical
-distance-based localisation: a Gaspari-Cohn taper
+It is the method for parameters that carry no spatial metric.
+`"distance"` is classical distance-based localisation: a Gaspari-Cohn
+taper
 ([`gaspari_cohn()`](https://max578.github.io/PESTO/reference/gaspari_cohn.md))
 of a parameter-to-observation distance matrix, for problems where such a
 metric exists — supply either `distances` directly or `par_coords` +
@@ -107,33 +120,7 @@ Engineering*, 184, 106559.
 ``` r
 loc <- pesto_localisation("correlation", taper = "soft")
 loc
-#> $method
-#> [1] "correlation"
-#> 
-#> $taper
-#> [1] "soft"
-#> 
-#> $threshold
-#> [1] -1
-#> 
-#> $n_shuffle
-#> [1] 1
-#> 
-#> $quantile
-#> [1] 0.95
-#> 
-#> $distances
-#> NULL
-#> 
-#> $par_coords
-#> NULL
-#> 
-#> $obs_coords
-#> NULL
-#> 
-#> $radius
-#> NULL
-#> 
-#> attr(,"class")
-#> [1] "pesto_localisation"
+#> <pesto_localisation>
+#>   method: correlation 
+#>   taper: soft  (automatic floor)
 ```

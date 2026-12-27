@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -423,28 +423,12 @@ points, a ratio of 2.5 against the floor of 5.</p>
 <span><span class="fu"><a href="../reference/is_pesto_abstention.html">is_pesto_abstention</a></span><span class="op">(</span><span class="va">res_off</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span>
 <span><span class="va">res_off</span></span>
-<span><span class="co">#&gt; $reason</span></span>
-<span><span class="co">#&gt; [1] "surrogate_off_design"</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $detail</span></span>
-<span><span class="co">#&gt; [1] "surrogate training regime is unfavourable: n_train = 30 for n_params = 12 (ratio 2.50 &lt; the check_surrogate_regime() default floor of 5)."</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $diagnostics</span></span>
-<span><span class="co">#&gt; $diagnostics$n_train</span></span>
-<span><span class="co">#&gt; [1] 30</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $diagnostics$n_params</span></span>
-<span><span class="co">#&gt; [1] 12</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $scope</span></span>
-<span><span class="co">#&gt; [1] "call"</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $abstained</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; attr(,"class")</span></span>
-<span><span class="co">#&gt; [1] "pesto_abstention"</span></span></code></pre></div>
+<span><span class="co">#&gt; &lt;pesto_abstention&gt;</span></span>
+<span><span class="co">#&gt;   scope:  call</span></span>
+<span><span class="co">#&gt;   reason: surrogate_off_design</span></span>
+<span><span class="co">#&gt;   detail: surrogate training regime is unfavourable: n_train = 30 for n_params = 12 (ratio 2.50 &lt; the check_surrogate_regime() default floor of 5).</span></span>
+<span><span class="co">#&gt;   n_train: 30</span></span>
+<span><span class="co">#&gt;   n_params: 12</span></span></code></pre></div>
 <p>The same gate is callable on its own, before an expensive ensemble is
 scheduled. It returns a logical rather than a classed object, and warns
 on the console naming the ratio it objected to; only the logical is
@@ -555,7 +539,7 @@ approximation scales as <span class="math inline">O(nD^2)</span>, where
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>rff_train_mse <span class="op">=</span> <span class="va">rff</span><span class="op">$</span><span class="va">train_mse</span>, rff_rmse <span class="op">=</span> <span class="va">rmse_rff</span>,</span>
 <span>        exact_gp_rmse <span class="op">=</span> <span class="va">rmse_in</span><span class="op">)</span>, <span class="fl">6</span><span class="op">)</span></span>
 <span><span class="co">#&gt; rff_train_mse      rff_rmse exact_gp_rmse </span></span>
-<span><span class="co">#&gt;      0.000000      0.000540      0.000119</span></span></code></pre></div>
+<span><span class="co">#&gt;      0.000000      0.000621      0.000119</span></span></code></pre></div>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tab_scaling</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/rbindlist.html" class="external-link">rbindlist</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">30L</span>, <span class="fl">50L</span>, <span class="fl">100L</span>, <span class="fl">200L</span>, <span class="fl">500L</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">nr</span><span class="op">)</span> <span class="op">{</span></span>
@@ -654,11 +638,11 @@ is available as <code><a href="../reference/check_surrogate_regime.html">check_s
 is committed.</p>
 <p>The approximation for large ensembles trades what it says it trades.
 At 50 training points the random Fourier feature surrogate reaches an
-in-sample root-mean-square error of 5^{-4} against the exact process’s
+in-sample root-mean-square error of 6^{-4} against the exact process’s
 0.00012, a large relative loss on a quantity that is near zero by
 construction. What it buys is in the scaling figure: over ensemble sizes
 from 30 to 500 the exact process’s training time grows by a factor of
-1700, while the approximation’s grows by a factor of 4.</p>
+2100, while the approximation’s grows by a factor of 4.</p>
 </div>
 <div class="section level2">
 <h2 id="limits">Limits<a class="anchor" aria-label="anchor" href="#limits"></a>
@@ -745,15 +729,15 @@ ensemble that triggers the abstention. Package versions follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.12.0.9000</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.12.1</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
-<span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.52         </span></span>
-<span><span class="co">#&gt;  [4] rlang_1.3.0         xfun_0.63           otel_0.3.0         </span></span>
-<span><span class="co">#&gt;  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.0.0     </span></span>
+<span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         </span></span>
+<span><span class="co">#&gt;  [4] rlang_1.3.0         xfun_0.64           otel_0.3.0         </span></span>
+<span><span class="co">#&gt;  [7] S7_1.0.1            textshaping_1.1.0   jsonlite_2.1.0     </span></span>
 <span><span class="co">#&gt; [10] data.table_1.18.6.1 labeling_0.4.3      glue_1.8.1         </span></span>
 <span><span class="co">#&gt; [13] htmltools_0.5.9     ragg_1.6.0          sass_0.5.0         </span></span>
-<span><span class="co">#&gt; [16] scales_1.4.0        rmarkdown_2.32      grid_4.6.2         </span></span>
+<span><span class="co">#&gt; [16] scales_1.4.0        rmarkdown_2.33      grid_4.6.2         </span></span>
 <span><span class="co">#&gt; [19] evaluate_1.0.5      jquerylib_0.1.4     fastmap_1.2.0      </span></span>
 <span><span class="co">#&gt; [22] yaml_2.3.12         lifecycle_1.0.5     compiler_4.6.2     </span></span>
 <span><span class="co">#&gt; [25] RColorBrewer_1.1-3  fs_2.1.0            Rcpp_1.1.2         </span></span>

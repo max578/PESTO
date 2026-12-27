@@ -1,8 +1,9 @@
 # Surrogate-Accelerated Ensemble Update
 
-Performs an IES update step using a GP surrogate for cheap
-pre-screening, with adaptive switching to the full model based on
-prediction uncertainty.
+The compiled update behind
+[`pesto_surrogate_ies()`](https://max578.github.io/PESTO/reference/pesto_surrogate_ies.md);
+see that page for the steps. Experimental. It saves no model runs:
+`obs_ensemble` must already hold the model output of every realisation.
 
 ## Usage
 
@@ -47,9 +48,8 @@ surrogate_ensemble_update(
 
 - uncertainty_threshold:
 
-  Numeric. Threshold for surrogate/model switching. Realisations with GP
-  uncertainty above this are re-evaluated with full model. Default 0.1
-  (10% of signal variance).
+  Numeric. Realisations whose GP uncertainty is above this fraction of
+  the signal standard deviation keep their model output. Default 0.1.
 
 - eigthresh:
 
@@ -61,40 +61,23 @@ A list with:
 
 - upgrade:
 
-  Matrix. Parameter upgrades.
+  Matrix. Parameter upgrades, to be added to the ensemble.
 
 - n_model_runs:
 
-  Integer. Number of full model evaluations needed.
+  Integer. Realisations whose model output was kept.
 
 - n_surrogate_runs:
 
-  Integer. Number of surrogate evaluations.
+  Integer. Realisations whose output came from the GP.
 
 - savings_pct:
 
-  Numeric. Percentage of model runs saved.
+  Numeric. The same as a percentage. No run is saved.
 
-- gp_diagnostics:
+- gp_log_ml, gp_length_scale:
 
-  List. GP training diagnostics.
-
-## Details
-
-**Algorithm:**
-
-1.  Train GP surrogate from current ensemble evaluations
-
-2.  Generate candidate upgrades using surrogate predictions
-
-3.  Evaluate uncertainty of surrogate predictions
-
-4.  Run full model only for realisations where uncertainty exceeds
-    threshold
-
-5.  Blend surrogate and model results using control-variate correction
-
-This typically reduces full model evaluations by 50-90%.
+  Numeric. GP training diagnostics.
 
 ## Examples
 

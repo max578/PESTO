@@ -20,7 +20,9 @@ predict_rff_surrogate(rff, X_new)
 
 ## Value
 
-A list with mean predictions and approximate uncertainties.
+A list with `mean`, the predictions, and `uncertainty`, close to the
+root mean squared training error at every point. It does not grow away
+from the training data, so it cannot show extrapolation.
 
 ## Examples
 

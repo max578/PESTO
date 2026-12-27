@@ -49,15 +49,18 @@ pesto_ies_callback(
 
 - prior_ensemble:
 
-  Matrix or data.table, `nreal x npar`. Columns are parameters; an
-  optional `real_name` column is preserved if present. Column names
-  supply parameter names. To **warm-start**, pass the parameter columns
-  of a previous run's `par_ensemble` as the prior of the next: a
-  posterior ensemble is itself a valid prior ensemble.
+  Matrix or data.table, `nreal x npar`. Columns are parameters; a
+  `real_name` column is ignored, and the result numbers the realisations
+  `real_1`, `real_2` and so on, in the same order. Column names supply
+  parameter names. To add **new** observations to an earlier
+  calibration, pass the parameter columns of its `par_ensemble` as the
+  prior. Do not do this with the same observations: they would be
+  counted twice, and the posterior would be too narrow.
 
 - obs:
 
-  Named numeric vector. Target observations.
+  Named numeric vector. Target observations. Missing or infinite values
+  are refused; leave out an observation that was not made.
 
 - obs_sd:
 
@@ -90,43 +93,42 @@ pesto_ies_callback(
 
 - parcov:
 
-  Numeric vector of length `npar`, the diagonal of the prior parameter
-  covariance. Defaults to the column-wise variance of `prior_ensemble`;
-  zero or negative entries are replaced with 1.0.
+  Deprecated: it changes nothing and gives a warning. The prior spread
+  is that of `prior_ensemble`.
 
 - eigthresh:
 
-  Numeric. SVD eigenvalue truncation threshold (default 1e-6).
+  Numeric. Singular values below this fraction of the largest are
+  dropped (default 1e-6). Must be less than 1.
 
 - use_approx:
 
-  Logical. If TRUE (default), skip the prior-scaling correction
-  (upgrade_2); matches the typical `pestpp-ies` default.
+  Deprecated: `FALSE` changes nothing and gives a warning.
 
 - inflation:
 
   A
   [`pesto_inflation()`](https://max578.github.io/PESTO/reference/pesto_inflation.md)
-  specification, or `NULL` (default) for no covariance inflation.
-  Inflation counteracts ensemble under-dispersion – the progressive
-  collapse of posterior spread a finite-ensemble smoother suffers.
-  `NULL` leaves the update identical to the un-inflated smoother.
+  specification, or `NULL` (default) for no covariance inflation. Read
+  *When to use it* in
+  [`pesto_inflation()`](https://max578.github.io/PESTO/reference/pesto_inflation.md)
+  first: with fewer parameters than realisations, inflation can make the
+  posterior several times too wide.
 
 - localisation:
 
   A
   [`pesto_localisation()`](https://max578.github.io/PESTO/reference/pesto_localisation.md)
-  specification, or `NULL` (default) for no localisation. Localisation
-  tapers the Kalman gain to suppress spurious finite-sample
-  parameter-observation correlations; the active path uses
-  [`ensemble_solution_localised()`](https://max578.github.io/PESTO/reference/ensemble_solution_localised.md)
-  (approximate / upgrade_1 form), so a non-`NULL` `localisation` with
-  `use_approx = FALSE` warns and drops the null-space correction.
+  specification, or `NULL` (default) for no localisation. The same
+  caution applies; see
+  [`pesto_localisation()`](https://max578.github.io/PESTO/reference/pesto_localisation.md).
 
 - on_failure:
 
   Character. `"na"` (default) carries failed realisations forward
-  unchanged and proceeds; `"stop"` aborts on any failure.
+  unchanged, lists them in `missed_update` and warns; `"stop"` aborts on
+  any failure. A run fails when any of its outputs is missing or
+  infinite.
 
 - verbose:
 
@@ -137,7 +139,8 @@ pesto_ies_callback(
   Numeric scalar or `NULL`. Optional convergence tolerance: when
   non-`NULL`, iteration stops early once the relative reduction in the
   mean objective function (phi) between successive iterations falls
-  below `phi_tol` – the phi-reduction stopping rule of White (2018).
+  below `phi_tol` – the phi-reduction stopping rule of White (2018). A
+  rise in phi does not count as convergence, and the run continues.
   `NULL` (default) runs the full `noptmax` iterations, leaving the
   update byte-identical to the unchecked smoother. Use a smaller
   `phi_tol` to demand more iterations, a larger one to stop sooner. Note
@@ -186,7 +189,8 @@ with components:
 
 - phi:
 
-  data.table of per-realisation phi by iteration.
+  data.table of per-realisation phi by iteration, computed before that
+  iteration's update. The phi of the returned ensemble is not in it.
 
 - par_ensemble:
 
@@ -224,13 +228,21 @@ with components:
 
 - failure_rate:
 
-  Fraction of forward evaluations that returned NA.
+  Fraction of forward evaluations that failed, that is returned a
+  missing or infinite value.
 
 - n_failures:
 
-  Total number of realisation-level evaluations that returned NA and
-  were dropped from the update (or, in the final refresh, returned as NA
-  rows of `obs_ensemble`).
+  Total number of realisation-level evaluations that failed and were
+  dropped from the update (or, in the final refresh, returned as they
+  are in `obs_ensemble`).
+
+- missed_update:
+
+  Integer indices of the realisations that missed at least one update
+  because their model run failed. They stay in `par_ensemble` but are
+  not posterior draws. When there are any, the call gives a warning of
+  class `pesto_missed_update_warning`.
 
 - converged:
 
@@ -302,30 +314,59 @@ number, \\\alpha_k = \lambda_k + 1\\, so the lambda schedule is derived
 from `mda_alpha` rather than set independently.
 
 On a linear-Gaussian problem the resulting ensemble covariance matches
-the closed-form conjugate posterior (graded in
-`tests/testthat/test-posterior-calibration.R`), and the nominal coverage
-of its central intervals is realised. The reported `phi` is unaffected:
-it is always computed against the unperturbed observations, so it
-remains the fit to the data the user supplied.
+the closed-form conjugate posterior when the ensemble is large (see
+*Ensemble size*). The reported `phi` is unaffected: it is always
+computed against the unperturbed observations, so it remains the fit to
+the data the user supplied.
 
 `obs_perturbation = "none"` restores the unperturbed update. It is the
 right choice when a single best-fit parameter vector is wanted and the
 spread will be discarded, and the wrong choice for anything that reads
 the ensemble as uncertainty.
 
+## Ensemble size
+
+The posterior spread is reliable only when the ensemble is large for the
+number of parameters. In linear tests with a known posterior and 20
+parameters, 50 realisations gave intervals that were 16 to 20% too
+narrow: nominal 90% intervals contained the true value 75 to 82% of the
+time, against about 87% for 50 draws from the exact posterior. With 10
+realisations per parameter the coverage was 3 percentage points below
+that of exact draws. Below 10 the call gives a warning of class
+`pesto_small_ensemble_warning`. With more parameters than realisations
+the spread is not usable: 100 parameters and 50 realisations gave
+coverage between 14 and 57%.
+
 ## Multi-fidelity
 
 When `forward_model` is a
 [`pesto_multifidelity_model()`](https://max578.github.io/PESTO/reference/pesto_multifidelity_model.md),
-`fidelity_schedule` selects which fidelity level each iteration
-evaluates – a recycled / padded integer vector, one entry per iteration
-(default: the highest fidelity every iteration, i.e. exactly the
-single-fidelity behaviour). This supports fidelity ramping (cheap early
-iterations, expensive late ones); the final ensemble refresh always uses
-the highest fidelity so the returned posterior is at full resolution.
-The control-variate combiner
-[`mf_control_variate()`](https://max578.github.io/PESTO/reference/mf_control_variate.md)
-is the plug-in point for bias-corrected surrogate cascades.
+`fidelity_schedule` gives the level each iteration evaluates. The last
+entry is repeated when there are fewer entries than iterations. By
+default every iteration uses the highest level.
+
+Mixing levels is experimental. Each iteration assimilates a share of the
+data, so the bias of a cheap level stays in the posterior even when the
+last iteration uses the highest level, and the spread does not show it.
+A schedule that uses a lower level gives a warning of class
+`pesto_low_fidelity_warning`. The returned `obs_ensemble` is always
+computed at the highest level.
+
+## Observation names
+
+When `obs` and the columns of the model output carry the same names,
+they are matched by name, whatever their order. When both are named and
+the names differ, they are matched by position, with a warning of class
+`pesto_obs_names_warning`. A named `obs_sd` follows the same rule.
+
+## Refused inputs
+
+A `prior_ensemble` with fewer than two realisations or with values that
+are not finite, an `obs` with missing or infinite values, and an
+`obs_sd` that is not positive or has the wrong length, stop the call
+with an error of class `pesto_input_error`, which
+[`tryCatch()`](https://rdrr.io/r/base/conditions.html) can handle by
+name.
 
 ## References
 

@@ -37,9 +37,7 @@ ensemble_solution_localised(
 
 - obs_resid:
 
-  Matrix (nobs x nreal). Observation residuals (sim - obs); see
-  [`ensemble_solution()`](https://max578.github.io/PESTO/reference/ensemble_solution.md)
-  for the sign rationale.
+  Matrix (nobs x nreal). Observation residuals (sim - obs).
 
 - weights:
 
@@ -62,8 +60,7 @@ ensemble_solution_localised(
 
 ## Value
 
-Matrix (nreal x npar). Negative-direction parameter upgrade, applied by
-subtraction.
+Matrix (nreal x npar). Parameter upgrade, to be added to the ensemble.
 
 ## Details
 
@@ -73,9 +70,9 @@ to
 with `use_approx = TRUE`; the prior-scaling null-space correction
 (`upgrade_2`) is not part of the localised path. The returned matrix
 follows the same sign convention as
-[`ensemble_solution()`](https://max578.github.io/PESTO/reference/ensemble_solution.md)
-— it is the negative-direction step, applied to the ensemble by
-subtraction (`par_new = par_old - upgrade`).
+[`ensemble_solution()`](https://max578.github.io/PESTO/reference/ensemble_solution.md):
+with residuals `sim - obs`, add it to the ensemble
+(`par_new = par_old + upgrade`).
 
 ## References
 

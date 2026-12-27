@@ -11,7 +11,7 @@ realisation traces."><meta property="og:image" content="https://max578.github.io
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,8 +61,10 @@ realisation traces.</p>
 
 
 <dl><dt id="arg-result">result<a class="anchor" aria-label="anchor" href="#arg-result"></a></dt>
-<dd><p>A <code>pesto_ies_result</code> or <code>pesto_glm_result</code> object,
-or a data.table with columns <code>iteration</code> and <code>phi</code> (at minimum).</p></dd>
+<dd><p>A <code>pesto_ies_result</code>, or a table of phi values in one of three
+layouts: one row per iteration with columns <code>mean</code>, <code>min</code> and <code>max</code>; one
+row per iteration with one column per realisation; or one row per
+iteration and realisation with columns <code>realisation</code> and <code>phi</code>.</p></dd>
 
 
 <dt id="arg-log-scale">log_scale<a class="anchor" aria-label="anchor" href="#arg-log-scale"></a></dt>

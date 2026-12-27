@@ -60,6 +60,7 @@ fit <- pesto_ies_callback(
   matrix(rnorm(20L), 10L, 2L, dimnames = list(NULL, c("a", "b"))),
   c(o1 = 0.1, o2 = -0.2), obs_sd = 0.1, noptmax = 2L, verbose = FALSE
 )
+#> Warning: With 10 realisations for 2 parameters, the posterior spread is likely to be too narrow. Use at least 20 (10 per parameter). See "Ensemble size" in ?pesto_ies_callback.
 m <- as_manifest(fit, seed = 1L)
 class(m)
 #> [1] "PESTO::pesto_ensemble_manifest" "S7_object"                     

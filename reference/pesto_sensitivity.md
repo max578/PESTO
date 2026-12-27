@@ -46,7 +46,11 @@ pesto_sensitivity(
 
 ## Value
 
-A list of class `pesto_sen_result`.
+A list of class `pesto_sen_result`. For `method = "morris"`,
+`sensitivity` holds the results; Sobol results are left in the files
+pestpp-sen writes. A failed run is an error of class
+`pesto_pestpp_error`, as in
+[`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md).
 
 ## Examples
 
@@ -66,8 +70,10 @@ if (nzchar(Sys.which("pestpp-sen"))) {
   tf <- tempfile(fileext = ".pst")
   on.exit(unlink(tf), add = TRUE)
   write_pst(pst, tf)
-  res <- pesto_sensitivity(tf, method = "morris", verbose = FALSE)
-  res$method
+  tryCatch(
+    pesto_sensitivity(tf, method = "morris", verbose = FALSE),
+    pesto_pestpp_error = function(e) e$exit_code
+  )
 }
 # }
 ```
