@@ -332,6 +332,21 @@ test_that("a change of any field is detected, in memory and on disk", {
     expect_false(verify_manifest(changed)$ok)
   }
 
+  # Any single number.
+  for (field in c("params", "outputs", "weights", "obs_target", "seed")) {
+    changed <- m
+    value <- S7::prop(m, field)
+    if (is.data.frame(value)) {
+      value[2L, 2L] <- value[2L, 2L] + 1e-12
+    } else {
+      value[1L] <- value[1L] + 1L
+    }
+    S7::prop(changed, field) <- value
+    v <- verify_manifest(changed)
+    expect_false(v$ok, label = field)
+    expect_match(v$message, "numbers differ")
+  }
+
   # An edit of the text file.
   yaml <- readLines(file)
   writeLines(sub("scheme: mda", "scheme: none", yaml), file)

@@ -113,6 +113,30 @@ test_that("a run pestpp-ies made without observation noise gives a warning", {
   expect_no_warning(pesto_ies(quiet$pst, exe = quiet$exe, verbose = FALSE))
 })
 
+test_that("pesto_ies() asks for observation noise unless it is settled", {
+  noise <- function(option = NULL, ...) {
+    s <- .stub_run("cp \"$1\" seen.pst")
+    write(option, s$pst, append = TRUE)
+    pesto_ies(s$pst, exe = s$exe, verbose = FALSE, ...)
+    grep("no_noise", readLines(file.path(s$wd, "seen.pst")), value = TRUE,
+         ignore.case = TRUE)
+  }
+  expect_identical(noise(character()), "++ies_no_noise(false)")
+  expect_identical(noise("++IES_No_Noise(true)"), "++IES_No_Noise(true)")
+  expect_identical(noise(character(), extra_args = list(ies_no_noise = "true")),
+                   "++ies_no_noise(true)")
+})
+
+test_that("pesto_sweep() replaces sweep file names of the control file", {
+  s <- .stub_run("cp \"$1\" seen.pst")
+  write("++sweep_output_file(other.bin)", s$pst, append = TRUE)
+  pesto_sweep(s$pst, data.frame(real_name = "a", k1 = 1), exe = s$exe,
+              verbose = FALSE)
+  seen <- readLines(file.path(s$wd, "seen.pst"))
+  expect_true("++sweep_output_csv_file(sweep_out.csv)" %in% seen)
+  expect_false(any(grepl("other", seen)))
+})
+
 test_that("a control file in keyword form runs as it is", {
   s <- .stub_run("cp \"$1\" seen.pst")
   lines <- c("pcf version=2", "* control data keyword", "noptmax 2")
