@@ -131,11 +131,9 @@ pesto_ies <- function(pst_file,
     runtime_seconds = as.numeric(runtime)
   )
   phi_file <- written[[".phi.actual.csv"]]
-  par_file <- .last_iteration_file(written, "par")
-  obs_file <- .last_iteration_file(written, "obs")
   if (!is.null(phi_file)) output$phi <- data.table::fread(phi_file)
-  if (!is.null(par_file)) output$par_ensemble <- data.table::fread(par_file)
-  if (!is.null(obs_file)) output$obs_ensemble <- data.table::fread(obs_file)
+  output$par_ensemble <- .read_ensemble_file(.last_iteration_file(written, "par"))
+  output$obs_ensemble <- .read_ensemble_file(.last_iteration_file(written, "obs"))
 
   class(output) <- "pesto_ies_result"
   output
@@ -255,8 +253,9 @@ pesto_glm <- function(pst_file,
 #' a parameter ensemble.
 #'
 #' @param pst_file Character. Path to the .pst control file.
-#' @param par_ensemble data.frame, or path to a CSV file. Parameter ensemble.
-#'   It is written or copied to `sweep_in.csv` in `working_dir`.
+#' @param par_ensemble data.frame, or path to a CSV or PEST++ binary file.
+#'   Parameter ensemble. It is written to `sweep_in.csv` in `working_dir`, and
+#'   the results to `sweep_out.csv`, whatever names the control file gives.
 #' @param exe Character. Path to pestpp-swp executable.
 #' @param working_dir Character. Working directory.
 #' @param verbose Logical. Print output.
@@ -303,10 +302,15 @@ pesto_sweep <- function(pst_file,
 
   # Materialise the parameter ensemble for the binary --------------------
   sweep_in <- file.path(working_dir, "sweep_in.csv")
+  if (!is.data.frame(par_ensemble)) {
+    .assert_path_exists(par_ensemble, "par_ensemble")
+    if (tolower(tools::file_ext(par_ensemble)) != "csv") {
+      par_ensemble <- .read_ensemble_file(par_ensemble)
+    }
+  }
   if (is.data.frame(par_ensemble)) {
     data.table::fwrite(par_ensemble, sweep_in)
   } else {
-    .assert_path_exists(par_ensemble, "par_ensemble")
     if (normalizePath(par_ensemble) != normalizePath(sweep_in,
                                                      mustWork = FALSE)) {
       file.copy(par_ensemble, sweep_in, overwrite = TRUE)
@@ -317,12 +321,13 @@ pesto_sweep <- function(pst_file,
   # Runs in `working_dir`: the control file is passed by basename, and both
   # `sweep_in.csv` and the `sweep_out.csv` read back below are resolved by
   # PEST++ against its own working directory.
+  run_file <- .pesto_sweep_control_file(pst_file, working_dir)
   before <- .run_outputs(working_dir, "sweep_out")
   t0 <- proc.time()["elapsed"]
-  result <- .pesto_run_pestpp(exe, pst_file, working_dir, verbose = verbose)
+  result <- .pesto_run_pestpp(exe, run_file, working_dir, verbose = verbose)
   runtime <- proc.time()["elapsed"] - t0
   .stop_if_pestpp_failed(result, "pestpp-swp", working_dir,
-                         tools::file_path_sans_ext(basename(pst_file)))
+                         tools::file_path_sans_ext(basename(run_file)))
 
   # Parse outputs ---------------------------------------------------------
   output <- list(
@@ -353,10 +358,12 @@ pesto_sweep <- function(pst_file,
 #' @param extra_args Named list. Additional options.
 #' @param working_dir Character. Working directory.
 #' @param verbose Logical. Print output.
-#' @return A list of class `pesto_sen_result`. For `method = "morris"`,
-#'   `sensitivity` holds the results; Sobol results are left in the files
-#'   pestpp-sen writes. A failed run is an error of class `pesto_pestpp_error`,
-#'   as in [pesto_ies()].
+#' @return A list of class `pesto_sen_result`. `sensitivity` is a data.table.
+#'   For `method = "morris"` it has one row per parameter, for the objective
+#'   function. For `method = "sobol"` it has one row per output and parameter,
+#'   with the first-order index `s_i` and the total index `st_i`; the output
+#'   `phi` is the objective function. A failed run is an error of class
+#'   `pesto_pestpp_error`, as in [pesto_ies()].
 #' @examples
 #' \donttest{
 #' if (nzchar(Sys.which("pestpp-sen"))) {
@@ -421,6 +428,10 @@ pesto_sensitivity <- function(pst_file,
   msn_file <- written[[".msn"]]
   if (!is.null(msn_file)) {
     output$sensitivity <- data.table::fread(msn_file)
+  }
+  if (method == "sobol") {
+    output$sensitivity <- .read_sobol(written[[".sobol.si.csv"]],
+                                      written[[".sobol.sti.csv"]])
   }
 
   class(output) <- "pesto_sen_result"

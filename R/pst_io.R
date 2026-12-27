@@ -1,24 +1,33 @@
 #' Read a PEST Control File (.pst)
 #'
-#' Parses a PEST/PEST++ control file and returns a structured list
-#' containing all sections: control data, parameter groups, parameter
-#' data, observation groups, observation data, model command, and
-#' template/instruction file pairs.
+#' Reads a PEST or PEST++ control file. The parts listed below become tables or
+#' vectors that you can change, and [write_pst()] writes a control file with the
+#' changes and everything else as it was.
+#'
+#' Sections that point to other files (`* parameter data external` and similar)
+#' and the `* control data keyword` section are kept but not parsed.
 #'
 #' @param file Character. Path to the .pst file.
 #' @return A list of class `pesto_pst` containing:
 #'   \describe{
-#'     \item{control_data}{Control section parameters (NPAR, NOBS, etc.)}
-#'     \item{parameter_groups}{data.table of parameter group definitions}
-#'     \item{parameters}{data.table of parameter data}
-#'     \item{observation_groups}{data.table of observation group definitions}
-#'     \item{observations}{data.table of observation data}
+#'     \item{control_data}{List of control variables: `rstfle`, `pestmode`, the
+#'       counts `npar`, `nobs`, `npargp`, `nprior`, `nobsgp`, `ntplfle` and
+#'       `ninsfle`, and `noptmax`}
+#'     \item{parameter_groups}{data.table of parameter groups}
+#'     \item{parameters}{data.table of parameters}
+#'     \item{tied_parameters}{data.table of tied parameters (`parnme`) and the
+#'       parameter each is tied to (`partied`)}
+#'     \item{observation_groups}{data.table of observation groups}
+#'     \item{observations}{data.table of observations}
 #'     \item{model_command}{Character vector of model command lines}
-#'     \item{template_files}{data.table of template/model input file pairs}
-#'     \item{instruction_files}{data.table of instruction/model output file pairs}
-#'     \item{prior_information}{data.table of prior information (if present)}
-#'     \item{pestpp_options}{Named list of ++ options}
+#'     \item{io_files}{data.table of file pairs: template and model input files
+#'       first, then instruction and model output files}
+#'     \item{prior_information}{Character vector of prior information lines}
+#'     \item{pestpp_options}{Named list of `++` options}
+#'     \item{lines}{The file as it was read}
+#'     \item{file}{Path of the file}
 #'   }
+#'   A part that the file does not have is `NULL`.
 #' @examples
 #' pars <- data.table::data.table(
 #'   parnme = c("k1", "k2", "k3"),
@@ -46,194 +55,183 @@
 #' @export
 read_pst <- function(file) {
   .assert_path_exists(file, "file")
-
-  # Read and locate section markers --------------------------------------
   lines <- readLines(file, warn = FALSE)
-  lines <- trimws(lines)
-
-  sections <- c(
-    "pcf", "* control data", "* parameter groups",
-    "* parameter data", "* observation groups",
-    "* observation data", "* model command line",
-    "* model input/output", "* prior information",
-    "* regularisation", "* regularization"
-  )
-
-  section_idx <- list()
-  for (i in seq_along(lines)) {
-    ll <- tolower(lines[i])
-    for (s in sections) {
-      if (grepl(paste0("^\\*?\\s*", gsub("\\*", "\\\\*", s)), ll)) {
-        section_idx[[s]] <- i
-      }
-    }
-  }
-
-  result <- list()
-
-  # Parse control data ---------------------------------------------------
-  cd_start <- section_idx[["* control data"]]
-  if (!is.null(cd_start)) {
-    cd_lines <- lines[(cd_start + 1):(cd_start + 4)]
-    # Line 1: RSTFLE PESTMODE
-    tokens1 <- strsplit(cd_lines[1], "\\s+")[[1]]
-    # Line 2: NPAR NOBS NPARGP NPRIOR NOBSGP [MAXCOMPDIM]
-    tokens2 <- as.integer(strsplit(cd_lines[2], "\\s+")[[1]])
-    # Line 3: NTPLFLE NINSFLE PRECIS DPOINT [NUMCOM JACFILE MESSFILE] [OBSREREF]
-    tokens3 <- strsplit(cd_lines[3], "\\s+")[[1]]
-    # Line 4: RLAMBDA1 RLAMFAC PHIRATSUF PHIREDLAM NUMLAM [JACUPDATE] [LAMFORGIVE] [DERFORGIVE]
-    tokens4 <- strsplit(cd_lines[4], "\\s+")[[1]]
-
-    result$control_data <- list(
-      rstfle   = if (length(tokens1) >= 1) tokens1[1] else NA_character_,
-      pestmode = if (length(tokens1) >= 2) tokens1[2] else NA_character_,
-      npar     = if (length(tokens2) >= 1) tokens2[1] else NA_integer_,
-      nobs     = if (length(tokens2) >= 2) tokens2[2] else NA_integer_,
-      npargp   = if (length(tokens2) >= 3) tokens2[3] else NA_integer_,
-      nprior   = if (length(tokens2) >= 4) tokens2[4] else NA_integer_,
-      nobsgp   = if (length(tokens2) >= 5) tokens2[5] else NA_integer_,
-      ntplfle  = if (length(tokens3) >= 1) as.integer(tokens3[1]) else NA_integer_,
-      ninsfle  = if (length(tokens3) >= 2) as.integer(tokens3[2]) else NA_integer_,
-      # Line 7: NOPTMAX PHIREDSTP NPHINORED RELPARSTP NRELPAR PHISTOPTHRESH.
-      # Read positionally over the section's non-blank lines. Without this the
-      # iteration cap is dropped on read and write_pst() re-emits a literal, so
-      # a read/write round-trip silently reset the caller's NOPTMAX.
-      noptmax  = .pst_read_noptmax(lines, cd_start)
-    )
-  }
-
-  # Parse parameter data -------------------------------------------------
-  pd_start <- section_idx[["* parameter data"]]
-  if (!is.null(pd_start)) {
-    pd_lines <- .pst_section(lines, pd_start)
-
-    if (length(pd_lines) > 0) {
-      par_list <- lapply(pd_lines, function(l) {
-        tokens <- strsplit(l, "\\s+")[[1]]
-        if (length(tokens) >= 7) {
-          data.table::data.table(
-            parnme    = tokens[1],
-            partrans  = tokens[2],
-            parchglim = tokens[3],
-            parval1   = as.numeric(tokens[4]),
-            parlbnd   = as.numeric(tokens[5]),
-            parubnd   = as.numeric(tokens[6]),
-            pargp     = tokens[7],
-            scale     = if (length(tokens) >= 8) as.numeric(tokens[8]) else 1.0,
-            offset    = if (length(tokens) >= 9) as.numeric(tokens[9]) else 0.0,
-            dercom    = if (length(tokens) >= 10) as.integer(tokens[10]) else 1L
-          )
-        }
-      })
-      par_list <- Filter(Negate(is.null), par_list)
-      if (length(par_list) > 0) {
-        result$parameters <- data.table::rbindlist(par_list)
-      }
-    }
-  }
-
-  # Parse observation data -----------------------------------------------
-  od_start <- section_idx[["* observation data"]]
-  mc_start <- section_idx[["* model command line"]]
-  if (!is.null(od_start)) {
-    od_lines <- .pst_section(lines, od_start)
-
-    if (length(od_lines) > 0) {
-      obs_list <- lapply(od_lines, function(l) {
-        tokens <- strsplit(l, "\\s+")[[1]]
-        if (length(tokens) >= 3) {
-          data.table::data.table(
-            obsnme  = tokens[1],
-            obsval  = as.numeric(tokens[2]),
-            weight  = as.numeric(tokens[3]),
-            obgnme  = if (length(tokens) >= 4) tokens[4] else NA_character_
-          )
-        }
-      })
-      obs_list <- Filter(Negate(is.null), obs_list)
-      if (length(obs_list) > 0) {
-        result$observations <- data.table::rbindlist(obs_list)
-      }
-    }
-  }
-
-  # Parse model command --------------------------------------------------
-  if (!is.null(mc_start)) {
-    result$model_command <- .pst_section(lines, mc_start)
-  }
-
-  # Parse template/instruction files -------------------------------------
-  mio_start <- section_idx[["* model input/output"]]
-  if (!is.null(mio_start)) {
-    mio_lines <- .pst_section(lines, mio_start)
-    mio_lines <- mio_lines[!grepl("^\\+\\+", mio_lines)]
-
-    if (length(mio_lines) > 0) {
-      tpl_list <- lapply(mio_lines, function(l) {
-        tokens <- strsplit(l, "\\s+")[[1]]
-        if (length(tokens) >= 2) {
-          data.table::data.table(
-            template_file = tokens[1],
-            model_file    = tokens[2]
-          )
-        }
-      })
-      tpl_list <- Filter(Negate(is.null), tpl_list)
-      if (length(tpl_list) > 0) {
-        result$io_files <- data.table::rbindlist(tpl_list)
-      }
-    }
-  }
-
-  # Parse PEST++ ++ options ----------------------------------------------
-  pp_lines <- lines[grepl("^\\+\\+", lines)]
-  if (length(pp_lines) > 0) {
-    pp_opts <- list()
-    for (l in pp_lines) {
-      l <- sub("^\\+\\+\\s*", "", l)
-      parts <- strsplit(l, "\\s*[=()]\\s*")[[1]]
-      if (length(parts) >= 2) {
-        key <- trimws(parts[1])
-        val <- trimws(parts[2])
-        # Try numeric
-        num_val <- suppressWarnings(as.numeric(val))
-        if (!is.na(num_val)) {
-          pp_opts[[key]] <- num_val
-        } else if (tolower(val) %in% c("true", "false")) {
-          pp_opts[[key]] <- tolower(val) == "true"
-        } else {
-          pp_opts[[key]] <- val
-        }
-      }
-    }
-    result$pestpp_options <- pp_opts
-  }
-
+  result <- .pst_parse(lines)
+  result$lines <- lines
   result$file <- normalizePath(file, mustWork = FALSE)
   class(result) <- "pesto_pst"
   result
 }
 
-# The non-blank lines between a section header and the next one.
-.pst_section <- function(lines, start) {
-  rest <- lines[seq_along(lines) > start]
-  end <- which(startsWith(rest, "*"))
-  if (length(end) > 0L) rest <- rest[seq_len(end[1L] - 1L)]
-  rest[nzchar(rest)]
+# Column names of the group and data sections, in file order.
+.PST_COLS <- list(
+  parameter_groups = c("pargpnme", "inctyp", "derinc", "derinclb", "forcen",
+                       "derincmul", "dermthd"),
+  parameters = c("parnme", "partrans", "parchglim", "parval1", "parlbnd",
+                 "parubnd", "pargp", "scale", "offset", "dercom"),
+  observation_groups = "obgnme",
+  observations = c("obsnme", "obsval", "weight", "obgnme")
+)
+
+# Section headers of the parts that write_pst() can change.
+.PST_SECTIONS <- c(
+  parameter_groups =
+    "(parameter groups|group definitions and derivative data)",
+  parameters = "parameter data",
+  observation_groups = "observation groups",
+  observations = "observation data",
+  model_command = "model command line",
+  io_files = "model input/output",
+  prior_information = "prior information"
+)
+
+# The parts of a control file that PESTO understands, as a plain list.
+.pst_parse <- function(lines) {
+  body <- function(section) {
+    lines[.pst_section_lines(lines, .pst_section_index(lines, section))]
+  }
+  tokens <- function(section) {
+    strsplit(trimws(sub("[[:space:]]#.*$", "", body(section))),
+             "[[:space:]]+")
+  }
+  field <- function(rows, k, default = NA_character_) {
+    vapply(rows, function(r) if (length(r) >= k) r[k] else default, "")
+  }
+
+  result <- list()
+
+  cd <- tokens("control data")
+  if (length(cd) > 0L) {
+    get <- function(line, k) if (length(cd) < line) NA_character_ else cd[[line]][k]
+    int <- function(line, k) suppressWarnings(as.integer(get(line, k)))
+    result$control_data <- list(
+      rstfle = get(1L, 1L), pestmode = get(1L, 2L),
+      npar = int(2L, 1L), nobs = int(2L, 2L), npargp = int(2L, 3L),
+      nprior = int(2L, 4L), nobsgp = int(2L, 5L),
+      ntplfle = int(3L, 1L), ninsfle = int(3L, 2L),
+      noptmax = int(.PESTO_NOPTMAX_LINE, 1L)
+    )
+  }
+
+  rows <- tokens(.PST_SECTIONS[["parameter_groups"]])
+  if (length(rows) > 0L) {
+    # Two optional columns set PEST's split slope analysis.
+    cols <- c(.PST_COLS$parameter_groups, "splitthresh", "splitreldiff",
+              "splitaction")[seq_len(min(10L, max(7L, lengths(rows))))]
+    groups <- lapply(seq_along(cols), function(k) field(rows, k))
+    data.table::setDT(groups)
+    data.table::setnames(groups, cols)
+    for (col in intersect(c("derinc", "derinclb", "derincmul"), cols)) {
+      data.table::set(groups, j = col, value = .pst_number(groups[[col]]))
+    }
+    result$parameter_groups <- groups
+  }
+
+  rows <- tokens("parameter data")
+  tied <- rows[lengths(rows) == 2L]
+  rows <- rows[lengths(rows) >= 7L]
+  if (length(rows) > 0L) {
+    result$parameters <- data.table::data.table(
+      parnme = field(rows, 1L), partrans = field(rows, 2L),
+      parchglim = field(rows, 3L), parval1 = .pst_number(field(rows, 4L)),
+      parlbnd = .pst_number(field(rows, 5L)),
+      parubnd = .pst_number(field(rows, 6L)), pargp = field(rows, 7L),
+      scale = .pst_number(field(rows, 8L, "1")),
+      offset = .pst_number(field(rows, 9L, "0")),
+      dercom = as.integer(field(rows, 10L, "1"))
+    )
+  }
+  if (length(tied) > 0L) {
+    result$tied_parameters <- data.table::data.table(
+      parnme = field(tied, 1L), partied = field(tied, 2L)
+    )
+  }
+
+  rows <- tokens("observation groups")
+  if (length(rows) > 0L) {
+    result$observation_groups <- data.table::data.table(obgnme = field(rows, 1L))
+    # A second column names a covariance matrix file.
+    if (any(lengths(rows) > 1L)) {
+      covfile <- field(rows, 2L)
+      result$observation_groups[, covfile := covfile]
+    }
+  }
+
+  rows <- tokens("observation data")
+  rows <- rows[lengths(rows) >= 3L]
+  if (length(rows) > 0L) {
+    result$observations <- data.table::data.table(
+      obsnme = field(rows, 1L), obsval = .pst_number(field(rows, 2L)),
+      weight = .pst_number(field(rows, 3L)), obgnme = field(rows, 4L)
+    )
+  }
+
+  command <- trimws(body("model command line"))
+  if (length(command) > 0L) result$model_command <- command
+
+  rows <- tokens("model input/output")
+  rows <- rows[lengths(rows) >= 2L]
+  if (length(rows) > 0L) {
+    result$io_files <- data.table::data.table(
+      template_file = field(rows, 1L), model_file = field(rows, 2L)
+    )
+  }
+
+  prior <- trimws(body("prior information"))
+  if (length(prior) > 0L) result$prior_information <- prior
+
+  options <- .pst_split_plusplus(lines)
+  options <- options[grepl("^\\+\\+[^#]", options)]
+  if (length(options) > 0L) {
+    value <- trimws(sub("^[^(]*\\((.*)\\).*$", "\\1", options))
+    names(value) <- trimws(sub("^\\+\\+([^(]*)\\(.*$", "\\1", options))
+    result$pestpp_options <- lapply(as.list(value), function(v) {
+      number <- suppressWarnings(as.numeric(v))
+      if (!is.na(number)) return(number)
+      if (tolower(v) %in% c("true", "false")) return(tolower(v) == "true")
+      v
+    })
+  }
+
+  result
+}
+
+# Numbers as PEST reads them: Fortran also writes exponents with a D.
+.pst_number <- function(x) as.numeric(sub("[dD]", "e", x))
+
+# Text that reads back as the same number: 15 digits, or 17 where needed.
+.pst_format <- function(x) {
+  if (!is.numeric(x)) return(as.character(x))
+  short <- sprintf("%.15g", x)
+  same <- is.na(x) | as.numeric(short) == x
+  ifelse(same, short, sprintf("%.17g", x))
+}
+
+.pst_rows <- function(table) {
+  columns <- lapply(as.list(table), function(x) {
+    x <- .pst_format(x)
+    ifelse(is.na(x), "", x)
+  })
+  trimws(do.call(paste, unname(columns)))
 }
 
 #' Write a PEST Control File (.pst)
 #'
-#' Writes a `pesto_pst` object to a control file that PEST++ can run.
+#' Writes a `pesto_pst` object to a control file for PEST or PEST++.
 #'
-#' The file does not keep everything that [read_pst()] read from another one:
-#' parameter and observation groups, prior information, singular value
-#' decomposition settings and most control variables are lost. To change options
-#' in an existing control file, use the `extra_args` of [pesto_ies()] and the
-#' other run functions, which leave the rest of the file alone. PEST's checking
-#' program PESTCHEK does not accept the file.
+#' For an object from [read_pst()], the file is the one that was read, with only
+#' your changes in it. Sections PESTO does not know, comments and layout stay as
+#' they were, and an unchanged object gives an identical file. The tables
+#' (`parameters`, `observations` and the group tables), `model_command`,
+#' `io_files`, `prior_information`, `pestpp_options` and `control_data` can be
+#' changed. The counts in the control data follow the tables, except `ntplfle`
+#' and `ninsfle`, which say how many rows of `io_files` are of each kind.
 #'
-#' @param pst A `pesto_pst` object (as returned by [read_pst()]).
+#' For an object from [create_pest_scenario()], control variables and derivative
+#' settings that the object does not hold get common PEST values.
+#'
+#' @param pst A `pesto_pst` object, from [read_pst()] or
+#'   [create_pest_scenario()].
 #' @param file Character. Output file path.
 #' @return Invisible `NULL`. File is written as a side effect.
 #' @examples
@@ -254,93 +252,143 @@ read_pst <- function(file) {
 #' @seealso [read_pst()]
 #' @export
 write_pst <- function(pst, file) {
-  # Validate inputs ------------------------------------------------------
   if (!inherits(pst, "pesto_pst")) {
     stop("`pst` must be a `pesto_pst` object.", call. = FALSE)
   }
   .assert_character_scalar(file, "file")
 
-  lines <- character()
-  lines <- c(lines, "pcf")
-
-  # Control data ---------------------------------------------------------
-  cd <- pst$control_data
-  lines <- c(lines, "* control data")
-  lines <- c(lines, paste(cd$rstfle, cd$pestmode))
-  lines <- c(lines, paste(cd$npar, cd$nobs, cd$npargp, cd$nprior, cd$nobsgp))
-  lines <- c(lines, paste(cd$ntplfle, cd$ninsfle, "double point"))
-  lines <- c(lines, "5.0 2.0 0.3 0.03 10")
-  lines <- c(lines, "5.0 5.0 0.001")
-  lines <- c(lines, "0.1")
-  # Line 7 is NOPTMAX PHIREDSTP NPHINORED RELPARSTP NRELPAR PHISTOPTHRESH.
-  # NOPTMAX is the iteration cap the run functions set, so it comes from the
-  # object rather than a literal; the rest are PEST's conventional defaults.
-  noptmax <- cd$noptmax %||% 30L
-  lines <- c(lines, paste(as.integer(noptmax), "0.01 4 4 0.01 4"))
-  lines <- c(lines, "1 1 1")
-
-  # Parameter groups -----------------------------------------------------
-  if (!is.null(pst$parameter_groups)) {
-    lines <- c(lines, "* parameter groups")
-    for (i in seq_len(nrow(pst$parameter_groups))) {
-      row <- pst$parameter_groups[i, ]
-      lines <- c(lines, paste(row, collapse = " "))
-    }
-  }
-
-  # Parameter data -------------------------------------------------------
-  if (!is.null(pst$parameters)) {
-    lines <- c(lines, "* parameter data")
-    for (i in seq_len(nrow(pst$parameters))) {
-      p <- pst$parameters[i, ]
-      lines <- c(lines, paste(
-        p$parnme, p$partrans, p$parchglim,
-        format(p$parval1, scientific = FALSE, digits = 15L),
-        format(p$parlbnd, scientific = FALSE, digits = 15L),
-        format(p$parubnd, scientific = FALSE, digits = 15L),
-        p$pargp, p$scale, p$offset, p$dercom
-      ))
-    }
-  }
-
-  # Observation groups ---------------------------------------------------
-  if (!is.null(pst$observation_groups)) {
-    lines <- c(lines, "* observation groups")
-    for (i in seq_len(nrow(pst$observation_groups))) {
-      lines <- c(lines, paste(pst$observation_groups[i, ], collapse = " "))
-    }
-  }
-
-  # Observation data -----------------------------------------------------
-  if (!is.null(pst$observations)) {
-    lines <- c(lines, "* observation data")
-    for (i in seq_len(nrow(pst$observations))) {
-      o <- pst$observations[i, ]
-      lines <- c(lines, paste(o$obsnme, o$obsval, o$weight, o$obgnme))
-    }
-  }
-
-  # Model command --------------------------------------------------------
-  lines <- c(lines, "* model command line")
-  lines <- c(lines, pst$model_command)
-
-  # Template / instruction file pairs ------------------------------------
-  lines <- c(lines, "* model input/output")
-  if (!is.null(pst$io_files)) {
-    for (i in seq_len(nrow(pst$io_files))) {
-      lines <- c(lines, paste(pst$io_files[i, ], collapse = " "))
-    }
-  }
-
-  # PEST++ ++ options ----------------------------------------------------
-  if (!is.null(pst$pestpp_options)) {
-    for (nm in names(pst$pestpp_options)) {
-      lines <- c(lines, paste0("++", nm, "(", pst$pestpp_options[[nm]], ")"))
-    }
-  }
-
-  writeLines(lines, file)
+  lines <- if (is.null(pst$lines)) .pst_skeleton(pst) else pst$lines
+  writeLines(.pst_update(lines, pst), file)
   invisible(NULL)
+}
+
+# A control file with every section of an object that was not read from a file.
+.pst_skeleton <- function(pst) {
+  cd <- pst$control_data
+  par_groups <- pst$parameter_groups %||%
+    .pst_default_groups(pst$parameters$pargp)
+  obs_groups <- pst$observation_groups %||%
+    data.table::data.table(obgnme = unique(pst$observations$obgnme))
+  c(
+    "pcf",
+    "* control data",
+    paste(cd$rstfle, cd$pestmode),
+    paste(cd$npar, cd$nobs, cd$npargp, cd$nprior, cd$nobsgp),
+    paste(cd$ntplfle, cd$ninsfle, "double point 1 0 0"),
+    "10.0 2.0 0.3 0.03 10",
+    "10.0 10.0 0.001",
+    "0.1",
+    paste(as.integer(cd$noptmax %||% 30L), "0.005 4 4 0.005 4"),
+    "1 1 1",
+    "* parameter groups", .pst_rows(par_groups),
+    "* parameter data", .pst_rows(pst$parameters),
+    "* observation groups", .pst_rows(obs_groups),
+    "* observation data", .pst_rows(pst$observations),
+    "* model command line", pst$model_command,
+    "* model input/output",
+    if (NROW(pst$io_files) > 0L) .pst_rows(pst$io_files)
+  )
+}
+
+# Derivative settings that PEST's manual suggests as a starting point.
+.pst_default_groups <- function(names) {
+  data.table::data.table(
+    pargpnme = setdiff(unique(names), "none"), inctyp = "relative",
+    derinc = 0.01, derinclb = 0, forcen = "switch", derincmul = 2,
+    dermthd = "parabolic"
+  )
+}
+
+# Bring the lines of a control file up to date with a `pesto_pst` object. A
+# section is written again only when its content differs from the lines.
+.pst_update <- function(lines, pst) {
+  old <- .pst_parse(lines)
+  changed <- function(part) {
+    !isTRUE(all.equal(old[[part]], pst[[part]], tolerance = 0,
+                      check.attributes = FALSE))
+  }
+  rows_of <- function(part) {
+    x <- pst[[part]]
+    if (is.data.frame(x)) .pst_rows(x) else as.character(x)
+  }
+
+  for (part in names(.PST_SECTIONS)) {
+    # A part the object lacks is left alone, so `$<- NULL` deletes nothing.
+    if (is.null(pst[[part]]) || NROW(pst[[part]]) == 0L) next
+    if (!changed(part) &&
+        !(part == "parameters" && changed("tied_parameters"))) next
+    if (part == "parameters") {
+      new <- c(rows_of(part), if (!is.null(pst$tied_parameters)) {
+        .pst_rows(pst$tied_parameters)
+      })
+    } else {
+      new <- rows_of(part)
+    }
+    lines <- .pst_replace_section(lines, .PST_SECTIONS[[part]], new, part)
+  }
+
+  # Control data -----------------------------------------------------------
+  cd <- pst$control_data
+  if (!is.null(cd) && !is.null(old$control_data)) {
+    sizes <- list(npar = NROW(pst$parameters), nobs = NROW(pst$observations),
+                  npargp = NROW(pst$parameter_groups),
+                  nobsgp = NROW(pst$observation_groups),
+                  # A line that starts with & continues the one before it.
+                  nprior = sum(!startsWith(as.character(pst$prior_information),
+                                           "&")))
+    for (nm in names(sizes)) {
+      if (sizes[[nm]] > 0L) cd[[nm]] <- sizes[[nm]]
+    }
+    at <- list(rstfle = c(1L, 1L), pestmode = c(1L, 2L), npar = c(2L, 1L),
+               nobs = c(2L, 2L), npargp = c(2L, 3L), nprior = c(2L, 4L),
+               nobsgp = c(2L, 5L), ntplfle = c(3L, 1L), ninsfle = c(3L, 2L),
+               noptmax = c(.PESTO_NOPTMAX_LINE, 1L))
+    for (nm in intersect(names(at), names(cd))) {
+      value <- cd[[nm]]
+      if (is.null(value) || is.na(value) ||
+          isTRUE(value == old$control_data[[nm]])) next
+      lines <- .pst_set_control(lines, at[[nm]][1L], at[[nm]][2L], value)
+    }
+  }
+
+  # PEST++ options ---------------------------------------------------------
+  new <- pst$pestpp_options
+  gone <- setdiff(names(old$pestpp_options), names(new))
+  same <- vapply(names(new), function(nm) {
+    identical(old$pestpp_options[[nm]], new[[nm]])
+  }, logical(1L))
+  .pst_set_plusplus(lines, new[!same], drop = gone)
+}
+
+# Replace the data lines of a section, or add the section before the options.
+.pst_replace_section <- function(lines, section, new, part) {
+  start <- .pst_section_index(lines, section)
+  if (is.na(start)) {
+    option <- grep("^[[:space:]]*\\+\\+", lines)
+    after <- if (length(option) > 0L) option[1L] - 1L else length(lines)
+    return(append(lines, c(paste("*", .pst_section_title(part)), new), after))
+  }
+  idx <- .pst_section_lines(lines, start)
+  if (length(idx) > 0L) lines <- lines[-idx]
+  append(lines, new, start)
+}
+
+.pst_section_title <- function(part) {
+  if (part == "parameter_groups") "parameter groups" else .PST_SECTIONS[[part]]
+}
+
+# Set one value of the control data section and keep the rest of its line.
+.pst_set_control <- function(lines, line, k, value) {
+  idx <- .pst_section_lines(lines, .pst_section_index(lines, "control data"))
+  if (length(idx) < line) {
+    stop(sprintf(paste0("`* control data` has %d lines, so line %d cannot be ",
+                        "set. PEST++ does not accept this control file."),
+                 length(idx), line), call. = FALSE)
+  }
+  tokens <- strsplit(trimws(lines[idx[line]]), "[[:space:]]+")[[1L]]
+  tokens[k] <- .pst_format(value)
+  lines[idx[line]] <- paste(tokens, collapse = " ")
+  lines
 }
 
 #' Print method for pesto_pst objects

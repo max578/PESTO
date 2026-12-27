@@ -1,11 +1,13 @@
 #' Read an Ensemble File
 #'
-#' Reads PEST++ ensemble files in CSV or binary (.jcb/.jco) format.
+#' Reads an ensemble or a Jacobian that PEST or PEST++ wrote, as CSV or as a
+#' binary file (`.jcb`, `.jco` or `.bin`).
 #'
-#' @param file Character. Path to ensemble file.
-#' @param format Character. One of "csv" (default) or "binary".
-#' @return A data.table with realisations as rows and parameters/observations as columns.
-#'   The first column `real_name` contains realisation names.
+#' @param file Character. Path to the file.
+#' @param format Character. `"csv"` (default) or `"binary"`.
+#' @return A data.table with one row per realisation and one column per parameter
+#'   or observation. The first column, `real_name`, holds the realisation names.
+#'   For a Jacobian the rows are observations and `real_name` holds their names.
 #' @examples
 #' set.seed(1L)
 #' ens <- data.table::data.table(
@@ -34,7 +36,6 @@ read_ensemble <- function(file, format = c("csv", "binary")) {
     }
     return(dt)
   } else {
-    # Binary format: use C++ reader
     return(.read_ensemble_binary(file))
   }
 }
@@ -75,61 +76,98 @@ write_ensemble <- function(ensemble, file, format = "csv") {
   invisible(NULL)
 }
 
-#' Internal binary ensemble reader
-#' @param file Path to binary file
-#' @return data.table
-#' @keywords internal
+#' Read a PEST++ binary matrix
+#'
+#' The three layouts of PEST++ 5.2.16 (`utilities.cpp`, `read_binary()` and
+#' `read_dense_binary()`), told apart by the signs of the three header integers.
+#' Names in the first layout are 12 characters for columns and 20 for rows, as
+#' in PEST. They are 200 characters in the second. The third stores every
+#' value, row by row, and gives the length of each name.
+#'
+#' @param file Path to a `.jco`, `.jcb` or `.bin` file.
+#' @returns A data.table: `real_name` holds the row names, and the other columns
+#'   carry the file's column names. The attribute `unnamed_columns` marks the
+#'   columns that have a blank name in the file.
+#' @noRd
 .read_ensemble_binary <- function(file) {
-  # Read PEST++ binary format (JCB/JCO)
   con <- file(file, "rb")
   on.exit(close(con))
+  size <- file.size(file)
 
-  # Read header
-  n_neg <- readBin(con, "integer", n = 1, size = 4)
-  nrow_val <- abs(n_neg)
-  ncol_val <- readBin(con, "integer", n = 1, size = 4)
-
-  # Read data matrix (column-major, doubles)
-  mat <- matrix(
-    readBin(con, "double", n = nrow_val * ncol_val, size = 8),
-    nrow = nrow_val, ncol = ncol_val, byrow = FALSE
-  )
-
-  # Read row names
-  row_names <- character(nrow_val)
-  for (i in seq_len(nrow_val)) {
-    nm_len <- readBin(con, "integer", n = 1, size = 4)
-    row_names[i] <- trimws(readChar(con, nm_len))
+  bad <- function(why) {
+    stop(sprintf("%s is not a PEST++ binary matrix: %s.", file, why),
+         call. = FALSE)
+  }
+  int <- function(n) readBin(con, "integer", n, size = 4L, endian = "little")
+  chars <- function(widths) {
+    raw <- readBin(con, "raw", sum(widths))
+    if (length(raw) < sum(widths)) bad("it ends too early")
+    raw[raw == as.raw(0L)] <- charToRaw(" ")
+    end <- cumsum(widths)
+    trimws(vapply(seq_along(widths), function(i) {
+      rawToChar(raw[seq.int(end[i] - widths[i] + 1, length.out = widths[i])])
+    }, character(1L)))
   }
 
-  # Read column names
-  col_names <- character(ncol_val)
-  for (i in seq_len(ncol_val)) {
-    nm_len <- readBin(con, "integer", n = 1, size = 4)
-    col_names[i] <- trimws(readChar(con, nm_len))
+  head <- as.numeric(int(3L))
+  if (length(head) < 3L || anyNA(head)) bad("it has no header")
+
+  if (head[1L] == 0 && head[2L] < 0 && head[2L] == head[3L]) {
+    # Dense ---------------------------------------------------------------
+    n_col <- -head[2L]
+    if (12 + 4 * n_col > size) bad("its header does not fit its size")
+    col_names <- chars(int(n_col))
+    rows <- list()
+    row_names <- character()
+    while (length(width <- int(1L)) == 1L) {
+      if (is.na(width) || width < 0L || width > size) bad("a row name is damaged")
+      row_names <- c(row_names, chars(width))
+      values <- readBin(con, "double", n_col, size = 8L, endian = "little")
+      if (length(values) < n_col) bad("it ends too early")
+      rows[[length(rows) + 1L]] <- values
+    }
+    mat <- matrix(as.numeric(unlist(rows)), length(rows), n_col, byrow = TRUE)
+  } else {
+    # Row, column and value of each element, then the names ----------------
+    long <- head[1L] > 0L
+    n_col <- abs(head[1L])
+    n_row <- abs(head[2L])
+    nnz <- head[3L]
+    index <- if (long) 8L else 4L
+    width <- if (long) c(200L, 200L) else c(12L, 20L)
+    expected <- 12 + nnz * (index + 8) + n_col * width[1L] + n_row * width[2L]
+    if ((head[2L] > 0L) != long || n_col == 0L || n_row == 0L || nnz < 0L ||
+        expected != size) {
+      bad("its header does not fit its size")
+    }
+
+    body <- matrix(readBin(con, "raw", nnz * (index + 8)), index + 8)
+    at <- readBin(as.vector(body[seq_len(index), ]), "integer",
+                  nnz * index / 4L, size = 4L, endian = "little")
+    if (long) {
+      at <- matrix(at, 2L) + 1L
+      row <- at[1L, ]
+      col <- at[2L, ]
+    } else {
+      row <- (at - 1L) %% n_row + 1L
+      col <- (at - 1L) %/% n_row + 1L
+    }
+    if (any(row < 1L | row > n_row | col < 1L | col > n_col)) {
+      bad("an element lies outside the matrix")
+    }
+    mat <- matrix(0, n_row, n_col)
+    mat[cbind(row, col)] <- readBin(as.vector(body[-seq_len(index), ]),
+                                    "double", nnz, size = 8L, endian = "little")
+    col_names <- chars(rep(width[1L], n_col))
+    row_names <- chars(rep(width[2L], n_row))
   }
 
-  # A file written without column names reads back with blank labels, and
-  # `set()` keys on the name: every blank column would land on the same ""
-  # column, so all but the last would be silently discarded -- fewer columns
-  # than the header declared, with no error. Name the blanks positionally so
-  # each column survives. `plot_identifiability()` substitutes real labels from
-  # a `pst` when one is supplied.
   blank <- !nzchar(col_names)
-  if (any(blank)) {
-    col_names[blank] <- paste0("p", seq_len(ncol_val)[blank])
-  }
+  col_names[blank] <- paste0("p", seq_len(n_col)[blank])
 
-  dt <- data.table::data.table(real_name = row_names)
-  for (j in seq_len(ncol_val)) {
-    data.table::set(dt, j = col_names[j], value = mat[, j])
-  }
-
-  # Record which labels are generic names rather than names the file carried, so
-  # a caller holding the authoritative names can substitute them. Without this
-  # the substitution is unavailable: `p1` is indistinguishable from a parameter
-  # genuinely called `p1`.
+  dt <- data.table::as.data.table(mat)
+  data.table::setnames(dt, col_names)
+  dt <- cbind(data.table::data.table(real_name = row_names), dt)
   data.table::setattr(dt, "unnamed_columns", blank)
-
   dt
 }

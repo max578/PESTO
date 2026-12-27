@@ -7,7 +7,8 @@
 write_pst(pst, file)
 }
 \arguments{
-\item{pst}{A \code{pesto_pst} object (as returned by \code{\link[=read_pst]{read_pst()}}).}
+\item{pst}{A \code{pesto_pst} object, from \code{\link[=read_pst]{read_pst()}} or
+\code{\link[=create_pest_scenario]{create_pest_scenario()}}.}
 
 \item{file}{Character. Output file path.}
 }
@@ -15,15 +16,19 @@ write_pst(pst, file)
 Invisible \code{NULL}. File is written as a side effect.
 }
 \description{
-Writes a \code{pesto_pst} object to a control file that PEST++ can run.
+Writes a \code{pesto_pst} object to a control file for PEST or PEST++.
 }
 \details{
-The file does not keep everything that \code{\link[=read_pst]{read_pst()}} read from another one:
-parameter and observation groups, prior information, singular value
-decomposition settings and most control variables are lost. To change options
-in an existing control file, use the \code{extra_args} of \code{\link[=pesto_ies]{pesto_ies()}} and the
-other run functions, which leave the rest of the file alone. PEST's checking
-program PESTCHEK does not accept the file.
+For an object from \code{\link[=read_pst]{read_pst()}}, the file is the one that was read, with only
+your changes in it. Sections PESTO does not know, comments and layout stay as
+they were, and an unchanged object gives an identical file. The tables
+(\code{parameters}, \code{observations} and the group tables), \code{model_command},
+\code{io_files}, \code{prior_information}, \code{pestpp_options} and \code{control_data} can be
+changed. The counts in the control data follow the tables, except \code{ntplfle}
+and \code{ninsfle}, which say how many rows of \code{io_files} are of each kind.
+
+For an object from \code{\link[=create_pest_scenario]{create_pest_scenario()}}, control variables and derivative
+settings that the object does not hold get common PEST values.
 }
 \examples{
 pars <- data.table::data.table(

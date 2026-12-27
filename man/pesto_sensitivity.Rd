@@ -30,10 +30,12 @@ whatever was actually computed.}
 \item{verbose}{Logical. Print output.}
 }
 \value{
-A list of class \code{pesto_sen_result}. For \code{method = "morris"},
-\code{sensitivity} holds the results; Sobol results are left in the files
-pestpp-sen writes. A failed run is an error of class \code{pesto_pestpp_error},
-as in \code{\link[=pesto_ies]{pesto_ies()}}.
+A list of class \code{pesto_sen_result}. \code{sensitivity} is a data.table.
+For \code{method = "morris"} it has one row per parameter, for the objective
+function. For \code{method = "sobol"} it has one row per output and parameter,
+with the first-order index \code{s_i} and the total index \code{st_i}; the output
+\code{phi} is the objective function. A failed run is an error of class
+\code{pesto_pestpp_error}, as in \code{\link[=pesto_ies]{pesto_ies()}}.
 }
 \description{
 Executes pestpp-sen for Morris or Sobol sensitivity analysis.

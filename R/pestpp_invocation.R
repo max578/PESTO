@@ -22,12 +22,8 @@
 #     `++` path never falls back to, so `++noptmax(4)` is REJECTED. It sits in
 #     `* control data`, line 7, field 1.
 #
-# The injection below is textual on purpose. PESTO's own read_pst()/write_pst()
-# round-trip is lossy -- read_pst() reads 4 of the 8 `* control data` lines and
-# write_pst() re-emits the rest from hard-coded literals -- so routing a user's
-# real control file through it would silently replace their settings with
-# PESTO's defaults. Editing the lines in place preserves every byte PESTO does
-# not deliberately change.
+# The injection below edits lines in place, so the rest of the file stays as it
+# is.
 
 
 # NOPTMAX is field 1 of line 7 of `* control data`:
@@ -82,7 +78,8 @@
 #' Data lines belonging to a control-file section
 #'
 #' Returns the indices of the lines after a section header and before the next
-#' one, ignoring blanks so positional line numbers count data, not whitespace.
+#' one. Blank lines, comments and `++` options are left out, as PEST++ does when
+#' it counts lines.
 #'
 #' @param lines Character vector. The control file.
 #' @param start Integer. Index of the section header.
@@ -102,28 +99,7 @@
   }
 
   idx <- seq.int(start + 1L, last)
-  idx[nzchar(trimws(lines[idx]))]
-}
-
-
-#' Read NOPTMAX from a control file's `* control data` section
-#'
-#' @param lines Character vector. The control file.
-#' @param start Integer. Index of the `* control data` header.
-#'
-#' @returns Integer NOPTMAX, or `NA_integer_` if the section is too short to
-#'   carry one.
-#' @noRd
-.pst_read_noptmax <- function(lines, start) {
-  idx <- .pst_section_lines(lines, start)
-  if (length(idx) < .PESTO_NOPTMAX_LINE) {
-    return(NA_integer_)
-  }
-
-  tokens <- strsplit(
-    trimws(lines[idx[.PESTO_NOPTMAX_LINE]]), "[[:space:]]+"
-  )[[1L]]
-  suppressWarnings(as.integer(tokens[1L]))
+  idx[!grepl("^[[:space:]]*($|#|\\+\\+)", lines[idx])]
 }
 
 
@@ -144,57 +120,55 @@
     )
   }
 
-  idx <- .pst_section_lines(lines, start)
-  if (length(idx) < .PESTO_NOPTMAX_LINE) {
-    stop(
-      "`* control data` has ", length(idx), " lines; NOPTMAX is on line ",
-      .PESTO_NOPTMAX_LINE, ", so this control file is not one PEST++ accepts.",
-      call. = FALSE
-    )
-  }
+  .pst_set_control(lines, .PESTO_NOPTMAX_LINE, 1L, as.integer(noptmax))
+}
 
-  target <- idx[.PESTO_NOPTMAX_LINE]
-  tokens <- strsplit(trimws(lines[target]), "[[:space:]]+")[[1L]]
-  tokens[1L] <- as.character(as.integer(noptmax))
-  lines[target] <- paste(tokens, collapse = " ")
 
-  lines
+#' One `++` option per line
+#'
+#' PEST++ accepts several options on one line.
+#'
+#' @param lines Character vector. The control file.
+#' @returns The `++` lines, split and without comments.
+#' @noRd
+.pst_split_plusplus <- function(lines) {
+  lines <- trimws(sub("#.*$", "", lines[grepl("^[[:space:]]*\\+\\+", lines)]))
+  lines <- unlist(strsplit(lines, "(?<=\\))[[:space:]+]+(?=[^[:space:]+])",
+                           perl = TRUE))
+  lines <- sub("^[+[:space:]]*", "++", lines)
+  lines[lines != "++"]
 }
 
 
 #' Merge `++` options into a control file
 #'
-#' Existing `++` lines for the same key are dropped before the new ones are
-#' appended: PEST++ treats a duplicated `++` key as a control-file error, so
-#' appending blindly would break a file that already sets the option.
+#' PEST++ refuses a duplicated key, so an option that the file already sets is
+#' replaced.
 #'
 #' @param lines Character vector. The control file.
 #' @param options Named list. PestppOptions keys and values.
+#' @param drop Character vector. Keys to remove.
 #'
 #' @returns `lines`, with the requested options set.
 #' @noRd
-.pst_set_plusplus <- function(lines, options) {
-  if (length(options) == 0L) {
+.pst_set_plusplus <- function(lines, options, drop = character()) {
+  if (length(options) == 0L && length(drop) == 0L) {
     return(lines)
   }
-  if (is.null(names(options)) || any(!nzchar(names(options)))) {
+  if (length(options) > 0L &&
+      (is.null(names(options)) || any(!nzchar(names(options))))) {
     stop("every element of `extra_args` must be named.", call. = FALSE)
   }
 
-  keys <- tolower(names(options))
-  keep <- vapply(
-    lines,
-    function(ln) {
-      if (!grepl("^[[:space:]]*\\+\\+", ln)) {
-        return(TRUE)
-      }
-      key <- tolower(trimws(sub("^[[:space:]]*\\+\\+([^(]*)\\(.*$", "\\1", ln)))
-      !(key %in% keys)
-    },
-    logical(1),
-    USE.NAMES = FALSE
-  )
-  lines <- lines[keep]
+  keys <- tolower(c(names(options), drop))
+  kept <- lapply(lines, function(ln) {
+    parts <- .pst_split_plusplus(ln)
+    if (length(parts) == 0L) {
+      return(ln)
+    }
+    hit <- tolower(trimws(sub("^\\+\\+([^(]*)\\(.*$", "\\1", parts))) %in% keys
+    if (any(hit)) parts[!hit] else ln
+  })
 
   emitted <- vapply(
     seq_along(options),
@@ -207,12 +181,12 @@
           call. = FALSE
         )
       }
-      paste0("++", names(options)[i], "(", as.character(value), ")")
+      paste0("++", names(options)[i], "(", .pst_format(value), ")")
     },
     character(1)
   )
 
-  c(lines, emitted)
+  c(unlist(kept), emitted)
 }
 
 
@@ -269,6 +243,54 @@
   writeLines(lines, run_file)
 
   run_file
+}
+
+
+#' Control file for a pestpp-swp run
+#'
+#' pestpp-swp has several names for its input and output file options. When the
+#' control file uses any of them, the run gets a copy that sets PESTO's names.
+#'
+#' @inheritParams .pesto_run_control_file
+#' @returns Character. Path to the control file to run.
+#' @noRd
+.pesto_sweep_control_file <- function(pst_file, working_dir) {
+  keys <- paste0("^[[:space:]]*\\+\\+[[:space:]]*(sweep_parameter_csv_file|",
+                 "sweep_par_csv|sweep_parameter_file|sweep_output_csv_file|",
+                 "sweep_obs_csv|sweep_output_file)[[:space:]]*\\(")
+  lines <- readLines(pst_file, warn = FALSE)
+  named <- grepl(keys, lines, ignore.case = TRUE)
+  if (!any(named)) {
+    return(pst_file)
+  }
+  run_file <- file.path(
+    working_dir,
+    paste0(tools::file_path_sans_ext(basename(pst_file)), "_pesto.pst")
+  )
+  writeLines(c(lines[!named], "++sweep_parameter_csv_file(sweep_in.csv)",
+               "++sweep_output_csv_file(sweep_out.csv)"), run_file)
+  run_file
+}
+
+
+#' Read the Sobol indices of a pestpp-sen run
+#'
+#' @param si_file,sti_file Paths of the first-order and total index files, or
+#'   `NULL`.
+#' @returns A data.table with columns `output`, `parameter_name`, `s_i` and
+#'   `st_i`, or `NULL` when a file is missing.
+#' @noRd
+.read_sobol <- function(si_file, sti_file) {
+  if (is.null(si_file) || is.null(sti_file)) {
+    return(NULL)
+  }
+  long <- function(file, value) {
+    data.table::melt(data.table::fread(file), id.vars = "output",
+                     variable.name = "parameter_name", value.name = value,
+                     variable.factor = FALSE)
+  }
+  merge(long(si_file, "s_i"), long(sti_file, "st_i"),
+        by = c("output", "parameter_name"), sort = FALSE)
 }
 
 
@@ -394,12 +416,28 @@
 #' @returns Character path, or `NULL` when the run wrote no such file.
 #' @noRd
 .last_iteration_file <- function(written, kind) {
-  pattern <- paste0("^\\.([0-9]+)\\.", kind, "\\.csv$")
+  pattern <- paste0("^\\.([0-9]+)\\.", kind, "\\.(csv|jcb)$")
   hit <- written[grepl(pattern, names(written))]
   if (length(hit) == 0L) {
     return(NULL)
   }
   hit[[which.max(as.integer(sub(pattern, "\\1", names(hit))))]]
+}
+
+
+#' Read an ensemble file by its extension
+#'
+#' @param path Character path, or `NULL`.
+#' @returns A data.table, or `NULL` for a `NULL` path.
+#' @noRd
+.read_ensemble_file <- function(path) {
+  if (is.null(path)) {
+    return(NULL)
+  }
+  if (tolower(tools::file_ext(path)) %in% c("jcb", "jco", "bin")) {
+    return(.read_ensemble_binary(path))
+  }
+  data.table::fread(path)
 }
 
 

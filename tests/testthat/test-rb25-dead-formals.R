@@ -12,28 +12,22 @@
 
 # ---- helper ----------------------------------------------------------------
 
-# Write a minimal PEST++ binary matrix in the layout .read_ensemble_binary()
-# reads: n_neg, ncol, column-major doubles, then (len, chars) per row name and
-# per column name. `col_names = NULL` writes zero-length names, which is the
-# "column names are absent" case `pst` is documented to cover.
+# Write a matrix in the PEST++ layout with 12- and 20-character names.
+# `col_names = NULL` writes blank names.
 .write_test_jco <- function(mat, row_names, col_names = NULL) {
   path <- tempfile(fileext = ".jco")
   con <- file(path, "wb")
   on.exit(close(con), add = TRUE)
+  if (is.null(col_names)) col_names <- rep("", ncol(mat))
 
-  writeBin(-nrow(mat), con, size = 4L)
-  writeBin(ncol(mat), con, size = 4L)
-  writeBin(as.double(as.vector(mat)), con, size = 8L)
-
-  for (nm in row_names) {
-    writeBin(nchar(nm), con, size = 4L)
-    writeChar(nm, con, nchars = nchar(nm), eos = NULL)
+  writeBin(c(-ncol(mat), -nrow(mat), length(mat)), con, size = 4L,
+           endian = "little")
+  for (i in seq_along(mat)) {
+    writeBin(i, con, size = 4L, endian = "little")
+    writeBin(as.double(mat[i]), con, size = 8L, endian = "little")
   }
-  for (j in seq_len(ncol(mat))) {
-    nm <- if (is.null(col_names)) "" else col_names[j]
-    writeBin(nchar(nm), con, size = 4L)
-    if (nchar(nm) > 0L) writeChar(nm, con, nchars = nchar(nm), eos = NULL)
-  }
+  writeChar(sprintf("%-12s", col_names), con, eos = NULL)
+  writeChar(sprintf("%-20s", row_names), con, eos = NULL)
 
   path
 }

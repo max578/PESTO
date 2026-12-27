@@ -13,7 +13,8 @@
 #' @param instruction_files data.table. Instruction/model output file pairs
 #'   with columns `instruction_file`, `model_file`.
 #' @param pestpp_options Named list. PEST++ options.
-#' @return A `pesto_pst` object.
+#' @return A `pesto_pst` object. Its `parameter_groups` table holds common
+#'   derivative settings, which you can change.
 #' @examples
 #' pars <- data.table::data.table(
 #'   parnme = c("k1", "k2"),
@@ -78,8 +79,12 @@ create_pest_scenario <- function(parameters,
 
   npar <- nrow(parameters)
   nobs <- nrow(observations)
-  npargp <- length(unique(parameters$pargp))
-  nobsgp <- length(unique(observations$obgnme))
+  parameter_groups <- .pst_default_groups(parameters$pargp)
+  observation_groups <- data.table::data.table(
+    obgnme = unique(observations$obgnme)
+  )
+  npargp <- nrow(parameter_groups)
+  nobsgp <- nrow(observation_groups)
   ntpl <- if (!is.null(template_files)) nrow(template_files) else 0L
   nins <- if (!is.null(instruction_files)) nrow(instruction_files) else 0L
 
@@ -95,7 +100,9 @@ create_pest_scenario <- function(parameters,
       ntplfle  = ntpl,
       ninsfle  = nins
     ),
+    parameter_groups = parameter_groups,
     parameters = parameters,
+    observation_groups = observation_groups,
     observations = observations,
     model_command = model_command,
     io_files = .pst_io_files(template_files, instruction_files),
