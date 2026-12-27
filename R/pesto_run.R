@@ -725,8 +725,8 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' @param localisation A [pesto_localisation()] specification, or `NULL`
 #'   (default) for no localisation. The same caution applies; see
 #'   [pesto_localisation()].
-#' @param on_failure Character. `"na"` (default) carries failed realisations
-#'   forward unchanged, lists them in `missed_update` and warns; `"stop"`
+#' @param on_failure Character. `"na"` (default) leaves failed realisations
+#'   out of the ensemble, lists them in `missed_update` and warns; `"stop"`
 #'   aborts on any failure. A run fails when any of its outputs is missing or
 #'   infinite.
 #' @param verbose Logical. Print per-iteration phi summaries.
@@ -736,8 +736,11 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'     \item{phi}{data.table of per-realisation phi by iteration, computed
 #'       before that iteration's update. The phi of the returned ensemble is
 #'       not in it.}
-#'     \item{par_ensemble}{Final parameter ensemble (data.table).}
-#'     \item{obs_ensemble}{Final simulated-observation ensemble (data.table).}
+#'     \item{par_ensemble}{Final parameter ensemble (data.table), without the
+#'       realisations in `missed_update`. `real_name` keeps their numbers in
+#'       `prior_ensemble`.}
+#'     \item{obs_ensemble}{Model output of `par_ensemble` (data.table). A run
+#'       that fails at this last step is a row of `NA`.}
 #'     \item{obs_perturbation}{Assimilation-scheme provenance:
 #'       `scheme` (`"mda"` or `"none"`), the realised ES-MDA inflation
 #'       schedule `alpha`, the run `seed` (`NA` when none was supplied), and
@@ -756,12 +759,11 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'     \item{failure_rate}{Fraction of forward evaluations that failed, that is
 #'       returned a missing or infinite value.}
 #'     \item{n_failures}{Total number of realisation-level evaluations that
-#'       failed and were dropped from the update (or, in the final refresh,
-#'       returned as they are in `obs_ensemble`).}
-#'     \item{missed_update}{Integer indices of the realisations that missed at
-#'       least one update because their model run failed. They stay in
-#'       `par_ensemble` but are not posterior draws. When there are any, the
-#'       call gives a warning of class `pesto_missed_update_warning`.}
+#'       failed, including the last run of the returned ensemble.}
+#'     \item{missed_update}{Rows of `prior_ensemble` whose model run failed
+#'       before an update. They cannot become posterior draws, so they leave
+#'       the ensemble at that point. When there are any, the call gives a
+#'       warning of class `pesto_missed_update_warning`.}
 #'     \item{converged}{Logical: `TRUE` if the run stopped early on the
 #'       `phi_tol` convergence criterion; `FALSE` when `phi_tol` is `NULL` or
 #'       the full `noptmax` was reached.}
@@ -973,21 +975,22 @@ pesto_ies_callback <- function(forward_model,
   iter_meta   <- vector("list", noptmax)
   total_evals <- 0L
   total_failures <- 0L
-  missed      <- logical(nreal)
+  # Prior row numbers of the realisations still in the ensemble. One whose run
+  # fails before an update leaves, because it cannot be a posterior draw.
+  kept        <- seq_len(nreal)
   converged   <- FALSE
   n_iter_run  <- noptmax
 
   t0 <- proc.time()["elapsed"]
 
   obs_mat <- eval_at(par_mat, lvl_for(1L))
-  total_evals    <- total_evals + nreal
+  total_evals    <- total_evals + nrow(par_mat)
   total_failures <- total_failures + attr(obs_mat, "n_failures")
 
   for (k in seq_len(noptmax)) {
     # A realisation is usable only if all its outputs are finite: this excludes
     # NA / NaN failures and any non-finite (Inf) outputs (srr G2.16).
     ok <- .finite_rows(obs_mat)
-    missed <- missed | !ok
     if (sum(ok) < 2L) {
       # Reliability gate: degenerate ensemble. Formerly a bare `stop()`;
       # now a typed abstention (P-08) carrying the same trigger condition
@@ -996,14 +999,15 @@ pesto_ies_callback <- function(forward_model,
         "degenerate_ensemble",
         detail = sprintf(
           "iteration %d: %d of %d realisations succeeded (fewer than 2).%s",
-          k, sum(ok), nreal, .failure_note(obs_mat)
+          k, sum(ok), length(ok), .failure_note(obs_mat)
         ),
         diagnostics = list(iteration = k, n_ok = sum(ok), nreal = nreal)
       ))
     }
-    par_ok <- par_mat[ok, , drop = FALSE]
+    kept <- kept[ok]
+    par_mat <- par_mat[ok, , drop = FALSE]
     obs_ok <- obs_mat[ok, , drop = FALSE]
-    nreal_ok <- nrow(par_ok)
+    nreal_ok <- length(kept)
 
     # Shared GLM update core: forms anomalies/residuals, applies the (optional)
     # localised gain, the (optional) inflation, and the spread-ESS diagnostic.
@@ -1013,17 +1017,13 @@ pesto_ies_callback <- function(forward_model,
     # step, so realisation j assimilates d + sqrt(alpha_k) e_j rather than
     # the bare d every other realisation also sees.
     if (obs_perturbation == "mda") {
-      obs_noise_last <- .draw_obs_noise(nobs, nreal, obs_sd_vec,
+      obs_noise_last <- .draw_obs_noise(nobs, nreal_ok, obs_sd_vec,
                                         scale = alpha_seq[k])
-      dimnames(obs_noise_last) <- list(obs_names_local,
-                                       paste0("real_", seq_len(nreal)))
-      noise_k <- obs_noise_last[, ok, drop = FALSE]
-    } else {
-      noise_k <- NULL
+      dimnames(obs_noise_last) <- list(obs_names_local, paste0("real_", kept))
     }
 
     step <- .ies_apply_update(
-      par_ok       = par_ok,
+      par_ok       = par_mat,
       obs_ok       = obs_ok,
       obs_vec      = obs_vec,
       weights      = weights,
@@ -1035,12 +1035,12 @@ pesto_ies_callback <- function(forward_model,
       iter         = k,
       inflation    = inflation,
       localisation = localisation,
-      obs_noise    = noise_k
+      obs_noise    = obs_noise_last
     )
     phi_vec <- step$phi
     phi_history[[k]] <- data.table::data.table(
       iteration   = k,
-      realisation = which(ok),
+      realisation = kept,
       phi         = phi_vec
     )
     if (verbose) {
@@ -1052,14 +1052,14 @@ pesto_ies_callback <- function(forward_model,
       ))
     }
 
-    par_mat[ok, ] <- step$par_ok_new
+    par_mat[] <- step$par_ok_new
 
     iter_meta[[k]] <- c(
       list(
         lambda     = lambda_seq[k],
         mda_alpha  = alpha_seq[k],
         mean_phi   = mean(phi_vec),
-        n_failures = nreal - nreal_ok
+        n_failures = sum(!ok)
       ),
       step$diag
     )
@@ -1093,7 +1093,7 @@ pesto_ies_callback <- function(forward_model,
 
     if (k < noptmax) {
       obs_mat <- eval_at(par_mat, lvl_for(k + 1L))
-      total_evals    <- total_evals + nreal
+      total_evals    <- total_evals + nrow(par_mat)
       total_failures <- total_failures + attr(obs_mat, "n_failures")
     }
   }
@@ -1107,19 +1107,19 @@ pesto_ies_callback <- function(forward_model,
   # Always refresh at the highest fidelity so the returned ensemble is
   # at full resolution, regardless of the iteration schedule.
   obs_mat_final <- eval_at(par_mat, top_level)
-  total_evals    <- total_evals + nreal
+  total_evals    <- total_evals + nrow(par_mat)
   total_failures <- total_failures + attr(obs_mat_final, "n_failures")
 
   runtime <- as.numeric(proc.time()["elapsed"] - t0)
 
   par_dt <- data.table::as.data.table(par_mat)
   data.table::setnames(par_dt, par_names_local)
-  par_dt[, real_name := paste0("real_", seq_len(nreal))]
+  par_dt[, real_name := paste0("real_", kept)]
   data.table::setcolorder(par_dt, c("real_name", par_names_local))
 
   obs_dt <- data.table::as.data.table(obs_mat_final)
   data.table::setnames(obs_dt, obs_names_local)
-  obs_dt[, real_name := paste0("real_", seq_len(nreal))]
+  obs_dt[, real_name := paste0("real_", kept)]
   data.table::setcolorder(obs_dt, c("real_name", obs_names_local))
 
   # Fidelity provenance: a structured record for a multi-fidelity run
@@ -1146,7 +1146,7 @@ pesto_ies_callback <- function(forward_model,
     n_forward_evals = total_evals,
     failure_rate    = total_failures / total_evals,
     n_failures      = as.integer(total_failures),
-    missed_update   = .missed_update(missed),
+    missed_update   = .missed_update(kept, nreal),
     converged       = converged,
     n_iterations    = n_iter_run,
     fidelity        = fidelity_record,

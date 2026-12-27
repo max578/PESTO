@@ -86,7 +86,7 @@ test_that("on_failure='na' tolerates per-realisation NA returns", {
 
   expect_gt(fit$failure_rate, 0)
   expect_lt(fit$failure_rate, 0.5)
-  expect_equal(nrow(fit$par_ensemble), nreal)
+  expect_equal(nrow(fit$par_ensemble), nreal - length(fit$missed_update))
 })
 
 test_that("on_failure='stop' aborts when forward_model errors", {

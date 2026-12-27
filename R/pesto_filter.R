@@ -114,8 +114,8 @@
 #'   [pesto_localisation()] for when it helps. For
 #'   `method = "distance"`, give the distances (or `obs_coords`) for all of
 #'   `obs`; each window uses the columns of its own observations.
-#' @param on_failure Character. `"na"` (default) tolerates failed
-#'   realisations, lists them in `missed_update` and warns; `"stop"` aborts
+#' @param on_failure Character. `"na"` (default) leaves failed realisations
+#'   out of the ensemble, lists them in `missed_update` and warns; `"stop"` aborts
 #'   on any failure. A run fails when any of its outputs is missing or
 #'   infinite.
 #' @param verbose Logical. Print a per-window phi summary.
@@ -125,9 +125,10 @@
 #'   \describe{
 #'     \item{phi}{data.table of per-realisation phi by window (on that
 #'       window's observation block).}
-#'     \item{par_ensemble}{Final parameter ensemble (data.table).}
-#'     \item{obs_ensemble}{Final simulated-observation ensemble, full
-#'       `nobs` columns (data.table).}
+#'     \item{par_ensemble}{Final parameter ensemble (data.table), without the
+#'       realisations in `missed_update`.}
+#'     \item{obs_ensemble}{Model output of `par_ensemble`, full `nobs` columns
+#'       (data.table).}
 #'     \item{windows}{List of per-window metadata: assimilated indices,
 #'       lambda, the window's ES-MDA inflation schedule `mda_alpha`,
 #'       mean phi, per-parameter ensemble mean and standard
@@ -136,8 +137,8 @@
 #'     \item{runtime_seconds, n_forward_evals, failure_rate}{Run totals.}
 #'     \item{n_failures}{Total number of realisation-level evaluations that
 #'       failed, as in [pesto_ies_callback()].}
-#'     \item{missed_update}{Indices of the realisations that missed at least
-#'       one update, as in [pesto_ies_callback()].}
+#'     \item{missed_update}{Rows of `prior_ensemble` that left the ensemble
+#'       because their model run failed, as in [pesto_ies_callback()].}
 #'     \item{fidelity}{Multi-fidelity provenance (or `NULL`), as in
 #'       [pesto_ies_callback()].}
 #'     \item{obs_perturbation}{Assimilation-scheme provenance: `scheme`, the
@@ -351,12 +352,13 @@ pesto_ies_filter <- function(forward_model,
   win_meta       <- vector("list", nwindows)
   total_evals    <- 0L
   total_failures <- 0L
-  missed         <- logical(nreal)
+  # Prior row numbers of the realisations still in the ensemble.
+  kept           <- seq_len(nreal)
 
   t0 <- proc.time()["elapsed"]
 
   obs_mat <- eval_at(par_mat, lvl_for(1L))
-  total_evals    <- total_evals + nreal
+  total_evals    <- total_evals + nrow(par_mat)
   total_failures <- total_failures + attr(obs_mat, "n_failures")
 
   for (k in seq_len(nwindows)) {
@@ -369,15 +371,16 @@ pesto_ies_filter <- function(forward_model,
     loc_k        <- .localisation_window(localisation, idx, nobs)
 
     last_phi  <- NULL
-    last_ok   <- NULL
+    n_start   <- length(kept)
     last_diag <- NULL
     for (j in seq_len(inner_seq[k])) {
       alpha_kj <- alpha_by_window[[k]][j]
       if (obs_perturbation == "mda") {
-        obs_noise_last <- .draw_obs_noise(length(idx), nreal, obs_sd_vec[idx],
-                                          scale = alpha_kj)
+        runs <- kept[.finite_rows(obs_mat[, idx, drop = FALSE])]
+        obs_noise_last <- .draw_obs_noise(length(idx), length(runs),
+                                          obs_sd_vec[idx], scale = alpha_kj)
         dimnames(obs_noise_last) <- list(obs_names_local[idx],
-                                         paste0("real_", seq_len(nreal)))
+                                         sprintf("real_%d", runs))
         lambda_kj <- alpha_kj - 1.0
       } else {
         lambda_kj <- lambda_seq[k]
@@ -401,19 +404,18 @@ pesto_ies_filter <- function(forward_model,
       if (is_pesto_abstention(blk)) return(blk)
       par_mat   <- blk$par_mat
       last_phi  <- blk$phi
-      last_ok   <- blk$ok
-      missed[setdiff(seq_len(nreal), blk$ok)] <- TRUE
+      kept      <- kept[blk$ok]
       last_diag <- blk$diag
       if (j < inner_seq[k]) {
         obs_mat <- eval_at(par_mat, lvl_for(k))
-        total_evals    <- total_evals + nreal
+        total_evals    <- total_evals + nrow(par_mat)
         total_failures <- total_failures + attr(obs_mat, "n_failures")
       }
     }
 
     phi_history[[k]] <- data.table::data.table(
       window      = k,
-      realisation = last_ok,
+      realisation = kept,
       phi         = last_phi
     )
     par_mean_k <- colMeans(par_mat)
@@ -427,7 +429,7 @@ pesto_ies_filter <- function(forward_model,
         mean_phi    = mean(last_phi),
         par_mean    = stats::setNames(par_mean_k, par_names_local),
         par_sd      = stats::setNames(par_sd_k, par_names_local),
-        n_failures  = nreal - length(last_ok)
+        n_failures  = n_start - length(kept)
       ),
       if (is.null(last_diag)) list() else last_diag
     )
@@ -443,14 +445,14 @@ pesto_ies_filter <- function(forward_model,
     # Carry the updated ensemble forward to the next window.
     if (k < nwindows) {
       obs_mat <- eval_at(par_mat, lvl_for(k + 1L))
-      total_evals    <- total_evals + nreal
+      total_evals    <- total_evals + nrow(par_mat)
       total_failures <- total_failures + attr(obs_mat, "n_failures")
     }
   }
 
   # Final refresh at the highest fidelity -------------------------------
   obs_mat_final <- eval_at(par_mat, top_level)
-  total_evals    <- total_evals + nreal
+  total_evals    <- total_evals + nrow(par_mat)
   total_failures <- total_failures + attr(obs_mat_final, "n_failures")
 
   runtime <- as.numeric(proc.time()["elapsed"] - t0)
@@ -458,12 +460,12 @@ pesto_ies_filter <- function(forward_model,
   # Assemble result -----------------------------------------------------
   par_dt <- data.table::as.data.table(par_mat)
   data.table::setnames(par_dt, par_names_local)
-  par_dt[, real_name := paste0("real_", seq_len(nreal))]
+  par_dt[, real_name := paste0("real_", kept)]
   data.table::setcolorder(par_dt, c("real_name", par_names_local))
 
   obs_dt <- data.table::as.data.table(obs_mat_final)
   data.table::setnames(obs_dt, obs_names_local)
-  obs_dt[, real_name := paste0("real_", seq_len(nreal))]
+  obs_dt[, real_name := paste0("real_", kept)]
   data.table::setcolorder(obs_dt, c("real_name", obs_names_local))
 
   fidelity_record <- if (is_mf) {
@@ -487,7 +489,7 @@ pesto_ies_filter <- function(forward_model,
     n_forward_evals = total_evals,
     failure_rate    = total_failures / total_evals,
     n_failures      = as.integer(total_failures),
-    missed_update   = .missed_update(missed),
+    missed_update   = .missed_update(kept, nreal),
     fidelity        = fidelity_record,
     # Assimilation inputs preserved for as_manifest(). `iterations` is the
     # manifest-facing per-step record; for the filter, one entry per window,
@@ -518,8 +520,9 @@ pesto_ies_filter <- function(forward_model,
 # Single-window IES GLM update on an observation block. Delegates the update
 # math (anomalies, localised / standard solve, inflation, spread-ESS) to the
 # shared `.ies_apply_update()` core, restricted to this window's column subset
-# and against a window-local prior mean. Returns the updated ensemble, block
-# phi, the complete-case indices, and the step diagnostics.
+# and against a window-local prior mean. Returns the updated ensemble without the
+# realisations that failed, block phi, the rows kept, and the step diagnostics.
+# `obs_noise` has a column for each realisation that ran.
 .ies_glm_block <- function(par_mat, obs_block, obs_vec_block,
                            weights_block, parcov_inv, prior_mean,
                            lambda, eigthresh, use_approx, window,
@@ -557,12 +560,10 @@ pesto_ies_filter <- function(forward_model,
     iter         = window,
     inflation    = inflation,
     localisation = localisation,
-    obs_noise    = if (is.null(obs_noise)) NULL else
-      obs_noise[, ok, drop = FALSE]
+    obs_noise    = obs_noise
   )
-  par_mat[ok, ] <- step$par_ok_new
-  list(par_mat = par_mat, phi = step$phi, ok = which(ok),
-       nreal_ok = nrow(par_ok), diag = step$diag)
+  par_ok[] <- step$par_ok_new
+  list(par_mat = par_ok, phi = step$phi, ok = which(ok), diag = step$diag)
 }
 
 

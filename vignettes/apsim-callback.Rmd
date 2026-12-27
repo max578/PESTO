@@ -477,9 +477,8 @@ with an error that names it.
 
 Per-realisation APSIM crashes, whether a corrupt configuration, a solver
 divergence or a missing report variable, are caught by the adapter and
-emerge as `NA` rows. The driver's default `on_failure = "na"` carries those
-realisations forward unchanged, lists them in `missed_update` and warns, because
-they are not posterior draws;
+emerge as `NA` rows. The driver's default `on_failure = "na"` leaves those
+realisations out of the ensemble, lists them in `missed_update` and warns.
 `on_failure = "stop"` aborts as soon as one row is missing.
 
 The closure writes each realisation to its own uniquely named working file,
@@ -618,7 +617,7 @@ knitr::kable(
 ```
 
 The warning counts realisations that the smoother pushed out of the model's
-range. `fit_crop$missed_update` lists them, so they can be left out.
+range. They are not in the result, and `fit_crop$missed_update` lists them.
 
 `seir_forward_model()` is the closed-population
 susceptible-exposed-infectious-recovered epidemic model, calibrating the

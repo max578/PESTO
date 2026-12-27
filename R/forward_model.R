@@ -370,19 +370,19 @@ S7::method(pesto_evaluate, pesto_forward_model) <-
 }
 
 
-# Warn when some members missed an update, and return their indices.
-.missed_update <- function(missed) {
-  idx <- which(missed)
+# Warn when some of the `nreal` members left the ensemble, and return their
+# rows in the prior.
+.missed_update <- function(kept, nreal) {
+  idx <- setdiff(seq_len(nreal), kept)
   if (length(idx) > 0L) {
     warning(structure(
       class = c("pesto_missed_update_warning", "warning", "condition"),
       list(
         message = sprintf(
-          paste0("%d of %d realisations missed at least one update because ",
-                 "their model run failed. They stay in the returned ensemble ",
-                 "but are not posterior draws, and they distort its spread. ",
-                 "Leave out the rows listed in `$missed_update`."),
-          length(idx), length(missed)
+          paste0("%d of %d realisations are not in the result, because their ",
+                 "model run failed before an update. The rows of the prior ",
+                 "are in `$missed_update`."),
+          length(idx), nreal
         ),
         call = NULL
       )

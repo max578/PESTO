@@ -622,7 +622,9 @@ test_that("the calibration result counts the dropped rows", {
   )
   per_iter <- vapply(fit$iterations, function(it) it$n_failures, numeric(1L))
   final_na <- sum(!stats::complete.cases(fit$obs_ensemble[, -1L]))
-  expect_identical(fit$n_failures, 2L * (3L + 1L))
+  # Both fail in the first evaluation and are not run again.
+  expect_identical(fit$n_failures, 2L)
+  expect_identical(fit$n_forward_evals, 20L + 18L * 3L)
   expect_identical(fit$n_failures, as.integer(sum(per_iter) + final_na))
   expect_equal(fit$failure_rate, fit$n_failures / fit$n_forward_evals)
 })

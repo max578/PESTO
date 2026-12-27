@@ -86,8 +86,8 @@ inflation can make the posterior several times too wide.}
 (default) for no localisation. The same caution applies; see
 \code{\link[=pesto_localisation]{pesto_localisation()}}.}
 
-\item{on_failure}{Character. \code{"na"} (default) carries failed realisations
-forward unchanged, lists them in \code{missed_update} and warns; \code{"stop"}
+\item{on_failure}{Character. \code{"na"} (default) leaves failed realisations
+out of the ensemble, lists them in \code{missed_update} and warns; \code{"stop"}
 aborts on any failure. A run fails when any of its outputs is missing or
 infinite.}
 
@@ -137,8 +137,11 @@ with components:
 \item{phi}{data.table of per-realisation phi by iteration, computed
 before that iteration's update. The phi of the returned ensemble is
 not in it.}
-\item{par_ensemble}{Final parameter ensemble (data.table).}
-\item{obs_ensemble}{Final simulated-observation ensemble (data.table).}
+\item{par_ensemble}{Final parameter ensemble (data.table), without the
+realisations in \code{missed_update}. \code{real_name} keeps their numbers in
+\code{prior_ensemble}.}
+\item{obs_ensemble}{Model output of \code{par_ensemble} (data.table). A run
+that fails at this last step is a row of \code{NA}.}
 \item{obs_perturbation}{Assimilation-scheme provenance:
 \code{scheme} (\code{"mda"} or \code{"none"}), the realised ES-MDA inflation
 schedule \code{alpha}, the run \code{seed} (\code{NA} when none was supplied), and
@@ -157,12 +160,11 @@ evaluations across all iterations (including the final refresh).}
 \item{failure_rate}{Fraction of forward evaluations that failed, that is
 returned a missing or infinite value.}
 \item{n_failures}{Total number of realisation-level evaluations that
-failed and were dropped from the update (or, in the final refresh,
-returned as they are in \code{obs_ensemble}).}
-\item{missed_update}{Integer indices of the realisations that missed at
-least one update because their model run failed. They stay in
-\code{par_ensemble} but are not posterior draws. When there are any, the
-call gives a warning of class \code{pesto_missed_update_warning}.}
+failed, including the last run of the returned ensemble.}
+\item{missed_update}{Rows of \code{prior_ensemble} whose model run failed
+before an update. They cannot become posterior draws, so they leave
+the ensemble at that point. When there are any, the call gives a
+warning of class \code{pesto_missed_update_warning}.}
 \item{converged}{Logical: \code{TRUE} if the run stopped early on the
 \code{phi_tol} convergence criterion; \code{FALSE} when \code{phi_tol} is \code{NULL} or
 the full \code{noptmax} was reached.}

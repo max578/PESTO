@@ -101,7 +101,7 @@ test_that("names that differ give one warning and are read by position", {
   expect_no_warning(.drivers$callback(unnamed, p, p$y, 0.05))
 })
 
-test_that("members that missed an update are counted and warned about", {
+test_that("members that missed an update leave the ensemble", {
   p <- .linear_problem(nobs = 20L)
   bad <- order(p$prior[, 1L])[1:25]
   key <- p$prior[bad, 1L]
@@ -122,8 +122,15 @@ test_that("members that missed an update are counted and warned about", {
     expect_warning(fit <- eval(call), "25 of 200",
                    class = "pesto_missed_update_warning")
     expect_equal(fit$missed_update, sort(bad))
-    rest <- .par(fit)[-fit$missed_update, ]
-    ratio <- apply(rest, 2L, stats::sd) / apply(.par(clean), 2L, stats::sd)
+    expect_identical(fit$par_ensemble$real_name,
+                     paste0("real_", setdiff(1:200, bad)))
+    expect_identical(fit$obs_ensemble$real_name, fit$par_ensemble$real_name)
+    # The result is that of a prior without those members.
+    call$prior_ensemble <- quote(p$prior[-bad, ])
+    call[[3L]] <- NULL
+    names(call)[2L] <- "forward_model"
+    expect_equal(.par(eval(call)), .par(fit))
+    ratio <- apply(.par(fit), 2L, stats::sd) / apply(.par(clean), 2L, stats::sd)
     expect_true(all(abs(ratio - 1) < 0.1))
   }
   expect_identical(clean$missed_update, integer(0))
@@ -144,6 +151,8 @@ test_that("one infinite model output is a failed run in both drivers", {
     expect_true(all(is.finite(.par(fit))))
     expect_equal(fit$n_failures, 1L)
     expect_equal(fit$missed_update, 7L)
+    expect_false("real_7" %in% fit$par_ensemble$real_name)
+    expect_equal(fit$n_forward_evals, 200L + 199L * (k - 1L))
   }
 })
 

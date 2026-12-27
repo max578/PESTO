@@ -88,9 +88,10 @@ test_that("multi-fidelity filter records provenance and honours schedule", {
 
 test_that("on_failure='na' tolerates failed realisations", {
   p <- filter_problem()
+  first <- as.matrix(p$prior)[1L, 1L]
   flaky <- function(theta) {
     r <- theta %*% t(p$G)
-    r[1L, ] <- NA            # one persistent failure
+    r[theta[, 1L] == first, ] <- NA
     r
   }
   expect_warning(
@@ -101,8 +102,9 @@ test_that("on_failure='na' tolerates failed realisations", {
   )
   expect_equal(fit$missed_update, 1L)
   expect_gt(fit$failure_rate, 0)
-  expect_true(all(vapply(fit$windows, function(w) w$n_failures >= 1L,
-                         logical(1))))
+  expect_identical(vapply(fit$windows, function(w) w$n_failures, 1L),
+                   c(1L, 0L))
+  expect_identical(nrow(fit$par_ensemble), nrow(p$prior) - 1L)
 })
 
 test_that("a filter result becomes an ies_filter manifest that verifies", {
