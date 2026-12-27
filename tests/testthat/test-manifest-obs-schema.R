@@ -15,9 +15,9 @@
   as_manifest(fit, seed = 1L, obs_schema = obs_schema)
 }
 
-test_that("default schema_version is 1.1.0", {
+test_that("default schema_version is 1.2.0", {
   m <- .fixture_manifest()
-  expect_identical(m@schema_version, "1.1.0")
+  expect_identical(m@schema_version, "1.2.0")
   expect_null(m@obs_schema)
 })
 
@@ -61,15 +61,16 @@ test_that("a schema naming a non-existent column is rejected (hallucinated colum
                "absent from the manifest")
 })
 
-test_that("obs_schema is provenance metadata — not folded into data_hash", {
+test_that("obs_schema is in manifest_hash and not in data_hash", {
   s <- pesto_obs_schema(
     outputs = data.frame(name = "yield", quantity = "grain_yield",
                          unit = "t/ha", stringsAsFactors = FALSE))
   m0 <- .fixture_manifest()
   m1 <- .fixture_manifest(obs_schema = s)
-  # Same data, schema present vs absent -> identical integrity hash.
   expect_identical(m0@data_hash, m1@data_hash)
   expect_true(verify_manifest(m1)$ok)
+  m1@obs_schema$outputs$unit <- "kg/ha"
+  expect_false(verify_manifest(m1)$ok)
 })
 
 test_that("obs_schema round-trips through YAML write/read", {

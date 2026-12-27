@@ -45,8 +45,8 @@ happens when a single number in the handed-over ensemble is altered.
 A finished run wraps into a `pesto_ensemble_manifest`, an S7 class carrying
 the parameter ensemble, the simulated outputs, the assimilation context
 (weights and target observations), the seed, the method, the lambda
-schedule, the failure rate, provenance strings, and a SHA-256 hash over the
-data. It is a versioned *data contract*, not a convenience wrapper: PESTO
+schedule, the failure rate, provenance strings, and two SHA-256 hashes, one of
+the numbers and one of the names and all other fields. It is a versioned *data contract*, not a convenience wrapper: PESTO
 defines the format, and other code reads it through the four verbs below
 rather than through PESTO's list internals.
 
@@ -54,8 +54,8 @@ rather than through PESTO's list internals.
 [`write_manifest()`](../html/write_manifest.html) serialises it as a YAML
 entry plus sidecar files, in one of three formats whose integrity contract
 differs. [`read_manifest()`](../html/read_manifest.html) reads it back.
-[`verify_manifest()`](../html/verify_manifest.html) recomputes the hash from
-what is on disk and reports whether it matches the hash the YAML records.
+[`verify_manifest()`](../html/verify_manifest.html) recomputes the hashes from
+what is on disk and reports whether they match those the YAML records.
 A consumer's obligation is to call `verify_manifest()` before trusting
 anything else, and the full producer and consumer obligations are written
 out as a standalone format specification in `inst/manifest_contract.md`.
@@ -437,11 +437,8 @@ whatever about whether the ensemble is any good. A hash-verified posterior
 from a badly specified likelihood is a hash-verified wrong answer, and the
 calibration questions belong to *Wiring your own simulator into PESTO* and
 *My posterior looks too confident: is the ensemble collapsing?*. The integrity
-check covers the payload the hash is computed over, which is the parameter
-ensemble, the outputs, the weights, the targets and the seed; it does not
-cover the optional `obs_schema` descriptor, whose correspondence between
-column names and physical quantities is established by a second, independent
-record that agrees on units rather than by a self-hash. Nor does the hash
+check covers every field, but it cannot tell whether a unit or quantity in the
+optional `obs_schema` was right when it was written. The manifest does not
 make a run reproducible on its own: it records the seed, the method, the
 iteration count and the lambda schedule, but re-running a calibration also
 needs the forward model, and for a simulator-backed run that means the same
