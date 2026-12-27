@@ -1,0 +1,4 @@
+"quantity","value","oracle"
+"1 + (mean - exact) / sd, p1",0.963819862073394,1
+"1 + (mean - exact) / sd, p2",0.996107198030538,1
+"1 + (mean - exact) / sd, p3",0.998961839158584,1

@@ -259,8 +259,11 @@ test_that("crop_growth_forward_model produces a sigmoid that recovers", {
   # An update can move a realisation to a negative b0, which overflows;
   # the test accepts that drop explicitly.
   fm_na <- crop_growth_forward_model(times = times, on_failure = "na")
-  fit  <- pesto_ies_callback(fm_na, prior, obs, obs_sd = 20, noptmax = 8L,
-                             verbose = FALSE)
+  expect_warning(
+    fit  <- pesto_ies_callback(fm_na, prior, obs, obs_sd = 20, noptmax = 8L,
+                               verbose = FALSE),
+    class = "pesto_missed_update_warning"
+  )
   post <- colMeans(as.matrix(fit$par_ensemble[, -1L]))[names(truth_v)]
 
   rel <- function(p) sqrt(mean(((p - truth_v) / truth_v)^2))
@@ -538,8 +541,11 @@ test_that("the failure stops a calibration, not only an evaluation", {
   obs <- stats::setNames(as.numeric(pesto_evaluate(fm, crop_theta())),
                          paste0("o", seq_len(10L)))
   expect_error(
-    pesto_ies_callback(fm, prior, obs, obs_sd = 1, noptmax = 2L,
-                       verbose = FALSE),
+    suppressWarnings(
+      pesto_ies_callback(fm, prior, obs, obs_sd = 1, noptmax = 2L,
+                         verbose = FALSE),
+      classes = "pesto_small_ensemble_warning"
+    ),
     "realisation 4 of 4 at theta"
   )
 })
@@ -609,8 +615,11 @@ test_that("the calibration result counts the dropped rows", {
   prior <- matrix(c(stats::runif(18L, 0.2, 0.8), -1, -2), ncol = 1L,
                   dimnames = list(NULL, "k"))
   obs <- stats::setNames(exp(-0.5 * (1:3)), paste0("o", 1:3))
-  fit <- pesto_ies_callback(fm, prior, obs, obs_sd = 0.01, noptmax = 3L,
-                            verbose = FALSE)
+  expect_warning(
+    fit <- pesto_ies_callback(fm, prior, obs, obs_sd = 0.01, noptmax = 3L,
+                              verbose = FALSE),
+    class = "pesto_missed_update_warning"
+  )
   per_iter <- vapply(fit$iterations, function(it) it$n_failures, numeric(1L))
   final_na <- sum(!stats::complete.cases(fit$obs_ensemble[, -1L]))
   expect_identical(fit$n_failures, 2L * (3L + 1L))
@@ -704,8 +713,11 @@ test_that("failures that begin part-way through a run are counted", {
   prior <- matrix(stats::runif(40L, 0.2, 0.4), ncol = 1L,
                   dimnames = list(NULL, "k"))
   obs <- stats::setNames(exp(-0.8 * (1:6)), paste0("o", 1:6))
-  fit <- pesto_ies_callback(fm, prior, obs, obs_sd = 0.01, noptmax = 4L,
-                            seed = 5L, verbose = FALSE)
+  expect_warning(
+    fit <- pesto_ies_callback(fm, prior, obs, obs_sd = 0.01, noptmax = 4L,
+                              seed = 5L, verbose = FALSE),
+    class = "pesto_missed_update_warning"
+  )
   per_iter <- vapply(fit$iterations, function(it) it$n_failures, numeric(1L))
   final_na <- sum(!stats::complete.cases(fit$obs_ensemble[, -1L]))
   expect_identical(per_iter[[1L]], 0)
@@ -868,8 +880,11 @@ test_that("a log-scale calibration reports log_ names", {
     stats::rnorm(2L * n_t, sd = obs_sd)
   prior <- vapply(log_ref, function(p) stats::rnorm(20L, p, 0.1),
                   numeric(20L))
-  fit <- pesto_ies_callback(lg, prior, y_obs, obs_sd = obs_sd, noptmax = 1L,
-                            seed = 7L, verbose = FALSE)
+  expect_warning(
+    fit <- pesto_ies_callback(lg, prior, y_obs, obs_sd = obs_sd, noptmax = 1L,
+                              seed = 7L, verbose = FALSE),
+    class = "pesto_small_ensemble_warning"
+  )
   expect_identical(names(fit$par_ensemble)[-1L], names(log_ref))
 })
 

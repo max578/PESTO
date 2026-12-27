@@ -417,11 +417,10 @@ never the standard error of an average:
   the table and under-uses the data; an over-narrow one destroys the
   ensemble and reports false confidence.
 
-When over-determination is unavoidable, with many observations and few
-realisations, the covariance inflation and localisation countermeasures in
-*My posterior looks too confident: is the ensemble collapsing?* replenish
-the collapsing spread rather than only diagnosing it. A correctly specified
-`obs_sd` is the first line of defence and those countermeasures the second.
+A correctly specified `obs_sd` is the first line of defence, and an ensemble of
+at least 10 realisations per parameter is the second. *My posterior looks too
+confident: is the ensemble collapsing?* shows what covariance inflation and
+localisation can and cannot do when neither is possible.
 
 ### Driving APSIM through `apsim_callback()`
 
@@ -453,8 +452,7 @@ library(apsimx)   # >= 2.7.0 from CRAN; needs a working APSIM Next Gen
 forward_apsim <- apsim_callback(
   template  = "wheat_wagga.apsimx",
   param_map = list(
-    RUE = "Wheat.Leaf.Photosynthesis.RUE.FixedValue",
-    CN2 = "Soil.SoilWater.CN2Bare"
+    CN2 = ".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"
   ),
   output_extractor = function(sim) {
     # sim is the data.frame of report-table variables.
@@ -462,10 +460,7 @@ forward_apsim <- apsim_callback(
   }
 )
 
-prior_apsim <- cbind(
-  RUE = runif(40L, 1.0, 2.0),
-  CN2 = runif(40L, 60, 90)
-)
+prior_apsim <- cbind(CN2 = runif(40L, 60, 90))
 
 fit_apsim <- pesto_ies_callback(
   forward_model  = forward_apsim,
@@ -476,10 +471,15 @@ fit_apsim <- pesto_ies_callback(
 )
 ```
 
+Each path starts at the root of the `.apsimx` file and names every node on the
+way. A path that leads to no value in the template stops `apsim_callback()`
+with an error that names it.
+
 Per-realisation APSIM crashes, whether a corrupt configuration, a solver
 divergence or a missing report variable, are caught by the adapter and
 emerge as `NA` rows. The driver's default `on_failure = "na"` carries those
-realisations forward unchanged so the ensemble survives partial failure;
+realisations forward unchanged, lists them in `missed_update` and warns, because
+they are not posterior draws;
 `on_failure = "stop"` aborts as soon as one row is missing.
 
 The closure writes each realisation to its own uniquely named working file,
@@ -497,9 +497,10 @@ Process-based crop models expose a cost-accuracy dial: a daily time step
 with a lite soil profile is cheap, a sub-daily step with the full profile is
 expensive. `pesto_multifidelity_model()` makes that dial first class. It
 bundles an ordered stack of fidelity levels, cheapest first, and the driver
-picks a level per iteration through a `fidelity_schedule`, so early
-iterations explore cheaply and late ones sharpen against the expensive
-truth. The final ensemble is always refreshed at the highest fidelity.
+picks a level per iteration through a `fidelity_schedule`. Mixing levels this
+way is experimental, because each iteration assimilates a share of the data and
+whatever bias the cheap level has stays in the posterior. PESTO warns when a
+schedule uses a level below the highest, and the example shows the cost.
 
 ```{r multifidelity}
 # Cheap level: the linear model with a small systematic bias.
@@ -515,7 +516,7 @@ mf <- pesto_multifidelity_model(
   costs = c(1, 25)   # the expensive level is about 25 times dearer per run
 )
 
-# Ramp: two cheap iterations, then four expensive ones.
+# Two cheap iterations, then four expensive ones.
 fit_mf <- pesto_ies_callback(
   forward_model     = mf,
   prior_ensemble    = prior,
@@ -532,6 +533,9 @@ mf_rmse <- sqrt(mean(
 ))
 round(c(single_fidelity_rmse = post_rmse, multi_fidelity_rmse = mf_rmse), 4)
 ```
+
+The two cheap iterations carried a third of the data's information, and that
+share was fitted to the biased model. The last four cannot undo it.
 
 When the cheap level is run over the whole ensemble and the expensive level
 over only a subset, `mf_control_variate()` lifts the cheap outputs toward
@@ -612,6 +616,9 @@ knitr::kable(
   )
 )
 ```
+
+The warning counts realisations that the smoother pushed out of the model's
+range. `fit_crop$missed_update` lists them, so they can be left out.
 
 `seir_forward_model()` is the closed-population
 susceptible-exposed-infectious-recovered epidemic model, calibrating the
@@ -846,9 +853,8 @@ knitr::kable(
 ```
 
 A multi-fidelity stack plugs in through `fidelity_schedule`, one level per
-window, so a run can be cheap early and sharpen late, and the result wraps
-into the same manifest contract through `as_manifest()`, tagged
-`method = "ies_filter"`.
+window, with the same warning about bias. The result wraps into the same
+manifest contract through `as_manifest()`, tagged `method = "ies_filter"`.
 
 ### When to prefer the `.pst` path instead
 

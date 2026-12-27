@@ -27,7 +27,8 @@ only when reading from a \code{.jco} file that carries no column names, in
 which case the labels are taken from its parameter table, positionally.
 Errors if its parameter count does not match the Jacobian's columns.}
 
-\item{n_sv}{Integer. Number of singular values to retain.}
+\item{n_sv}{Integer. Number of singular values to retain. \code{NULL} (default)
+keeps those whose square is at least 1e-7 of the largest squared value.}
 
 \item{top_n}{Integer. Maximum number of parameters to display, ranked by
 identifiability. Defaults to all parameters when there are at most 40 and
@@ -42,12 +43,17 @@ A ggplot2 object.
 }
 \description{
 Creates a ranked lollipop plot of parameter identifiability based on
-the singular value decomposition of the Jacobian matrix. Accepts
+the singular value decomposition of the Jacobian matrix. A parameter's
+identifiability is the share of it that lies in the space of the retained
+singular vectors: 1 when the observations determine it, 0 when they say
+nothing about it. Weights are not applied, so scale the rows of the Jacobian
+by the observation weights first if they differ. Accepts
 either a numeric Jacobian matrix in memory or a path to a \code{.jco}
 (PEST binary) file. High-dimensional problems are kept legible by
 showing only the most identifiable parameters (see \code{top_n}).
 }
 \examples{
+set.seed(1L)
 J <- matrix(rnorm(30 * 8), nrow = 30, ncol = 8)
 J[, 7] <- 0.5 * J[, 1] + 0.5 * J[, 2]
 J[, 8] <- 1e-6 * rnorm(30)

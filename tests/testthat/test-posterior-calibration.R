@@ -82,7 +82,7 @@ test_that("the ensemble covariance recovers the analytic posterior covariance", 
   set.seed(99L)
   prior <- .draw_prior(p, nreal)
   fit <- pesto_ies_callback(p$fn, prior, p$obs, obs_sd = p$sigma,
-                            noptmax = 4L, parcov = p$s0^2, verbose = FALSE)
+                            noptmax = 4L, verbose = FALSE)
   post <- as.matrix(fit$par_ensemble[, -1L])
 
   rel_frob <- norm(stats::cov(post) - p$c_post, "F") / norm(p$c_post, "F")
@@ -109,7 +109,7 @@ test_that("the unperturbed smoother is the one that collapses the spread", {
   set.seed(99L)
   prior <- .draw_prior(p, nreal)
   fit <- pesto_ies_callback(p$fn, prior, p$obs, obs_sd = p$sigma,
-                            noptmax = 4L, parcov = p$s0^2,
+                            noptmax = 4L,
                             obs_perturbation = "none", verbose = FALSE)
   post <- as.matrix(fit$par_ensemble[, -1L])
 
@@ -147,7 +147,7 @@ test_that("nominal 50 / 80 / 95 per cent intervals realise their coverage", {
     set.seed(8000L + r)
     prior <- .draw_prior(p, nreal)
     fit <- pesto_ies_callback(p$fn, prior, p$obs, obs_sd = p$sigma,
-                              noptmax = 4L, parcov = p$s0^2, verbose = FALSE)
+                              noptmax = 4L, verbose = FALSE)
     post <- as.matrix(fit$par_ensemble[, -1L])
 
     # A truth drawn from the analytic posterior (closed form, not from PESTO).
@@ -263,7 +263,7 @@ test_that("the filter also returns a calibrated posterior", {
   prior <- .draw_prior(p, 2000L)
   fit <- pesto_ies_filter(p$fn, prior, p$obs, obs_sd = p$sigma,
                           windows = list(1:4, 5:8, 9:12),
-                          window_noptmax = 2L, parcov = p$s0^2,
+                          window_noptmax = 2L,
                           verbose = FALSE)
   post <- as.matrix(fit$par_ensemble[, -1L])
   sd_ratio <- apply(post, 2L, stats::sd) / p$sd_post

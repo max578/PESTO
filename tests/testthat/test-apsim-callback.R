@@ -159,3 +159,71 @@ test_that(".capture_apsim_version returns NA when the engine path is unusable", 
 
   expect_true(is.na(.capture_apsim_version()))
 })
+
+test_that("apsim_callback keeps the names output_extractor gives", {
+  skip_if_not_installed("apsimx")
+  tmpf <- tempfile(fileext = ".apsimx")
+  writeLines("stub", tmpf)
+  on.exit(unlink(tmpf))
+  fm <- apsim_callback(
+    tmpf, list(a = "X"),
+    output_extractor  = function(sim) c(yield = 2, biomass = 5),
+    param_writer      = function(file, src.dir, node, value) invisible(TRUE),
+    simulation_runner = function(file, src.dir) list()
+  )
+  out <- fm(matrix(c(1, 2), ncol = 1L, dimnames = list(NULL, "a")))
+  expect_equal(out, cbind(yield = c(2, 2), biomass = c(5, 5)))
+})
+
+# A runner whose output is the first parameter, failing where `fails` says so.
+.stub_closure <- function(fails) {
+  tmpf <- tempfile(fileext = ".apsimx")
+  writeLines("stub", tmpf)
+  run <- 0L
+  apsim_callback(
+    tmpf, list(a = "A"), function(sim) sim$y,
+    param_writer = function(file, src.dir, node, value) NULL,
+    simulation_runner = function(file, src.dir) {
+      run <<- run + 1L
+      if (fails(run)) stop("engine crashed") else data.frame(y = 1:2)
+    }
+  )
+}
+
+test_that("a failed last member is a row of NA", {
+  skip_if_not_installed("apsimx")
+  out <- .stub_closure(function(run) run == 3L)(matrix(1:3, 3L))
+  expect_equal(is.na(out[, 1L]), c(FALSE, FALSE, TRUE))
+
+  fit <- suppressWarnings(pesto_ies_callback(
+    .stub_closure(function(run) run %% 3L == 0L), cbind(a = c(1, 2, 4)),
+    c(1, 2), obs_sd = 1, noptmax = 1L, verbose = FALSE
+  ))
+  expect_equal(fit$missed_update, 3L)
+})
+
+test_that("a run that fails everywhere says why", {
+  skip_if_not_installed("apsimx")
+  fm <- .stub_closure(function(run) TRUE)
+  expect_error(fm(matrix(1:3, 3L)), "run failed: engine crashed")
+})
+
+test_that("a node path that leads nowhere is refused by name", {
+  skip_if_not_installed("apsimx")
+  wheat <- system.file("extdata", "Wheat.apsimx", package = "apsimx")
+  skip_if(!nzchar(wheat))
+  build <- function(path) {
+    suppressWarnings(apsim_callback(wheat, list(cn = path), identity))
+  }
+  good <- ".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"
+  before <- readLines(wheat, warn = FALSE)
+
+  expect_type(build(good), "closure")
+  for (bad in c(sub("CN2Bare", "CN2Bear", good), sub("Water", "Watr", good),
+                sub("Field", "Fild", good), "Soil.SoilWater.CN2Bare",
+                "[Wheat].Leaf.Photosynthesis.RUE.FixedValue")) {
+    expect_error(build(bad), "`param_map$cn`", fixed = TRUE,
+                 class = "pesto_input_error")
+  }
+  expect_identical(readLines(wheat, warn = FALSE), before)
+})

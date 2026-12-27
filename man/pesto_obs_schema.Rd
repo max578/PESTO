@@ -46,7 +46,7 @@ schema <- pesto_obs_schema(
   ),
   params = data.frame(
     name      = "rue",
-    apsim_node = "Wheat.Leaf.Photosynthesis.RUE.FixedValue",
+    apsim_node = "[Wheat].Leaf.Photosynthesis.RUE.FixedValue",
     unit      = "g/MJ",
     stringsAsFactors = FALSE
   )

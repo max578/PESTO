@@ -36,10 +36,8 @@ The default threshold of \code{5} corresponds to the soft floor
 GP posterior variance typically stays above the uncertainty-driven
 switching threshold and surrogate savings collapse to near zero.
 
-This is exposed as a stand-alone helper so users can call it
-explicitly before scheduling an expensive ensemble. It is \strong{not}
-invoked automatically by \code{\link[=pesto_surrogate_ies]{pesto_surrogate_ies()}} in the current
-release; that wiring is tracked as a v0.2 enhancement candidate.
+\code{\link[=pesto_surrogate_ies]{pesto_surrogate_ies()}} makes the same check and returns a
+\code{\link[=pesto_abstention]{pesto_abstention()}} when it fails.
 }
 \examples{
 # Favourable regime: 100 training points for 10 parameters.

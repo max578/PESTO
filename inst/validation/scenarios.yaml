@@ -1,0 +1,290 @@
+# The numerical-validation registry. One row per scenario: the exported function
+# it checks, the data, the oracle, and the tolerance class. The numbers are in
+# results/<id>.csv, written by tools/validation_scenarios.R. README.md beside
+# this file explains how to rebuild and read them.
+tier: V2
+scenarios:
+
+  - id: phi-weighted-n200
+    estimator: compute_phi
+    dgp: "gaussian residuals"
+    n: 200
+    condition: clean
+    kind: correctness
+    oracle_class: M-A
+    oracle_ref: "sum of squared weighted residuals"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/phi-weighted-n200.csv
+
+  - id: glm-kernel-n30-dense
+    estimator: ensemble_solution
+    dgp: "random anomalies"
+    n: 30
+    condition: clean
+    kind: correctness
+    oracle_class: M-B
+    oracle_ref: "Kalman gain by one dense solve in observation space"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/glm-kernel-n30-dense.csv
+
+  - id: glm-kernel-n2000-dense
+    estimator: ensemble_solution
+    dgp: "random anomalies"
+    n: 2000
+    condition: clean
+    kind: correctness
+    oracle_class: M-B
+    oracle_ref: "Kalman gain by one dense solve in observation space"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/glm-kernel-n2000-dense.csv
+
+  - id: localised-kernel-n40-dense
+    estimator: ensemble_solution_localised
+    dgp: "random anomalies and taper"
+    n: 40
+    condition: clean
+    kind: correctness
+    oracle_class: M-B
+    oracle_ref: "dense Kalman gain times the taper, element by element"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/localised-kernel-n40-dense.csv
+
+  - id: mda-kernel-n25-dense
+    estimator: ensemble_solution_mda
+    dgp: "random anomalies"
+    n: 25
+    condition: clean
+    kind: correctness
+    oracle_class: M-B
+    oracle_ref: "A D' (D D' + lambda E E')^-1 r by one dense solve"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/mda-kernel-n25-dense.csv
+
+  - id: zero-weight-is-missing-n60
+    estimator: ensemble_solution
+    dgp: "random anomalies, a quarter of the observations at weight zero"
+    n: 60
+    condition: missing
+    kind: correctness
+    oracle_class: M-B
+    oracle_ref: "dense gain computed without those observations"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/zero-weight-is-missing-n60.csv
+
+  - id: gaspari-cohn-convolution
+    estimator: gaspari_cohn
+    dgp: "eight distances"
+    n: 8
+    condition: clean
+    kind: correctness
+    oracle_class: M-A
+    oracle_ref: "self-convolution of a cone in three dimensions, integrated numerically (Gaspari and Cohn 1999, section 4c)"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/gaspari-cohn-convolution.csv
+
+  - id: svd-n300-base
+    estimator: accelerate_svd
+    dgp: "gaussian matrix 300 by 40"
+    n: 300
+    condition: clean
+    kind: correctness
+    oracle_class: M-D
+    oracle_ref: "base::svd"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/svd-n300-base.csv
+
+  - id: rsvd-known-rank-n400
+    estimator: rsvd
+    dgp: "rank five matrix with known singular values"
+    n: 400
+    condition: clean
+    kind: correctness
+    oracle_class: M-A
+    oracle_ref: "the singular values the matrix was built from"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/rsvd-known-rank-n400.csv
+
+  - id: control-variate-n200-lm
+    estimator: mf_control_variate
+    dgp: "two linear fidelities"
+    n: 200
+    condition: imbalance
+    kind: correctness
+    oracle_class: M-D
+    oracle_ref: "stats::lm and predict, fitted on the 30 paired rows"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/control-variate-n200-lm.csv
+
+  - id: gp-predict-n80-dense
+    estimator: predict_gp_surrogate
+    dgp: "smooth function of two parameters"
+    n: 80
+    condition: clean
+    kind: correctness
+    oracle_class: M-B
+    oracle_ref: "Gaussian process mean by dense algebra, squared exponential kernel, zero prior mean"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/gp-predict-n80-dense.csv
+
+  - id: logistic-growth-closed-form
+    estimator: crop_growth_forward_model
+    dgp: "logistic growth"
+    n: 12
+    condition: clean
+    kind: correctness
+    oracle_class: M-A
+    oracle_ref: "closed form of the logistic equation"
+    quantity_class: point_iterative
+    tolerance: 1e-6
+    tolerance_rationale: "Runge-Kutta steps refined to n_steps = 100; the reference solver runs at 1e-12 or is exact"
+    result_cache: inst/validation/results/logistic-growth-closed-form.csv
+
+  - id: seir-desolve
+    estimator: seir_forward_model
+    dgp: "SEIR epidemic"
+    n: 9
+    condition: clean
+    kind: correctness
+    oracle_class: M-D
+    oracle_ref: "deSolve::ode with its own right-hand side, tolerances 1e-12"
+    quantity_class: point_iterative
+    tolerance: 1e-6
+    tolerance_rationale: "Runge-Kutta steps refined to n_steps = 100; the reference solver runs at 1e-12 or is exact"
+    result_cache: inst/validation/results/seir-desolve.csv
+
+  - id: posterior-mean-n24
+    estimator: pesto_ies_callback
+    dgp: "linear gaussian"
+    n: 24
+    condition: clean
+    kind: correctness
+    oracle_class: M-A
+    oracle_ref: "conjugate gaussian posterior mean"
+    quantity_class: mcmc_summary
+    tolerance: 0.0475
+    tolerance_rationale: "three Monte Carlo standard errors of a mean of 4000 draws, 3 / sqrt(4000), in posterior standard deviations"
+    result_cache: inst/validation/results/posterior-mean-n24.csv
+
+  - id: posterior-mean-n200
+    estimator: pesto_ies_callback
+    dgp: "linear gaussian"
+    n: 200
+    condition: clean
+    kind: correctness
+    oracle_class: M-A
+    oracle_ref: "conjugate gaussian posterior mean"
+    quantity_class: mcmc_summary
+    tolerance: 0.0475
+    tolerance_rationale: "three Monte Carlo standard errors of a mean of 4000 draws, 3 / sqrt(4000), in posterior standard deviations"
+    result_cache: inst/validation/results/posterior-mean-n200.csv
+
+  - id: posterior-mean-strong-n2000
+    estimator: pesto_ies_callback
+    dgp: "linear gaussian, parameters 3, -2, 4"
+    n: 2000
+    condition: clean
+    kind: correctness
+    oracle_class: M-A
+    oracle_ref: "conjugate gaussian posterior mean"
+    quantity_class: mcmc_summary
+    tolerance: 0.0475
+    tolerance_rationale: "three Monte Carlo standard errors of a mean of 4000 draws, 3 / sqrt(4000), in posterior standard deviations"
+    result_cache: inst/validation/results/posterior-mean-strong-n2000.csv
+
+  - id: null-recovery-n200
+    estimator: pesto_ies_callback
+    dgp: "linear gaussian, all parameters zero"
+    n: 200
+    condition: clean
+    kind: correctness
+    oracle_class: M-A
+    oracle_ref: "conjugate gaussian posterior mean"
+    quantity_class: mcmc_summary
+    tolerance: 0.0475
+    tolerance_rationale: "three Monte Carlo standard errors of a mean of 4000 draws, 3 / sqrt(4000), in posterior standard deviations"
+    result_cache: inst/validation/results/null-recovery-n200.csv
+
+  - id: posterior-spread-n60
+    estimator: pesto_ies_callback
+    dgp: "linear gaussian"
+    n: 60
+    condition: clean
+    kind: correctness
+    oracle_class: M-A
+    oracle_ref: "conjugate gaussian posterior standard deviations"
+    quantity_class: mcmc_summary
+    tolerance: 0.0336
+    tolerance_rationale: "three Monte Carlo standard errors of a standard deviation of 4000 draws, 3 / sqrt(8000)"
+    result_cache: inst/validation/results/posterior-spread-n60.csv
+
+  - id: pestpp-ies-linear-p20-n50
+    estimator: pesto_ies_callback
+    dgp: "linear, 20 parameters"
+    n: 50
+    condition: clean
+    kind: correctness
+    oracle_class: M-C
+    oracle_ref: "posterior mean of pestpp-ies 5.2.16 on the same prior ensemble (tests/testthat/fixtures/pestpp_ies_tier1_golden.rds)"
+    quantity_class: predictive
+    tolerance: 0.005
+    tolerance_rationale: "0.05 on parameters of scale 1.3, the band of the test suite; the rows carry 10 + mean, and both ensembles have 50 members"
+    result_cache: inst/validation/results/pestpp-ies-linear-p20-n50.csv
+
+  - id: coverage-95-linear
+    estimator: pesto_ies_callback
+    dgp: "linear gaussian, a new problem in each replicate"
+    n: 20
+    condition: clean
+    kind: calibration
+    method: coverage
+    n_sim: 1000
+    oracle_class: M-E
+    oracle_ref: "share of 95 per cent ensemble intervals that cover a draw from the exact posterior"
+    quantity_class: coverage
+    tolerance: 0.0142
+    tolerance_rationale: "Wilson 95 per cent half-width at 1000 replicates and p = 0.95 (0.0135), divided by the estimate because the gate compares relatively"
+    result_cache: inst/validation/results/coverage-95-linear.csv
+
+  - id: stability-observation-order
+    estimator: ensemble_solution
+    dgp: "random anomalies"
+    n: 50
+    condition: clean
+    kind: stability
+    oracle_class: M-A
+    oracle_ref: "expected: the update is unchanged when the observations are permuted"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/stability-observation-order.csv
+
+  - id: stability-observation-units
+    estimator: ensemble_solution
+    dgp: "random anomalies"
+    n: 50
+    condition: clean
+    kind: stability
+    oracle_class: M-A
+    oracle_ref: "expected: the update is unchanged when observations change units by 1e-6 to 1e6 and the weights follow"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/stability-observation-units.csv
+
+  - id: stability-parameter-units
+    estimator: ensemble_solution
+    dgp: "random anomalies"
+    n: 50
+    condition: clean
+    kind: stability
+    oracle_class: M-A
+    oracle_ref: "expected: the update of a parameter rescaled by 1e-6 to 1e6 is rescaled by the same factor"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/stability-parameter-units.csv
+
+  - id: stability-condition-1e10
+    estimator: ensemble_solution
+    dgp: "anomalies of condition number 1e10"
+    n: 12
+    condition: clean
+    kind: stability
+    oracle_class: M-B
+    oracle_ref: "expected: finite, and equal to the dense solve"
+    quantity_class: point_direct
+    result_cache: inst/validation/results/stability-condition-1e10.csv

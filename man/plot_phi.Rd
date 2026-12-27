@@ -12,8 +12,10 @@ plot_phi(
 )
 }
 \arguments{
-\item{result}{A \code{pesto_ies_result} or \code{pesto_glm_result} object,
-or a data.table with columns \code{iteration} and \code{phi} (at minimum).}
+\item{result}{A \code{pesto_ies_result}, or a table of phi values in one of three
+layouts: one row per iteration with columns \code{mean}, \code{min} and \code{max}; one
+row per iteration with one column per realisation; or one row per
+iteration and realisation with columns \code{realisation} and \code{phi}.}
 
 \item{log_scale}{Logical. Use log10 scale for y-axis (default TRUE).}
 

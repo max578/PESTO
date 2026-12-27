@@ -85,7 +85,6 @@ test_that("ensemble_solution with upgrade_2 (non-approx) works", {
     cur_lam = 0.5,
     eigthresh = 1e-6,
     use_approx = FALSE,
-    use_prior_scaling = TRUE,
     iter = 3,
     reg_factor = 0.5
   )

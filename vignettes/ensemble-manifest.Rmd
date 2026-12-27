@@ -47,8 +47,8 @@ the parameter ensemble, the simulated outputs, the assimilation context
 (weights and target observations), the seed, the method, the lambda
 schedule, the failure rate, provenance strings, and a SHA-256 hash over the
 data. It is a versioned *data contract*, not a convenience wrapper: PESTO
-owns it as the orchestra's C2 contract, and consuming members read it
-through the four verbs below rather than through PESTO's list internals.
+defines the format, and other code reads it through the four verbs below
+rather than through PESTO's list internals.
 
 [`as_manifest()`](../html/as_manifest.html) builds one from a run.
 [`write_manifest()`](../html/write_manifest.html) serialises it as a YAML

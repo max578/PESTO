@@ -9,6 +9,9 @@
 #'
 #' Complexity: O(mn*k) vs O(mn*min(m,n)) for full SVD.
 #'
+#' The projections are drawn with R's random number generator, so call
+#' [set.seed()] first for a reproducible result.
+#'
 #' @param A Matrix (m x n). Input matrix.
 #' @param k Integer. Target rank (number of singular values to compute).
 #' @param p Integer. Oversampling parameter (default 10). Higher = more accurate.
@@ -91,7 +94,8 @@ adaptive_svd <- function(A, k = 0L, method = "auto") {
 #'
 #' @param par_diff Matrix (npar x nreal). Parameter anomalies.
 #' @param obs_diff Matrix (nobs x nreal). Observation anomalies.
-#' @param obs_resid Matrix (nobs x nreal). Observation residuals.
+#' @param obs_resid Matrix (nobs x nreal). Observation residuals, simulated
+#'   minus observed (`sim - obs`).
 #' @param par_resid Matrix (npar x nreal). Parameter residuals.
 #' @param weights Numeric vector (nobs). Observation weights.
 #' @param parcov_inv Numeric vector (npar). Inverse parameter covariance diagonal.
@@ -99,12 +103,15 @@ adaptive_svd <- function(A, k = 0L, method = "auto") {
 #' @param cur_lam Numeric. Marquardt lambda.
 #' @param eigthresh Numeric. Eigenvalue truncation threshold.
 #' @param use_approx Logical. Skip upgrade_2.
-#' @param use_prior_scaling Logical. Scale by prior covariance.
+#' @param use_prior_scaling Logical. Deprecated: `TRUE` gives a warning and
+#'   changes nothing.
 #' @param iter Integer. Current iteration.
 #' @param reg_factor Numeric. Regularisation factor.
 #' @param svd_method Character. SVD method: "auto", "rsvd", "accelerate", "eigen".
 #' @param target_rank Integer. Target rank for randomised SVD (0 = auto).
-#' @return A list with upgrade matrix and performance diagnostics.
+#' @return A list with the `upgrade` matrix (nreal x npar) and performance
+#'   diagnostics. Add the upgrade to the ensemble, as for
+#'   [ensemble_solution()].
 #' @examples
 #' set.seed(1L)
 #' npar  <- 4L
@@ -146,12 +153,8 @@ ensemble_solution_adaptive <- function(par_diff, obs_diff, obs_resid, par_resid,
 #'
 #' @param par_diff Matrix (npar x nreal). Parameter anomalies (deviations from mean).
 #' @param obs_diff Matrix (nobs x nreal). Observation anomalies.
-#' @param obs_resid Matrix (nobs x nreal). Observation residuals,
-#'   simulated minus observed (sim - obs). This sign convention is required so
-#'   that the leading negative in the GLM update
-#'   (\eqn{\Delta\theta = -\Delta\theta' V s (s^2 + \lambda I)^{-1} U^T r})
-#'   yields a descent step on \eqn{\Phi = \|W(g(\theta) - d^{obs})\|^2}.
-#'   Passing (obs - sim) inverts the gradient and causes phi to diverge.
+#' @param obs_resid Matrix (nobs x nreal). Observation residuals, simulated
+#'   minus observed (`sim - obs`).
 #' @param par_resid Matrix (npar x nreal). Parameter residuals (par - prior mean).
 #' @param weights Numeric vector (nobs). Observation weights (1/sqrt(variance)).
 #' @param parcov_inv Numeric vector (npar). Diagonal of inverse parameter covariance.
@@ -159,14 +162,13 @@ ensemble_solution_adaptive <- function(par_diff, obs_diff, obs_resid, par_resid,
 #' @param cur_lam Numeric. Current Marquardt lambda.
 #' @param eigthresh Numeric. Eigenvalue truncation threshold (0-1).
 #' @param use_approx Logical. If TRUE, skip upgrade_2 (prior-scaling correction).
-#' @param use_prior_scaling Logical. Scale by prior covariance.
+#' @param use_prior_scaling Logical. Deprecated: `TRUE` gives a warning and
+#'   changes nothing.
 #' @param iter Integer. Current iteration number.
 #' @param reg_factor Numeric. Regularisation factor for upgrade_2 blending.
-#' @return Matrix (nreal x npar). Parameter upgrade vectors (one row per realisation).
-#'   The returned matrix is the *negative-direction* step from the Chen-Oliver
-#'   2013 GLM update formula. To advance the ensemble, apply by subtraction:
-#'   `par_new = par_old - upgrade`. The R-side driver
-#'   [pesto_ies_callback()] handles this convention internally.
+#' @return Matrix (nreal x npar). Parameter upgrade vectors, one row per
+#'   realisation. Add them to the ensemble: `par_new = par_old + upgrade`.
+#'   With residuals of the opposite sign (`obs - sim`), subtract them instead.
 #' @examples
 #' set.seed(1L)
 #' npar  <- 4L
@@ -203,11 +205,13 @@ ensemble_solution <- function(par_diff, obs_diff, obs_resid, par_resid, weights,
 #'
 #' @param par_diff Matrix (npar x nreal). Parameter anomalies.
 #' @param obs_diff Matrix (nobs x nreal). Observation anomalies.
-#' @param obs_resid Matrix (nobs x nreal). Observation residuals.
+#' @param obs_resid Matrix (nobs x nreal). Observation residuals, simulated
+#'   minus observed (`sim - obs`).
 #' @param obs_err Matrix (nobs x nreal). Observation error realisations.
 #' @param cur_lam Numeric. Inflation factor.
 #' @param eigthresh Numeric. Eigenvalue truncation threshold.
-#' @return Matrix (nreal x npar). Parameter upgrade vectors.
+#' @return Matrix (nreal x npar). Parameter upgrade vectors. Add them to the
+#'   ensemble: `par_new = par_old + upgrade`.
 #' @examples
 #' set.seed(1L)
 #' npar  <- 4L
@@ -409,21 +413,21 @@ correlation_localisation <- function(par_diff, obs_diff, threshold = -1.0, taper
 #' tolerance) to [ensemble_solution()] with \code{use_approx = TRUE}; the
 #' prior-scaling null-space correction (\code{upgrade_2}) is not part of the
 #' localised path. The returned matrix follows the same sign convention as
-#' [ensemble_solution()] --- it is the negative-direction step, applied to
-#' the ensemble by subtraction (\code{par_new = par_old - upgrade}).
+#' [ensemble_solution()]: with residuals \code{sim - obs}, add it to the
+#' ensemble (\code{par_new = par_old + upgrade}).
 #'
 #' @param par_diff Matrix (npar x nreal). Parameter anomalies.
 #' @param obs_diff Matrix (nobs x nreal). Observation anomalies.
 #' @param obs_resid Matrix (nobs x nreal). Observation residuals
-#'   (sim - obs); see [ensemble_solution()] for the sign rationale.
+#'   (sim - obs).
 #' @param weights Numeric vector (nobs). Observation weights
 #'   (1 / sqrt(variance)).
 #' @param rho Matrix (npar x nobs). Localisation taper in \eqn{[0, 1]},
 #'   e.g. from [correlation_localisation()] or [gaspari_cohn()].
 #' @param cur_lam Numeric. Current Marquardt lambda.
 #' @param eigthresh Numeric. Eigenvalue truncation threshold (0-1).
-#' @return Matrix (nreal x npar). Negative-direction parameter upgrade,
-#'   applied by subtraction.
+#' @return Matrix (nreal x npar). Parameter upgrade, to be added to the
+#'   ensemble.
 #' @references
 #' Chen, Y. & Oliver, D.S. (2013). Levenberg-Marquardt forms of the
 #' iterative ensemble smoother for efficient history matching and
@@ -449,11 +453,14 @@ ensemble_solution_localised <- function(par_diff, obs_diff, obs_resid, weights, 
 #' Train a Gaussian Process Surrogate
 #'
 #' Trains a GP surrogate model from parameter-observation pairs.
-#' Uses squared exponential (RBF) kernel with automatic relevance
-#' determination (ARD) via median heuristic for length scale.
+#' Uses a squared exponential (RBF) kernel with one length scale for all
+#' parameters. Scale the parameters to a common range first, or use
+#' [train_gp_surrogate_tuned()], which estimates one length scale each.
 #'
-#' The GP learns the mapping: parameters -> observations, enabling
-#' cheap prediction of model outputs for new parameter sets.
+#' The GP has mean zero and one signal variance for all outputs, the average of
+#' theirs. Centre and scale each output first: otherwise predictions away from
+#' the training points fall to zero, and the reported uncertainty is wrong for
+#' outputs on different scales.
 #'
 #' @param X_train Matrix (n x npar). Training parameter sets.
 #' @param Y_train Matrix (n x nobs). Corresponding model outputs.
@@ -461,7 +468,7 @@ ensemble_solution_localised <- function(par_diff, obs_diff, obs_resid, weights, 
 #'   uses the median heuristic (median pairwise distance).
 #' @param signal_var Numeric. Signal variance. If 0, uses variance of Y.
 #' @param noise_var Numeric. Observation noise variance.
-#' @return A list of class `step_gp` containing trained GP components:
+#' @return A list containing the trained GP components:
 #'   K_inv (inverse kernel matrix), alpha (weight vectors), hyperparameters.
 #' @examples
 #' set.seed(1L)
@@ -506,18 +513,9 @@ predict_gp_surrogate <- function(gp, X_new) {
 
 #' Surrogate-Accelerated Ensemble Update
 #'
-#' Performs an IES update step using a GP surrogate for cheap
-#' pre-screening, with adaptive switching to the full model
-#' based on prediction uncertainty.
-#'
-#' **Algorithm:**
-#' 1. Train GP surrogate from current ensemble evaluations
-#' 2. Generate candidate upgrades using surrogate predictions
-#' 3. Evaluate uncertainty of surrogate predictions
-#' 4. Run full model only for realisations where uncertainty exceeds threshold
-#' 5. Blend surrogate and model results using control-variate correction
-#'
-#' This typically reduces full model evaluations by 50-90%.
+#' The compiled update behind [pesto_surrogate_ies()]; see that page for the
+#' steps. Experimental. It saves no model runs: `obs_ensemble` must already hold
+#' the model output of every realisation.
 #'
 #' @param par_ensemble Matrix (nreal x npar). Current parameter ensemble.
 #' @param obs_ensemble Matrix (nreal x nobs). Current observation ensemble (from model).
@@ -525,17 +523,18 @@ predict_gp_surrogate <- function(gp, X_new) {
 #' @param weights Numeric vector (nobs). Observation weights.
 #' @param parcov_inv Numeric vector (npar). Inverse parameter covariance diagonal.
 #' @param cur_lam Numeric. Marquardt lambda.
-#' @param uncertainty_threshold Numeric. Threshold for surrogate/model switching.
-#'   Realisations with GP uncertainty above this are re-evaluated with full model.
-#'   Default 0.1 (10% of signal variance).
+#' @param uncertainty_threshold Numeric. Realisations whose GP uncertainty is
+#'   above this fraction of the signal standard deviation keep their model
+#'   output. Default 0.1.
 #' @param eigthresh Numeric. SVD eigenvalue threshold.
 #' @return A list with:
 #'   \describe{
-#'     \item{upgrade}{Matrix. Parameter upgrades.}
-#'     \item{n_model_runs}{Integer. Number of full model evaluations needed.}
-#'     \item{n_surrogate_runs}{Integer. Number of surrogate evaluations.}
-#'     \item{savings_pct}{Numeric. Percentage of model runs saved.}
-#'     \item{gp_diagnostics}{List. GP training diagnostics.}
+#'     \item{upgrade}{Matrix. Parameter upgrades, to be added to the ensemble.}
+#'     \item{n_model_runs}{Integer. Realisations whose model output was kept.}
+#'     \item{n_surrogate_runs}{Integer. Realisations whose output came from the
+#'       GP.}
+#'     \item{savings_pct}{Numeric. The same as a percentage. No run is saved.}
+#'     \item{gp_log_ml, gp_length_scale}{Numeric. GP training diagnostics.}
 #'   }
 #' @examples
 #' \donttest{
@@ -604,7 +603,8 @@ adaptive_ensemble_size <- function(phi_values, current_size, min_size = 20L, max
 #' The RBF kernel k(x,x') = sigma^2 exp(-||x-x'||^2 / 2l^2)
 #' is approximated by k(x,x') ~ z(x)^T z(x') where
 #' z(x) = sqrt(2/D) * cos(W*x + b), where W are random frequencies.
-#' with w_j ~ N(0, I/l^2) and b_j ~ Uniform(0, 2*pi).
+#' with w_j ~ N(0, I/l^2) and b_j ~ Uniform(0, 2*pi). They are drawn with R's
+#' random number generator, so call [set.seed()] first for a reproducible fit.
 #'
 #' @param X_train Matrix (n x npar). Training parameter sets.
 #' @param Y_train Matrix (n x nobs). Corresponding model outputs.
@@ -630,7 +630,9 @@ train_rff_surrogate <- function(X_train, Y_train, n_features = 200L, length_scal
 #'
 #' @param rff A trained RFF model (from \code{train_rff_surrogate}).
 #' @param X_new Matrix (m x npar). New parameter sets.
-#' @return A list with mean predictions and approximate uncertainties.
+#' @return A list with `mean`, the predictions, and `uncertainty`, close to the
+#'   root mean squared training error at every point. It does not grow away from
+#'   the training data, so it cannot show extrapolation.
 #' @examples
 #' set.seed(1L)
 #' X_train <- matrix(rnorm(30 * 4), 30, 4)

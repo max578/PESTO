@@ -4,8 +4,10 @@
 #' across iterations, showing mean, min, max, and individual
 #' realisation traces.
 #'
-#' @param result A `pesto_ies_result` or `pesto_glm_result` object,
-#'   or a data.table with columns `iteration` and `phi` (at minimum).
+#' @param result A `pesto_ies_result`, or a table of phi values in one of three
+#'   layouts: one row per iteration with columns `mean`, `min` and `max`; one
+#'   row per iteration with one column per realisation; or one row per
+#'   iteration and realisation with columns `realisation` and `phi`.
 #' @param log_scale Logical. Use log10 scale for y-axis (default TRUE).
 #' @param show_reals Logical. Show individual realisation traces.
 #' @param title Character. Plot title.
@@ -46,7 +48,7 @@ plot_phi <- function(result,
   }
 
   # Try to identify iteration and phi columns
-  iter_col <- intersect(names(phi_dt), c("iteration", "iter", "i"))
+  iter_col <- intersect(names(phi_dt), c("iteration", "iter", "i", "window"))
   phi_cols <- setdiff(names(phi_dt), c(iter_col, "total_runs", "lambda",
                                         "min", "max", "mean", "median", "std"))
 
@@ -74,11 +76,15 @@ plot_phi <- function(result,
         colour = "steelblue", size = 2.5
       )
   } else if (length(phi_cols) > 0) {
-    # Individual realisations - melt
-    melt_dt <- data.table::melt(phi_dt, id.vars = iter_col,
-                                 measure.vars = phi_cols,
-                                 variable.name = "realisation",
-                                 value.name = "phi")
+    # Individual realisations, already long or one column each
+    melt_dt <- if (all(c("realisation", "phi") %in% phi_cols)) {
+      phi_dt
+    } else {
+      data.table::melt(phi_dt, id.vars = iter_col,
+                       measure.vars = phi_cols,
+                       variable.name = "realisation",
+                       value.name = "phi")
+    }
 
     summary_dt <- melt_dt[, .(
       mean = mean(phi, na.rm = TRUE),
@@ -121,7 +127,7 @@ plot_phi <- function(result,
   p <- p +
     ggplot2::labs(
       title = title,
-      x = "Iteration",
+      x = if (iter_col == "window") "Window" else "Iteration",
       y = expression(Phi ~ "(Objective Function)")
     ) +
     ggplot2::theme_minimal(base_size = 14) +
@@ -151,6 +157,7 @@ plot_phi <- function(result,
 #' @param title Character. Plot title.
 #' @return A ggplot2 object.
 #' @examples
+#' set.seed(1L)
 #' posterior <- data.table::data.table(
 #'   real_name = sprintf("real_%02d", 1:50),
 #'   k1 = rnorm(50, 1.0, 0.15),
@@ -245,7 +252,11 @@ plot_ensemble <- function(ensemble,
 #' Plot Parameter Identifiability
 #'
 #' Creates a ranked lollipop plot of parameter identifiability based on
-#' the singular value decomposition of the Jacobian matrix. Accepts
+#' the singular value decomposition of the Jacobian matrix. A parameter's
+#' identifiability is the share of it that lies in the space of the retained
+#' singular vectors: 1 when the observations determine it, 0 when they say
+#' nothing about it. Weights are not applied, so scale the rows of the Jacobian
+#' by the observation weights first if they differ. Accepts
 #' either a numeric Jacobian matrix in memory or a path to a `.jco`
 #' (PEST binary) file. High-dimensional problems are kept legible by
 #' showing only the most identifiable parameters (see `top_n`).
@@ -260,7 +271,8 @@ plot_ensemble <- function(ensemble,
 #'   only when reading from a `.jco` file that carries no column names, in
 #'   which case the labels are taken from its parameter table, positionally.
 #'   Errors if its parameter count does not match the Jacobian's columns.
-#' @param n_sv Integer. Number of singular values to retain.
+#' @param n_sv Integer. Number of singular values to retain. `NULL` (default)
+#'   keeps those whose square is at least 1e-7 of the largest squared value.
 #' @param top_n Integer. Maximum number of parameters to display, ranked by
 #'   identifiability. Defaults to all parameters when there are at most 40 and
 #'   to the 40 most identifiable otherwise, so high-dimensional problems stay
@@ -269,6 +281,7 @@ plot_ensemble <- function(ensemble,
 #' @param title Character. Plot title.
 #' @return A ggplot2 object.
 #' @examples
+#' set.seed(1L)
 #' J <- matrix(rnorm(30 * 8), nrow = 30, ncol = 8)
 #' J[, 7] <- 0.5 * J[, 1] + 0.5 * J[, 2]
 #' J[, 8] <- 1e-6 * rnorm(30)
@@ -318,7 +331,10 @@ plot_identifiability <- function(jacobian = NULL,
   sv <- svd(mat)
 
   if (is.null(n_sv)) {
-    n_sv <- min(nrow(mat), ncol(mat))
+    n_sv <- sum(sv$d^2 >= 1e-7 * sv$d[1L]^2 & sv$d > 0)
+  } else if (length(n_sv) != 1L || !.is_count(n_sv) || n_sv > length(sv$d)) {
+    stop(sprintf("`n_sv` must be a single integer between 1 and %d.",
+                 length(sv$d)), call. = FALSE)
   }
 
   # Compute identifiability: sum of squared right singular vectors

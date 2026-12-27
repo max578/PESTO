@@ -77,9 +77,12 @@ test_that("IES posterior mean matches fixed-version pestpp-ies 5.2.16 (golden)",
   # schedule, so fixing lambda would fix an inflation budget that does not
   # sum to one likelihood. The graded quantity is the posterior mean, which
   # the scheme does not move.
-  fit <- pesto_ies_callback(function(theta) theta %*% t(g$X), g$prior, obs,
-                            obs_sd = g$obs_sd, noptmax = g$noptmax,
-                            verbose = FALSE)
+  expect_warning(
+    fit <- pesto_ies_callback(function(theta) theta %*% t(g$X), g$prior, obs,
+                              obs_sd = g$obs_sd, noptmax = g$noptmax,
+                              verbose = FALSE),
+    class = "pesto_small_ensemble_warning"
+  )
   post_mean <- colMeans(as.matrix(fit$par_ensemble[, -1L]))
 
   # Agreement with the independently-produced pestpp-ies posterior mean

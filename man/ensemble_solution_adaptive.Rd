@@ -27,7 +27,8 @@ ensemble_solution_adaptive(
 
 \item{obs_diff}{Matrix (nobs x nreal). Observation anomalies.}
 
-\item{obs_resid}{Matrix (nobs x nreal). Observation residuals.}
+\item{obs_resid}{Matrix (nobs x nreal). Observation residuals, simulated
+minus observed (\code{sim - obs}).}
 
 \item{par_resid}{Matrix (npar x nreal). Parameter residuals.}
 
@@ -43,7 +44,8 @@ ensemble_solution_adaptive(
 
 \item{use_approx}{Logical. Skip upgrade_2.}
 
-\item{use_prior_scaling}{Logical. Scale by prior covariance.}
+\item{use_prior_scaling}{Logical. Deprecated: \code{TRUE} gives a warning and
+changes nothing.}
 
 \item{iter}{Integer. Current iteration.}
 
@@ -54,7 +56,9 @@ ensemble_solution_adaptive(
 \item{target_rank}{Integer. Target rank for randomised SVD (0 = auto).}
 }
 \value{
-A list with upgrade matrix and performance diagnostics.
+A list with the \code{upgrade} matrix (nreal x npar) and performance
+diagnostics. Add the upgrade to the ensemble, as for
+\code{\link[=ensemble_solution]{ensemble_solution()}}.
 }
 \description{
 A variant of \code{ensemble_solution()} that selects the SVD backend

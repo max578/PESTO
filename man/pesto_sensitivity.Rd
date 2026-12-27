@@ -30,7 +30,10 @@ whatever was actually computed.}
 \item{verbose}{Logical. Print output.}
 }
 \value{
-A list of class \code{pesto_sen_result}.
+A list of class \code{pesto_sen_result}. For \code{method = "morris"},
+\code{sensitivity} holds the results; Sobol results are left in the files
+pestpp-sen writes. A failed run is an error of class \code{pesto_pestpp_error},
+as in \code{\link[=pesto_ies]{pesto_ies()}}.
 }
 \description{
 Executes pestpp-sen for Morris or Sobol sensitivity analysis.
@@ -51,8 +54,10 @@ if (nzchar(Sys.which("pestpp-sen"))) {
   tf <- tempfile(fileext = ".pst")
   on.exit(unlink(tf), add = TRUE)
   write_pst(pst, tf)
-  res <- pesto_sensitivity(tf, method = "morris", verbose = FALSE)
-  res$method
+  tryCatch(
+    pesto_sensitivity(tf, method = "morris", verbose = FALSE),
+    pesto_pestpp_error = function(e) e$exit_code
+  )
 }
 }
 }

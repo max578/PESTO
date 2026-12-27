@@ -33,7 +33,9 @@ already sets is replaced, not duplicated.}
 \item{verbose}{Logical. Print output.}
 }
 \value{
-A list of class \code{pesto_glm_result}.
+A list of class \code{pesto_glm_result}. A run that exits with a non-zero
+code stops with an error of class \code{pesto_pestpp_error}, and only files that
+this run wrote are read, as in \code{\link[=pesto_ies]{pesto_ies()}}.
 }
 \description{
 Executes the pestpp-glm algorithm for deterministic parameter estimation.
@@ -54,8 +56,11 @@ if (nzchar(Sys.which("pestpp-glm"))) {
   tf <- tempfile(fileext = ".pst")
   on.exit(unlink(tf), add = TRUE)
   write_pst(pst, tf)
-  res <- pesto_glm(tf, noptmax = 1, verbose = FALSE)
-  res$exit_code
+  # "echo run" writes no model output, so PEST++ fails and says so.
+  tryCatch(
+    pesto_glm(tf, noptmax = 1, verbose = FALSE),
+    pesto_pestpp_error = function(e) e$exit_code
+  )
 }
 }
 }

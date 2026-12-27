@@ -26,6 +26,9 @@ problems where the target rank k is much smaller than min(m,n).
 }
 \details{
 Complexity: O(mn\emph{k) vs O(mn}min(m,n)) for full SVD.
+
+The projections are drawn with R's random number generator, so call
+\code{\link[=set.seed]{set.seed()}} first for a reproducible result.
 }
 \examples{
 set.seed(1L)

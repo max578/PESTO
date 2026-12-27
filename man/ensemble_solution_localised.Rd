@@ -20,7 +20,7 @@ ensemble_solution_localised(
 \item{obs_diff}{Matrix (nobs x nreal). Observation anomalies.}
 
 \item{obs_resid}{Matrix (nobs x nreal). Observation residuals
-(sim - obs); see \code{\link[=ensemble_solution]{ensemble_solution()}} for the sign rationale.}
+(sim - obs).}
 
 \item{weights}{Numeric vector (nobs). Observation weights
 (1 / sqrt(variance)).}
@@ -33,8 +33,8 @@ e.g. from \code{\link[=correlation_localisation]{correlation_localisation()}} or
 \item{eigthresh}{Numeric. Eigenvalue truncation threshold (0-1).}
 }
 \value{
-Matrix (nreal x npar). Negative-direction parameter upgrade,
-applied by subtraction.
+Matrix (nreal x npar). Parameter upgrade, to be added to the
+ensemble.
 }
 \description{
 Computes the IES Gauss-Levenberg-Marquardt update with state-space
@@ -54,8 +54,8 @@ When \eqn{\rho \equiv 1} the result is identical (to truncation
 tolerance) to \code{\link[=ensemble_solution]{ensemble_solution()}} with \code{use_approx = TRUE}; the
 prior-scaling null-space correction (\code{upgrade_2}) is not part of the
 localised path. The returned matrix follows the same sign convention as
-\code{\link[=ensemble_solution]{ensemble_solution()}} --- it is the negative-direction step, applied to
-the ensemble by subtraction (\code{par_new = par_old - upgrade}).
+\code{\link[=ensemble_solution]{ensemble_solution()}}: with residuals \code{sim - obs}, add it to the
+ensemble (\code{par_new = par_old + upgrade}).
 }
 \examples{
 set.seed(1L)

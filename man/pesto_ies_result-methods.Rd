@@ -11,8 +11,8 @@
 \method{plot}{pesto_ies_result}(x, ...)
 }
 \arguments{
-\item{x}{A \code{pesto_ies_result}, as returned by \code{\link[=pesto_ies_callback]{pesto_ies_callback()}} or
-\code{\link[=pesto_ies_filter]{pesto_ies_filter()}}.}
+\item{x}{A \code{pesto_ies_result}, as returned by \code{\link[=pesto_ies_callback]{pesto_ies_callback()}},
+\code{\link[=pesto_ies_filter]{pesto_ies_filter()}} or \code{\link[=pesto_ies]{pesto_ies()}}.}
 
 \item{...}{Further arguments. For \code{plot()} these are passed to \code{\link[=plot_phi]{plot_phi()}}
 (e.g. \code{log_scale}, \code{title}); \code{print()} ignores them.}

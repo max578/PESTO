@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use PESTO in your research, please cite both the software and the methods paper (in preparation)."
-title: "PESTO: Parameter Estimation, Surrogates, and Tooling for Optimisation"
-abstract: "High-performance R package for model-independent parameter estimation and uncertainty quantification, built on modernised PEST++ algorithms with surrogate-accelerated iterative ensemble smoothers, GPU-aware SVD backends, and adaptive ensemble sizing."
+title: "PESTO: Parameter Estimation Optimised, with APSIM Coupling"
+abstract: "Calibrates simulation models and quantifies the uncertainty of their parameters with iterative ensemble smoothers, in R and C++. A prior ensemble of parameter values is updated against observations by the ensemble smoother with multiple data assimilation of Emerick and Reynolds (2013) <doi:10.1016/j.cageo.2012.03.011>, using all observations at once or one time window at a time. Any R function that maps parameters to outputs can be the model, and an adapter runs the 'APSIM' agricultural-systems simulator through the 'apsimx' package. The number of realisations should be at least ten times the number of parameters. Also includes templates for models written as ordinary differential equations, covariance inflation and localisation, experimental surrogate and multi-fidelity tools, functions to read and write 'PEST' control files, and wrappers that run the 'PEST++' programs when they are installed."
 type: software
 authors:
   - family-names: Moldovan
@@ -12,8 +12,8 @@ authors:
 license: MIT
 repository-code: "https://github.com/max578/PESTO"
 url: "https://github.com/max578/PESTO"
-version: 0.12.0
-date-released: "2026-11-29"
+version: 0.12.1
+date-released: "2026-12-27"
 keywords:
   - "parameter estimation"
   - "uncertainty quantification"

@@ -25,12 +25,8 @@ ensemble_solution(
 
 \item{obs_diff}{Matrix (nobs x nreal). Observation anomalies.}
 
-\item{obs_resid}{Matrix (nobs x nreal). Observation residuals,
-simulated minus observed (sim - obs). This sign convention is required so
-that the leading negative in the GLM update
-(\eqn{\Delta\theta = -\Delta\theta' V s (s^2 + \lambda I)^{-1} U^T r})
-yields a descent step on \eqn{\Phi = \|W(g(\theta) - d^{obs})\|^2}.
-Passing (obs - sim) inverts the gradient and causes phi to diverge.}
+\item{obs_resid}{Matrix (nobs x nreal). Observation residuals, simulated
+minus observed (\code{sim - obs}).}
 
 \item{par_resid}{Matrix (npar x nreal). Parameter residuals (par - prior mean).}
 
@@ -46,18 +42,17 @@ Passing (obs - sim) inverts the gradient and causes phi to diverge.}
 
 \item{use_approx}{Logical. If TRUE, skip upgrade_2 (prior-scaling correction).}
 
-\item{use_prior_scaling}{Logical. Scale by prior covariance.}
+\item{use_prior_scaling}{Logical. Deprecated: \code{TRUE} gives a warning and
+changes nothing.}
 
 \item{iter}{Integer. Current iteration number.}
 
 \item{reg_factor}{Numeric. Regularisation factor for upgrade_2 blending.}
 }
 \value{
-Matrix (nreal x npar). Parameter upgrade vectors (one row per realisation).
-The returned matrix is the \emph{negative-direction} step from the Chen-Oliver
-2013 GLM update formula. To advance the ensemble, apply by subtraction:
-\code{par_new = par_old - upgrade}. The R-side driver
-\code{\link[=pesto_ies_callback]{pesto_ies_callback()}} handles this convention internally.
+Matrix (nreal x npar). Parameter upgrade vectors, one row per
+realisation. Add them to the ensemble: \code{par_new = par_old + upgrade}.
+With residuals of the opposite sign (\code{obs - sim}), subtract them instead.
 }
 \description{
 Implements the core IES ensemble update equation using the

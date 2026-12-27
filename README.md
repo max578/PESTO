@@ -20,9 +20,9 @@ coverage](https://codecov.io/gh/max578/PESTO/graph/badge.svg)](https://app.codec
 (Doherty 2015), brought to R and optimised, with **APSIM** as its
 flagship simulator partner.
 
-PESTO is a high-performance R package for model-independent parameter
-estimation and uncertainty quantification. It brings the algorithms of
-**PEST** (*Parameter ESTimation*; Doherty 2015) and its C++ successor
+PESTO is an R package for model-independent parameter estimation and
+uncertainty quantification. It brings the algorithms of **PEST**
+(*Parameter ESTimation*; Doherty 2015) and its C++ successor
 [**PEST++**](https://github.com/pestpp/pestpp) (White et al. 2020) –
 notably the iterative ensemble smoother (IES) – natively into R, and is
 the first R-native implementation of that algorithm family. It adds a
@@ -44,51 +44,30 @@ systems.
 
 | Feature | Description |
 |----|----|
-| **Fast ensemble solvers** | C++ (RcppEigen) implementation of IES and GLM update equations |
+| **Ensemble smoother** | Iterative ensemble smoother with a C++ (RcppEigen) update, using all observations at once or one time window at a time |
 | **In-process callback** | Couple any R forward model directly – no file-exchange overhead |
-| **APSIM coupling** | First-class `apsim_callback()` adapter drives `apsimx` ensembles in-process – PESTO’s flagship simulator partner |
-| **Adaptive SVD** | Automatic backend selection: randomised SVD, LAPACK, or Eigen BDCSVD |
-| **Surrogate-accelerated IES** | Gaussian-process surrogates classify which realisations could skip the model – projected savings are regime-dependent (large on smooth responses; near-zero with graceful fallback otherwise); the projection is not yet a realised compute reduction |
-| **Inflation & localisation** | Mitigate ensemble under-dispersion and spurious correlations (partial remedy; see the *Inflation and localisation* vignette for the current calibration limits) |
-| **Adaptive ensemble sizing** | ESS-based diagnostics prevent over/under-sampling |
-| **PEST++ integration** | Read/write .pst control files, run PEST++ executables from R |
-| **Publication-ready plots** | Convergence, ensemble distributions, identifiability, surrogate diagnostics |
+| **APSIM coupling** | `apsim_callback()` runs APSIM ensembles from R through the `apsimx` package |
+| **Surrogates (experimental)** | Gaussian-process and random-feature surrogates of a model. They do not yet save any model run |
+| **Inflation & localisation** | For problems with more parameters than realisations. Either can do harm otherwise (see `?pesto_inflation` and `?pesto_localisation`) |
+| **PEST++ wrappers** | Read and write `.pst` control files, and run installed PEST++ programs, including GLM estimation and sensitivity analysis |
+| **Plots** | Convergence, ensemble distributions, identifiability, surrogate diagnostics |
 
-## Performance
+## What to expect
 
-The *optimised* in the name is concrete – three measured properties,
-with the full definitions and maths in the *Benchmarking PESTO against
-PEST and PEST++* vignette:
-
-- **Faster, at matched accuracy, not matched calibration.** Against PEST
-  18.25 and `pestpp-ies` 5.2.16 on identical problems, PESTO is roughly
-  **40–860x faster in wall-clock** (median per inversion) while matching
-  their posterior *accuracy* (RMSE to the true parameters) – the cause
-  is in-process evaluation and a C++ update kernel avoiding per-solve
-  file exchange, not fewer model solves. Raw-interval *calibration* is
-  not matched: see the caveat below.
-- **Recovers the right answer.** It recovers known-true parameters in a
-  twin experiment and brackets the independent `apsimx` optimiser’s
-  optimum on real observed data (the *APSIM case study* vignette).
-- **Fewer expensive solves, projected.** The GP surrogate classifies
-  which realisations are confident enough to skip the model; the
-  classification is regime-dependent with a graceful fall-back to full
-  evaluation, but the current release still evaluates every realisation
-  regardless of the classification – so the saving is a projection, not
-  yet a measured reduction in forward-model calls (the
-  *Surrogate-accelerated IES* vignette).
-
-Where PESTO does *not* win is stated just as plainly in the vignettes:
-total solve count is unchanged – the speed-up is wall-clock, not fewer
-evaluations (the *Benchmarking PESTO against PEST and PEST++* vignette).
-That benchmark’s frozen table also carries a CI90 of about 0.13 against
-a nominal 0.90 for PESTO’s raw ensemble intervals. That figure predates
-the current development version: the smoother assimilated the same
-unperturbed observation vector into every realisation, which is now
-fixed by per-realisation observation perturbation under an ES-MDA
-schedule, graded against the closed-form conjugate posterior in both
-moments. Re-running the benchmark needs the external PEST and PEST++
-binaries, so its calibration row still shows the old behaviour.
+- **Ensemble size.** Use at least 10 realisations per parameter. With
+  fewer, the posterior spread is too narrow and PESTO warns. In linear
+  tests with 20 parameters and 50 realisations, nominal 90% intervals
+  contained the true value 75 to 82% of the time.
+- **Accuracy.** On linear problems with a known posterior and a large
+  ensemble, the posterior mean and covariance match the exact answer. In
+  the *APSIM case study* vignette, run with an earlier release, the 90%
+  intervals contain the known parameters. On field data they contain the
+  values found by the optimiser of `apsimx`.
+- **Number of model runs.** An ensemble smoother needs hundreds of runs.
+  For a smooth model with few parameters where a single best fit is
+  enough, a gradient method such as `pestpp-glm` or
+  [minpack.lm](https://CRAN.R-project.org/package=minpack.lm) needs far
+  fewer.
 
 ## Related packages
 
@@ -190,11 +169,16 @@ the ensemble in-process via `apsimx`.
 # Requires the apsimx package and a working APSIM installation.
 fm <- apsim_callback(
   template         = "wheat.apsimx",
-  param_map        = list(rue = "[Wheat].Leaf.Photosynthesis.RUE.FixedValue"),
+  param_map        = list(
+    cn2 = ".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"
+  ),
   output_extractor = function(sim) sim$Wheat.AboveGround.Wt
 )
-fit <- pesto_ies_callback(fm, prior, obs, obs_sd = 0.05, noptmax = 6)
+prior <- matrix(runif(40, 60, 90), dimnames = list(NULL, "cn2"))
+fit <- pesto_ies_callback(fm, prior, obs, obs_sd = 200)
 ```
+
+Here `obs` holds the measured biomass at each date the model reports.
 
 The full worked example is in the *Calibrating APSIM with PESTO*
 vignette (it needs APSIM installed, so its run blocks are disabled on
@@ -284,7 +268,7 @@ citation("PESTO")
 ```
 
 > Moldovan, M. (2026). PESTO: Parameter ESTimation Optimised. R package
-> version 0.12.0. <https://github.com/max578/PESTO>
+> version 0.12.1. <https://github.com/max578/PESTO>
 
 ## Acknowledgements
 

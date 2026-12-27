@@ -104,10 +104,8 @@ read_pst <- function(file) {
 
   # Parse parameter data -------------------------------------------------
   pd_start <- section_idx[["* parameter data"]]
-  og_start <- section_idx[["* observation groups"]]
-  if (!is.null(pd_start) && !is.null(og_start)) {
-    pd_lines <- lines[(pd_start + 1):(og_start - 1)]
-    pd_lines <- pd_lines[nchar(pd_lines) > 0]
+  if (!is.null(pd_start)) {
+    pd_lines <- .pst_section(lines, pd_start)
 
     if (length(pd_lines) > 0) {
       par_list <- lapply(pd_lines, function(l) {
@@ -137,9 +135,8 @@ read_pst <- function(file) {
   # Parse observation data -----------------------------------------------
   od_start <- section_idx[["* observation data"]]
   mc_start <- section_idx[["* model command line"]]
-  if (!is.null(od_start) && !is.null(mc_start)) {
-    od_lines <- lines[(od_start + 1):(mc_start - 1)]
-    od_lines <- od_lines[nchar(od_lines) > 0]
+  if (!is.null(od_start)) {
+    od_lines <- .pst_section(lines, od_start)
 
     if (length(od_lines) > 0) {
       obs_list <- lapply(od_lines, function(l) {
@@ -162,26 +159,14 @@ read_pst <- function(file) {
 
   # Parse model command --------------------------------------------------
   if (!is.null(mc_start)) {
-    mio_start <- section_idx[["* model input/output"]]
-    if (!is.null(mio_start)) {
-      mc_lines <- lines[(mc_start + 1):(mio_start - 1)]
-      mc_lines <- mc_lines[nchar(mc_lines) > 0]
-      result$model_command <- mc_lines
-    }
+    result$model_command <- .pst_section(lines, mc_start)
   }
 
   # Parse template/instruction files -------------------------------------
   mio_start <- section_idx[["* model input/output"]]
   if (!is.null(mio_start)) {
-    # Find next section or end of file
-    next_section <- length(lines)
-    for (s in names(section_idx)) {
-      if (section_idx[[s]] > mio_start) {
-        next_section <- min(next_section, section_idx[[s]] - 1)
-      }
-    }
-    mio_lines <- lines[(mio_start + 1):next_section]
-    mio_lines <- mio_lines[nchar(mio_lines) > 0 & !grepl("^\\+\\+", mio_lines)]
+    mio_lines <- .pst_section(lines, mio_start)
+    mio_lines <- mio_lines[!grepl("^\\+\\+", mio_lines)]
 
     if (length(mio_lines) > 0) {
       tpl_list <- lapply(mio_lines, function(l) {
@@ -229,9 +214,24 @@ read_pst <- function(file) {
   result
 }
 
+# The non-blank lines between a section header and the next one.
+.pst_section <- function(lines, start) {
+  rest <- lines[seq_along(lines) > start]
+  end <- which(startsWith(rest, "*"))
+  if (length(end) > 0L) rest <- rest[seq_len(end[1L] - 1L)]
+  rest[nzchar(rest)]
+}
+
 #' Write a PEST Control File (.pst)
 #'
-#' Writes a `pesto_pst` object to a PEST-format control file.
+#' Writes a `pesto_pst` object to a control file that PEST++ can run.
+#'
+#' The file does not keep everything that [read_pst()] read from another one:
+#' parameter and observation groups, prior information, singular value
+#' decomposition settings and most control variables are lost. To change options
+#' in an existing control file, use the `extra_args` of [pesto_ies()] and the
+#' other run functions, which leave the rest of the file alone. PEST's checking
+#' program PESTCHEK does not accept the file.
 #'
 #' @param pst A `pesto_pst` object (as returned by [read_pst()]).
 #' @param file Character. Output file path.
@@ -295,9 +295,9 @@ write_pst <- function(pst, file) {
       p <- pst$parameters[i, ]
       lines <- c(lines, paste(
         p$parnme, p$partrans, p$parchglim,
-        format(p$parval1, scientific = FALSE),
-        format(p$parlbnd, scientific = FALSE),
-        format(p$parubnd, scientific = FALSE),
+        format(p$parval1, scientific = FALSE, digits = 15L),
+        format(p$parlbnd, scientific = FALSE, digits = 15L),
+        format(p$parubnd, scientific = FALSE, digits = 15L),
         p$pargp, p$scale, p$offset, p$dercom
       ))
     }

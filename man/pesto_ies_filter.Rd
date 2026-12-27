@@ -36,7 +36,8 @@ columns of that output. A bare function is auto-wrapped via
 \item{prior_ensemble}{Matrix or data.table, \verb{nreal x npar}.}
 
 \item{obs}{Named numeric vector of length \code{nobs}. The full set of
-target observations; \code{windows} indexes into it.}
+target observations; \code{windows} indexes into it. Missing or infinite
+values are refused.}
 
 \item{obs_sd}{Numeric scalar or length-\code{nobs} vector. Observation
 standard deviation(s); weights are \code{1 / obs_sd}.}
@@ -61,25 +62,28 @@ damping is the ES-MDA inflation of the inner iterations
 \item{fidelity_schedule}{Integer vector or \code{NULL}. Per-window fidelity
 level for a \code{\link[=pesto_multifidelity_model]{pesto_multifidelity_model()}} (see \emph{Multi-fidelity}).}
 
-\item{parcov}{Numeric vector of length \code{npar}, the diagonal of the
-prior parameter covariance. Defaults to the prior ensemble's
-column-wise variance (non-positive entries replaced with \code{1}).}
+\item{parcov}{Deprecated: it changes nothing and gives a warning. The prior
+spread is that of \code{prior_ensemble}.}
 
-\item{eigthresh}{Numeric. SVD eigenvalue truncation (default \code{1e-6}).}
+\item{eigthresh}{Numeric. Singular values below this fraction of the largest
+are dropped (default \code{1e-6}). Must be less than 1.}
 
-\item{use_approx}{Logical. If \code{TRUE} (default) skip the prior-scaling
-correction, matching the \code{pestpp-ies} default.}
+\item{use_approx}{Deprecated: \code{FALSE} changes nothing and gives a warning.}
 
-\item{inflation}{A \code{\link[=pesto_inflation]{pesto_inflation()}} specification, or \code{NULL} (default).
-Applied within each window's inner update to counteract ensemble
-under-dispersion. See \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
+\item{inflation}{A \code{\link[=pesto_inflation]{pesto_inflation()}} specification, or \code{NULL} (default),
+applied within each window's inner update. Read \emph{When to use it} in
+\code{\link[=pesto_inflation]{pesto_inflation()}} first.}
 
 \item{localisation}{A \code{\link[=pesto_localisation]{pesto_localisation()}} specification, or \code{NULL}
-(default). Tapers the per-window Kalman gain to suppress spurious
-finite-sample correlations. See \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
+(default), applied to the gain of each window. See
+\code{\link[=pesto_localisation]{pesto_localisation()}} for when it helps. For
+\code{method = "distance"}, give the distances (or \code{obs_coords}) for all of
+\code{obs}; each window uses the columns of its own observations.}
 
 \item{on_failure}{Character. \code{"na"} (default) tolerates failed
-realisations; \code{"stop"} aborts on any failure.}
+realisations, lists them in \code{missed_update} and warns; \code{"stop"} aborts
+on any failure. A run fails when any of its outputs is missing or
+infinite.}
 
 \item{verbose}{Logical. Print a per-window phi summary.}
 
@@ -117,7 +121,9 @@ deviation (the sd trace shows the posterior tightening), and
 failure count.}
 \item{runtime_seconds, n_forward_evals, failure_rate}{Run totals.}
 \item{n_failures}{Total number of realisation-level evaluations that
-returned NA, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
+failed, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
+\item{missed_update}{Indices of the realisations that missed at least
+one update, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
 \item{fidelity}{Multi-fidelity provenance (or \code{NULL}), as in
 \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
 \item{obs_perturbation}{Assimilation-scheme provenance: \code{scheme}, the
@@ -141,17 +147,42 @@ window and is available after each.
 prior mean and assimilates every observation together. Here each window
 forms residuals against the \emph{current} (carried-forward) ensemble mean
 and assimilates only its own block, so information accrues sequentially.
-With the default \code{use_approx = TRUE} the carried-forward ensemble itself
-encodes the background covariance, so the sequential behaviour comes
-from propagating the ensemble, not from an explicit prior term.
+The carried-forward ensemble itself encodes the background covariance, so
+the sequential behaviour comes from propagating the ensemble, not from an
+explicit prior term.
+}
+
+\section{Ensemble size}{
+
+The spread is reliable only when the ensemble is large for the number of
+parameters. Below 10 realisations per parameter the call gives a warning of
+class \code{pesto_small_ensemble_warning}; see \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.
 }
 
 \section{Multi-fidelity}{
 
 When \code{forward_model} is a \code{\link[=pesto_multifidelity_model]{pesto_multifidelity_model()}}, \code{fidelity_schedule}
 selects the fidelity level evaluated at each \emph{window} (recycled / padded
-to the number of windows; default: highest fidelity throughout). The
-final ensemble refresh always uses the highest fidelity.
+to the number of windows; default: highest fidelity throughout). Mixing
+levels is experimental: the bias of a cheap level stays in the posterior, and
+a schedule that uses one gives a warning of class
+\code{pesto_low_fidelity_warning}.
+}
+
+\section{Observation names}{
+
+When \code{obs} and the columns of the model output carry the same names, they
+are matched by name, whatever their order. When both are named and the names
+differ, they are matched by position, with a warning of class
+\code{pesto_obs_names_warning}. A named \code{obs_sd} follows the same rule.
+}
+
+\section{Refused inputs}{
+
+A \code{prior_ensemble} with fewer than two realisations or with values that are
+not finite, an \code{obs} with missing or infinite values, an \code{obs_sd} that is not
+positive or has the wrong length, and invalid \code{windows} stop the call with an error of class \code{pesto_input_error},
+which \code{\link[=tryCatch]{tryCatch()}} can handle by name.
 }
 
 \examples{

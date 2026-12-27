@@ -6,6 +6,7 @@
 #include <Rcpp.h>
 #include <RcppEigen.h>
 #include "thin_svd.h"
+#include "input_checks.h"
 
 // [[Rcpp::depends(RcppEigen)]]
 
@@ -26,12 +27,8 @@ using Eigen::DiagonalMatrix;
 //'
 //' @param par_diff Matrix (npar x nreal). Parameter anomalies (deviations from mean).
 //' @param obs_diff Matrix (nobs x nreal). Observation anomalies.
-//' @param obs_resid Matrix (nobs x nreal). Observation residuals,
-//'   simulated minus observed (sim - obs). This sign convention is required so
-//'   that the leading negative in the GLM update
-//'   (\eqn{\Delta\theta = -\Delta\theta' V s (s^2 + \lambda I)^{-1} U^T r})
-//'   yields a descent step on \eqn{\Phi = \|W(g(\theta) - d^{obs})\|^2}.
-//'   Passing (obs - sim) inverts the gradient and causes phi to diverge.
+//' @param obs_resid Matrix (nobs x nreal). Observation residuals, simulated
+//'   minus observed (`sim - obs`).
 //' @param par_resid Matrix (npar x nreal). Parameter residuals (par - prior mean).
 //' @param weights Numeric vector (nobs). Observation weights (1/sqrt(variance)).
 //' @param parcov_inv Numeric vector (npar). Diagonal of inverse parameter covariance.
@@ -39,14 +36,13 @@ using Eigen::DiagonalMatrix;
 //' @param cur_lam Numeric. Current Marquardt lambda.
 //' @param eigthresh Numeric. Eigenvalue truncation threshold (0-1).
 //' @param use_approx Logical. If TRUE, skip upgrade_2 (prior-scaling correction).
-//' @param use_prior_scaling Logical. Scale by prior covariance.
+//' @param use_prior_scaling Logical. Deprecated: `TRUE` gives a warning and
+//'   changes nothing.
 //' @param iter Integer. Current iteration number.
 //' @param reg_factor Numeric. Regularisation factor for upgrade_2 blending.
-//' @return Matrix (nreal x npar). Parameter upgrade vectors (one row per realisation).
-//'   The returned matrix is the *negative-direction* step from the Chen-Oliver
-//'   2013 GLM update formula. To advance the ensemble, apply by subtraction:
-//'   `par_new = par_old - upgrade`. The R-side driver
-//'   [pesto_ies_callback()] handles this convention internally.
+//' @return Matrix (nreal x npar). Parameter upgrade vectors, one row per
+//'   realisation. Add them to the ensemble: `par_new = par_old + upgrade`.
+//'   With residuals of the opposite sign (`obs - sim`), subtract them instead.
 //' @examples
 //' set.seed(1L)
 //' npar  <- 4L
@@ -87,23 +83,22 @@ Eigen::MatrixXd ensemble_solution(
     int iter = 1,
     double reg_factor = -1.0)
 {
+    pesto::check_glm(par_diff, obs_diff, obs_resid, par_resid, weights,
+                     parcov_inv, Am, cur_lam, eigthresh, use_approx, iter);
+    if (use_prior_scaling) pesto::warn_prior_scaling();
+
     int num_reals = par_diff.cols();
     double scale = 1.0 / std::sqrt(static_cast<double>(num_reals - 1));
 
     // Create diagonal matrices
     DiagonalMatrix<double, Eigen::Dynamic> W = weights.asDiagonal();
-    DiagonalMatrix<double, Eigen::Dynamic> P = parcov_inv.asDiagonal();
 
     // Scale residuals by weights
     obs_resid = W * obs_resid;
 
     // Scale differences
     obs_diff = scale * (W * obs_diff);
-    if (use_prior_scaling) {
-        par_diff = scale * P * par_diff;
-    } else {
-        par_diff = scale * par_diff;
-    }
+    par_diff = scale * par_diff;
 
     // SVD of scaled observation difference matrix
     // Using Eigen's BDCSVD for better performance on large matrices
@@ -142,19 +137,11 @@ Eigen::MatrixXd ensemble_solution(
 
     // Upgrade 2: null-space correction (if not using approximation and iter > 1)
     if (!use_approx && iter > 1 && Am.rows() > 0 && Am.cols() > 0) {
-        if (use_prior_scaling) {
-            par_resid = P * par_resid;
-        }
         MatrixXd x4 = Am.transpose() * par_resid;
         MatrixXd x5 = Am * x4;
         MatrixXd x6 = par_diff.transpose() * x5;
         MatrixXd x7 = V * ivec.asDiagonal() * V.transpose() * x6;
-        MatrixXd upgrade_2;
-        if (use_prior_scaling) {
-            upgrade_2 = -1.0 * P * par_diff * x7;
-        } else {
-            upgrade_2 = -1.0 * (par_diff * x7);
-        }
+        MatrixXd upgrade_2 = -1.0 * (par_diff * x7);
         if (reg_factor >= 0) {
             upgrade_1 = upgrade_1 + (reg_factor * upgrade_2.transpose());
         } else {
@@ -174,11 +161,13 @@ Eigen::MatrixXd ensemble_solution(
 //'
 //' @param par_diff Matrix (npar x nreal). Parameter anomalies.
 //' @param obs_diff Matrix (nobs x nreal). Observation anomalies.
-//' @param obs_resid Matrix (nobs x nreal). Observation residuals.
+//' @param obs_resid Matrix (nobs x nreal). Observation residuals, simulated
+//'   minus observed (`sim - obs`).
 //' @param obs_err Matrix (nobs x nreal). Observation error realisations.
 //' @param cur_lam Numeric. Inflation factor.
 //' @param eigthresh Numeric. Eigenvalue truncation threshold.
-//' @return Matrix (nreal x npar). Parameter upgrade vectors.
+//' @return Matrix (nreal x npar). Parameter upgrade vectors. Add them to the
+//'   ensemble: `par_new = par_old + upgrade`.
 //' @examples
 //' set.seed(1L)
 //' npar  <- 4L
@@ -206,6 +195,13 @@ Eigen::MatrixXd ensemble_solution_mda(
     double cur_lam = 1.0,
     double eigthresh = 1e-6)
 {
+    pesto::check_ensemble(par_diff, obs_diff, obs_resid);
+    pesto::check_dim(obs_err, "obs_err", obs_diff.rows(), obs_diff.cols());
+    pesto::check_finite(obs_err, "obs_err");
+    pesto::check_finite(cur_lam, "cur_lam");
+    if (cur_lam < 0) Rcpp::stop("`cur_lam` must not be negative.");
+    pesto::check_eigthresh(eigthresh);
+
     // Low rank Cee - Section 14.3.2 Evensen Book
     obs_err = obs_err.colwise() - obs_err.rowwise().mean();
     obs_err = std::sqrt(cur_lam) * obs_err;
@@ -214,6 +210,10 @@ Eigen::MatrixXd ensemble_solution_mda(
     ThinSVD svd0 = thin_svd(obs_diff);
     VectorXd s0 = svd0.singularValues();
     MatrixXd U0 = svd0.matrixU();
+    if (s0(0) <= 0.0) {
+        // The outputs do not vary, so they say nothing about the parameters.
+        return MatrixXd::Zero(par_diff.cols(), par_diff.rows());
+    }
 
     // Apply threshold
     int maxsing = s0.size();
@@ -271,6 +271,8 @@ Eigen::VectorXd compute_phi(
     const Eigen::MatrixXd& residuals,
     const Eigen::VectorXd& weights)
 {
+    pesto::check_length(weights, "weights", residuals.rows());
+
     int nreal = residuals.cols();
     VectorXd phi(nreal);
 

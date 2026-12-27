@@ -58,8 +58,8 @@ an iterative ensemble smoother after Chen and Oliver (2013) that starts from
 a prior ensemble, calls the forward model in process, and returns a
 posterior ensemble rather than a point estimate.
 [`as_manifest()`](../html/as_manifest.html) wraps the finished run as a
-hash-verified `pesto_ensemble_manifest`, the object PESTO owns as the
-orchestra's C2 manifest contract.
+hash-verified `pesto_ensemble_manifest`, PESTO's own format for storing and
+sharing a result.
 
 Beneath those sit the pieces you can reach for directly:
 [`ensemble_solution()`](../html/ensemble_solution.html), the C++ kernel that
@@ -76,7 +76,7 @@ the wider PEST toolchain.
 PESTO (Parameter ESTimation Optimised) brings the algorithms of PEST
 (Doherty 2015) and its C++ successor PEST++ (White et al. 2020) natively
 into R, and extends them with the typed forward-model contract used above,
-an in-process simulator callback, multi-fidelity acceleration, and surrogate
+an in-process simulator callback, and experimental multi-fidelity and surrogate
 methods. Its flagship simulator partner is APSIM, coupled through
 [`apsim_callback()`](../html/apsim_callback.html) and the `apsimx` package.
 

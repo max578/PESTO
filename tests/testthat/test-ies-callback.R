@@ -71,14 +71,17 @@ test_that("on_failure='na' tolerates per-realisation NA returns", {
   prior <- matrix(stats::rnorm(nreal * npar), nreal, npar,
                   dimnames = list(NULL, c("a", "b")))
 
-  fit <- pesto_ies_callback(
-    forward_model  = forward,
-    prior_ensemble = prior,
-    obs            = y,
-    obs_sd         = 0.1,
-    noptmax        = 3L,
-    on_failure     = "na",
-    verbose        = FALSE
+  expect_warning(
+    fit <- pesto_ies_callback(
+      forward_model  = forward,
+      prior_ensemble = prior,
+      obs            = y,
+      obs_sd         = 0.1,
+      noptmax        = 3L,
+      on_failure     = "na",
+      verbose        = FALSE
+    ),
+    class = "pesto_missed_update_warning"
   )
 
   expect_gt(fit$failure_rate, 0)
@@ -88,7 +91,7 @@ test_that("on_failure='na' tolerates per-realisation NA returns", {
 
 test_that("on_failure='stop' aborts when forward_model errors", {
   set.seed(7)
-  npar <- 2L; nobs <- 2L; nreal <- 10L
+  npar <- 2L; nobs <- 2L; nreal <- 20L
   prior <- matrix(stats::rnorm(nreal * npar), nreal, npar,
                   dimnames = list(NULL, c("a", "b")))
 
@@ -109,7 +112,7 @@ test_that("on_failure='stop' aborts when forward_model errors", {
 })
 
 test_that("input validation rejects malformed arguments", {
-  prior <- matrix(stats::rnorm(20), 10L, 2L,
+  prior <- matrix(stats::rnorm(40), 20L, 2L,
                   dimnames = list(NULL, c("a", "b")))
   obs <- c(o1 = 1.0, o2 = 1.0)
   f <- function(theta) matrix(0, nrow(theta), 2L)
@@ -132,8 +135,11 @@ test_that("input validation rejects malformed arguments", {
     "at least 2 realisations"
   )
   expect_error(
-    pesto_ies_callback(f, prior, obs, 0.1,
-                       parcov = c(-1, 1), verbose = FALSE),
+    suppressWarnings(
+      pesto_ies_callback(f, prior, obs, 0.1,
+                         parcov = c(-1, 1), verbose = FALSE),
+      classes = "deprecatedWarning"
+    ),
     "parcov"
   )
 })

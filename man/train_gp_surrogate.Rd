@@ -25,17 +25,20 @@ uses the median heuristic (median pairwise distance).}
 \item{noise_var}{Numeric. Observation noise variance.}
 }
 \value{
-A list of class \code{step_gp} containing trained GP components:
+A list containing the trained GP components:
 K_inv (inverse kernel matrix), alpha (weight vectors), hyperparameters.
 }
 \description{
 Trains a GP surrogate model from parameter-observation pairs.
-Uses squared exponential (RBF) kernel with automatic relevance
-determination (ARD) via median heuristic for length scale.
+Uses a squared exponential (RBF) kernel with one length scale for all
+parameters. Scale the parameters to a common range first, or use
+\code{\link[=train_gp_surrogate_tuned]{train_gp_surrogate_tuned()}}, which estimates one length scale each.
 }
 \details{
-The GP learns the mapping: parameters -> observations, enabling
-cheap prediction of model outputs for new parameter sets.
+The GP has mean zero and one signal variance for all outputs, the average of
+theirs. Centre and scale each output first: otherwise predictions away from
+the training points fall to zero, and the reported uncertainty is wrong for
+outputs on different scales.
 }
 \examples{
 set.seed(1L)

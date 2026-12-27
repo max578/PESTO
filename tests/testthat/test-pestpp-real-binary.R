@@ -147,13 +147,46 @@ test_that("pesto_ies() runs, and num_reals sizes the ensemble", {
   res <- pesto_ies(
     .real_problem(.real_dir("ies")),
     exe = .pestpp_exe("pestpp-ies"), num_reals = 8L, noptmax = 2L,
-    verbose = FALSE
+    extra_args = list(ies_no_noise = "false"), verbose = FALSE
   )
 
   expect_equal(res$exit_code, 0L)
   expect_false(is.null(res$par_ensemble))
   expect_equal(nrow(res$par_ensemble), 8L)   # ies_num_reals reached the binary
   expect_true(mean(res$par_ensemble$k1) > 3.5)   # moved from 1 toward 5
+})
+
+test_that("pesto_ies() warns only when pestpp-ies drops the noise itself", {
+  run <- function(tag, args) {
+    pesto_ies(.real_problem(.real_dir(tag)), exe = .pestpp_exe("pestpp-ies"),
+              num_reals = 6L, noptmax = 1L, extra_args = args, verbose = FALSE)
+  }
+  expect_warning(run("silent", list()), class = "pesto_no_noise_warning")
+  expect_no_warning(run("noise", list(ies_no_noise = "false")))
+  expect_no_warning(run("chosen", list(ies_no_noise = "true")))
+})
+
+test_that("pesto_ies() stops when the model cannot run", {
+  pst_file <- .real_problem(.real_dir("broken"))
+  writeLines(c("#!/bin/sh", "exit 1"),
+             file.path(dirname(pst_file), "model.sh"))
+  expect_error(
+    pesto_ies(pst_file, exe = .pestpp_exe("pestpp-ies"), num_reals = 4L,
+              noptmax = 1L, verbose = FALSE),
+    class = "pesto_pestpp_error"
+  )
+})
+
+test_that("pesto_ies() returns iteration 10 of a ten-iteration run", {
+  pst_file <- .real_problem(.real_dir("ten"))
+  res <- pesto_ies(
+    pst_file, exe = .pestpp_exe("pestpp-ies"), num_reals = 4L, noptmax = 10L,
+    lambda_scale_fac = 1, extra_args = list(ies_no_noise = "false"),
+    verbose = FALSE
+  )
+  last <- file.path(dirname(pst_file), "m_pesto.10.par.csv")
+  expect_true(file.exists(last))
+  expect_equal(res$par_ensemble, data.table::fread(last))
 })
 
 

@@ -33,7 +33,7 @@ test_that("write_pst and read_pst roundtrip", {
     parnme = c("k1", "k2"),
     partrans = c("log", "log"),
     parchglim = c("factor", "factor"),
-    parval1 = c(1.0, 0.5),
+    parval1 = c(1.0, 0.123456789012),
     parlbnd = c(0.01, 0.001),
     parubnd = c(100, 50),
     pargp = c("hk", "hk"),
@@ -65,4 +65,15 @@ test_that("write_pst and read_pst roundtrip", {
   expect_s3_class(pst2, "pesto_pst")
   expect_equal(pst2$control_data$npar, 2L)
   expect_equal(pst2$control_data$nobs, 2L)
+  expect_equal(pst2$parameters, pst$parameters)
+  expect_equal(pst2$observations, pst$observations)
+  expect_equal(pst2$model_command, "python model.py")
+  expect_null(pst2$io_files)
+
+  # A section PESTO does not know ends the one before it.
+  txt <- readLines(tmp)
+  at <- which(txt == "* model command line")
+  writeLines(append(txt, c("* derivatives command line", "run it all now"),
+                    at - 1L), tmp)
+  expect_equal(read_pst(tmp)$observations, pst$observations)
 })

@@ -110,9 +110,12 @@ test_that("driver honours the fidelity schedule and recovers truth", {
   # Synthesise observations from the high-fidelity level at a known truth.
   y <- as.numeric(pesto_evaluate(mf, matrix(c(1, -0.5, 2), nrow = 1L),
                                  level = 1L))
-  fit <- pesto_ies_callback(
-    mf, prior, stats::setNames(y, paste0("o", 1:4)), obs_sd = 0.1,
-    noptmax = 5L, fidelity_schedule = c(0L, 0L, 1L, 1L, 1L), verbose = FALSE
+  expect_warning(
+    fit <- pesto_ies_callback(
+      mf, prior, stats::setNames(y, paste0("o", 1:4)), obs_sd = 0.1,
+      noptmax = 5L, fidelity_schedule = c(0L, 0L, 1L, 1L, 1L), verbose = FALSE
+    ),
+    class = "pesto_low_fidelity_warning"
   )
   est <- colMeans(as.matrix(fit$par_ensemble[, -1]))
   expect_equal(unname(est), c(1, -0.5, 2), tolerance = 0.25)
@@ -195,10 +198,13 @@ test_that("the driven crop ODE is the cheap level beneath a slower model", {
     # Two cheap iterations, then two expensive ones and the expensive final
     # refresh.
     calls$n <- 0L
-    fit_two <- pesto_ies_callback(mf, prior, y, obs_sd = obs_sd,
-                                  noptmax = 4L,
-                                  fidelity_schedule = c(0L, 0L, 1L, 1L),
-                                  seed = seeds[[2L]], verbose = FALSE)
+    expect_warning(
+      fit_two <- pesto_ies_callback(mf, prior, y, obs_sd = obs_sd,
+                                    noptmax = 4L,
+                                    fidelity_schedule = c(0L, 0L, 1L, 1L),
+                                    seed = seeds[[2L]], verbose = FALSE),
+      class = "pesto_low_fidelity_warning"
+    )
     calls_two <- calls$n
 
     post_exp <- as.matrix(fit_exp$par_ensemble[, -1L])[, names(par_ref)]

@@ -7,9 +7,9 @@
 pesto_ies(
   pst_file,
   exe = NULL,
-  num_reals = 50,
+  num_reals = NULL,
   noptmax = NULL,
-  lambda_scale_fac = c(0.1, 0.5, 1),
+  lambda_scale_fac = NULL,
   ies_par_en = NULL,
   extra_args = list(),
   working_dir = NULL,
@@ -24,14 +24,17 @@ default) resolves it from \code{PESTPP_IES_EXE_PATH}, then \code{PESTPP_BIN_DIR}
 then the \code{PATH}. PESTO does not bundle PEST++; it drives an installation
 you supply.}
 
-\item{num_reals}{Integer. Number of ensemble realisations (overrides
-the value in the .pst file).}
+\item{num_reals}{Integer or \code{NULL}. Number of ensemble realisations, written
+to the control file as \code{ies_num_reals}. \code{NULL} (the default) leaves the
+control file's own value alone; PEST++ uses 50 when the file has none.}
 
 \item{noptmax}{Integer or \code{NULL}. Maximum number of iterations, written to
 field 1 of line 7 of the control file's \verb{* control data} section. \code{NULL}
 (the default) leaves the control file's own value alone.}
 
-\item{lambda_scale_fac}{Numeric vector. Lambda scaling factors.}
+\item{lambda_scale_fac}{Numeric vector or \code{NULL}. Lambda multipliers,
+written to the control file as \code{ies_lambda_mults}. \code{NULL} (the default)
+leaves the control file's own value, or the PEST++ default, alone.}
 
 \item{ies_par_en}{Character. Path to existing parameter ensemble file.}
 
@@ -49,8 +52,10 @@ Defaults to the directory containing the .pst file.}
 A list of class \code{pesto_ies_result} containing:
 \describe{
 \item{phi}{data.table of objective function values per iteration}
-\item{par_ensemble}{Final parameter ensemble (data.table)}
-\item{obs_ensemble}{Final observation ensemble (data.table)}
+\item{par_ensemble}{Parameter ensemble of the last iteration
+(data.table)}
+\item{obs_ensemble}{Observation ensemble of the last iteration
+(data.table)}
 \item{exit_code}{Integer exit code from pestpp-ies}
 \item{runtime_seconds}{Total wall-clock runtime}
 }
@@ -60,6 +65,24 @@ Executes the pestpp-ies algorithm on a PEST control file.
 This is the primary method for ensemble-based parameter estimation
 and uncertainty quantification.
 }
+\section{Failed runs and old files}{
+
+When pestpp-ies exits with a non-zero code, the call stops with an error of
+class \code{pesto_pestpp_error}, whose \code{exit_code} field holds the code. Results
+are read only from files that this run wrote or rewrote. Output of an
+earlier run in the same directory is left in place and never returned.
+}
+
+\section{Observation noise}{
+
+From version 5.2.10, pestpp-ies assimilates the observations without noise
+unless the control file says otherwise. The resulting ensemble is too narrow
+to be read as uncertainty. PESTO keeps that PEST++ default and gives a
+warning of class \code{pesto_no_noise_warning} when it applies. Set
+\code{extra_args = list(ies_no_noise = "false")} to use observation noise, or
+\code{"true"} to run without it and without the warning.
+}
+
 \examples{
 \donttest{
 if (nzchar(Sys.which("pestpp-ies"))) {
@@ -76,8 +99,11 @@ if (nzchar(Sys.which("pestpp-ies"))) {
   tf <- tempfile(fileext = ".pst")
   on.exit(unlink(tf), add = TRUE)
   write_pst(pst, tf)
-  res <- pesto_ies(tf, num_reals = 3, noptmax = 1, verbose = FALSE)
-  res$exit_code
+  # "echo run" writes no model output, so PEST++ fails and says so.
+  tryCatch(
+    pesto_ies(tf, num_reals = 3, noptmax = 1, verbose = FALSE),
+    pesto_pestpp_error = function(e) e$exit_code
+  )
 }
 }
 }

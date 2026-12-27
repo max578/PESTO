@@ -36,7 +36,8 @@ GP surrogates for ensembles of 1,000+ realisations.
 The RBF kernel k(x,x') = sigma^2 exp(-||x-x'||^2 / 2l^2)
 is approximated by k(x,x') ~ z(x)^T z(x') where
 z(x) = sqrt(2/D) * cos(W\emph{x + b), where W are random frequencies.
-with w_j ~ N(0, I/l^2) and b_j ~ Uniform(0, 2}pi).
+with w_j ~ N(0, I/l^2) and b_j ~ Uniform(0, 2}pi). They are drawn with R's
+random number generator, so call \code{\link[=set.seed]{set.seed()}} first for a reproducible fit.
 }
 \examples{
 set.seed(1L)

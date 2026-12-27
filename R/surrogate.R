@@ -1,16 +1,19 @@
 #' Surrogate-Accelerated IES Iteration
 #'
-#' Performs a single IES iteration using a Gaussian Process surrogate
-#' to reduce the number of expensive full-model evaluations.
+#' Computes one IES update from an ensemble in which a Gaussian process (GP)
+#' replaces some of the model outputs. Experimental, and **it does not yet save
+#' any model run**: `obs_ensemble` must already hold the model output
+#' of every realisation, and the function never calls a model. It reports how
+#' many of those runs the GP would have replaced. The GP is evaluated at its own
+#' training points, where it is always most certain, so this count is
+#' optimistic and can reach 100%.
 #'
-#' **How it works:**
-#' 1. A GP surrogate is trained on existing parameter-observation pairs
-#' 2. The surrogate predicts model outputs for all ensemble members
-#' 3. Only members with high prediction uncertainty trigger full model runs
-#' 4. Control-variate bias correction blends surrogate and model results
-#' 5. Standard IES update is computed on the blended ensemble
-#'
-#' This typically saves 50-90% of model evaluations per iteration.
+#' **Steps:**
+#' 1. Train a GP on the parameter-observation pairs
+#' 2. Predict the outputs of every realisation with it
+#' 3. Keep the model output where the GP is uncertain
+#' 4. Shift the GP output elsewhere by the mean model-minus-GP difference
+#' 5. Compute the IES update from the blended ensemble
 #'
 #' @param par_ensemble data.table or matrix. Current parameter ensemble
 #'   (rows = realisations, columns = parameters).
@@ -25,11 +28,16 @@
 #' @param eigthresh Numeric. SVD eigenvalue threshold.
 #' @return A list containing:
 #'   \describe{
-#'     \item{upgrade}{Matrix of parameter upgrades}
-#'     \item{n_model_runs}{Number of full model evaluations needed}
-#'     \item{n_surrogate_runs}{Number of surrogate-only evaluations}
-#'     \item{savings_pct}{Percentage of model runs saved}
-#'     \item{gp_diagnostics}{GP training diagnostics}
+#'     \item{upgrade}{Matrix of parameter upgrades, to be added to
+#'       `par_ensemble`}
+#'     \item{n_model_runs}{Number of realisations whose model output was kept}
+#'     \item{n_surrogate_runs}{Number of realisations whose output came from
+#'       the GP}
+#'     \item{savings_pct}{Percentage of realisations whose output came from the
+#'       GP. No run is saved.}
+#'     \item{mean_uncertainty, max_uncertainty, threshold_used}{GP uncertainty
+#'       and the threshold applied to it}
+#'     \item{gp_log_ml, gp_length_scale}{GP training diagnostics}
 #'   }
 #'   or, when the training-point-to-parameter ratio falls below
 #'   [check_surrogate_regime()]'s favourable floor, a

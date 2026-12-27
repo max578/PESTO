@@ -47,9 +47,13 @@
 #'   `.apsim` (Classic) template file. Per-realisation copies are made
 #'   into `workdir`; the template itself is never modified.
 #' @param param_map Named list. Names are the parameter columns expected
-#'   in `theta`; values are character node paths understood by the
-#'   appropriate `apsimx::edit_*` function (e.g.
-#'   `"Manager.SowingRule.Rule.Population"` for Next Gen).
+#'   in `theta`; values are character node paths. For Next Gen a path starts at
+#'   the root of the file and names every node on the way, for example
+#'   `".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"`.
+#'   [apsimx::inspect_apsimx()] shows the nodes of a file. A path that does not
+#'   lead to an existing value stops the call with an error of class
+#'   `pesto_input_error`. Paths are not checked for `.apsim` files, or when you
+#'   supply `param_writer`.
 #' @param output_extractor Function. Takes the object returned by
 #'   `apsimx::apsimx()` / `apsim()` (typically a data.frame of report
 #'   variables) and returns a length-`nobs` numeric vector. The first
@@ -85,16 +89,15 @@
 #' fm <- apsim_callback(
 #'   template  = "wheat_wagga.apsimx",
 #'   param_map = list(
-#'     RUE       = "Wheat.Leaf.Photosynthesis.RUE.FixedValue",
-#'     CN2       = "Soil.SoilWater.CN2Bare"
+#'     CN2 = ".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare"
 #'   ),
 #'   output_extractor = function(sim) {
 #'     # sim is a data.frame; extract end-of-season yield trajectory
 #'     as.numeric(sim$Wheat.Grain.Total.Wt)
 #'   }
 #' )
-#' prior <- matrix(c(runif(40, 1.0, 2.0), runif(40, 60, 90)),
-#'                 ncol = 2, dimnames = list(NULL, c("RUE", "CN2")))
+#' prior <- matrix(runif(40, 60, 90), ncol = 1,
+#'                 dimnames = list(NULL, "CN2"))
 #' fit <- pesto_ies_callback(
 #'   forward_model  = fm,
 #'   prior_ensemble = prior,
@@ -130,6 +133,9 @@ apsim_callback <- function(template,
   par_names_expected <- names(param_map)
 
   writer <- param_writer %||% .default_apsim_writer(is_apsimx, verbose)
+  if (is.null(param_writer) && is_apsimx) {
+    .check_apsim_paths(template, param_map, writer)
+  }
   runner <- simulation_runner %||% .default_apsim_runner(is_apsimx, verbose)
 
   # Ground the run to the simulator that produced it: capture the in-use
@@ -169,6 +175,7 @@ apsim_callback <- function(template,
 
     # Per-realisation evaluation loop ------------------------------------
     obs_list <- vector("list", nreal)
+    reasons <- rep(NA_character_, nreal)
     for (i in seq_len(nreal)) {
       # Unique per-realisation file: keeps a human-readable `real_<i>_`
       # prefix but appends a tempfile token so concurrent workers (which
@@ -193,29 +200,37 @@ apsim_callback <- function(template,
       }, error = function(e) {
         if (verbose) message("[apsim_callback] real ", i,
                              " edit failed: ", conditionMessage(e))
+        reasons[i] <<- paste("edit failed:", conditionMessage(e))
         FALSE
       })
 
-      if (!ok_edit) { obs_list[[i]] <- NULL; next }
+      if (!ok_edit) next
 
       sim <- tryCatch(
         runner(file = run_base, src.dir = src_dir),
         error = function(e) {
           if (verbose) message("[apsim_callback] real ", i,
                                " run failed: ", conditionMessage(e))
+          reasons[i] <<- paste("run failed:", conditionMessage(e))
           NULL
         }
       )
-      if (is.null(sim)) { obs_list[[i]] <- NULL; next }
+      if (is.null(sim)) next
 
-      obs_list[[i]] <- tryCatch(
-        as.numeric(output_extractor(sim)),
+      # Stays NULL on failure: assigning NULL would delete the element.
+      v <- tryCatch(
+        {
+          v <- output_extractor(sim)
+          stats::setNames(as.numeric(v), names(v))
+        },
         error = function(e) {
           if (verbose) message("[apsim_callback] real ", i,
                                " extractor failed: ", conditionMessage(e))
+          reasons[i] <<- paste("extractor failed:", conditionMessage(e))
           NULL
         }
       )
+      if (!is.null(v)) obs_list[[i]] <- v
     }
 
     # Assemble nreal x nobs result matrix --------------------------------
@@ -227,9 +242,10 @@ apsim_callback <- function(template,
         sprintf(
           paste0(
             "apsim_callback: no realisation returned a usable output ",
-            "vector. Inspect `%s` for failed runs."
+            "vector. Inspect `%s` for failed runs. First failure: %s"
           ),
-          workdir
+          workdir,
+          c(reasons[!is.na(reasons)], "the extractor returned nothing.")[1L]
         ),
         call. = FALSE
       )
@@ -240,8 +256,10 @@ apsim_callback <- function(template,
       v <- obs_list[[i]]
       if (!is.null(v) && length(v) == nobs && all(is.finite(v))) {
         out_mat[i, ] <- v
+        if (is.null(colnames(out_mat))) colnames(out_mat) <- names(v)
       }
     }
+    if (!all(is.na(reasons))) attr(out_mat, "failure_reasons") <- reasons
     out_mat
   }
 
@@ -344,6 +362,48 @@ apsim_callback <- function(template,
       )
     }
   }
+}
+
+# Stop when a node path does not lead to an existing value in the template.
+# apsimx reports a wrong parent node, but it adds a misspelt last element as a
+# new field, which APSIM ignores. Each path is tried on a copy of the template:
+# a good one replaces a value and leaves the count of its last element alone.
+.check_apsim_paths <- function(template, param_map, writer) {
+  tmp <- tempfile("apsim_path_")
+  dir.create(tmp)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  probe <- file.path(tmp, "probe.apsimx")
+  marker <- 0.123456789
+  count <- function(pattern, file) {
+    txt <- paste(readLines(file, warn = FALSE), collapse = "\n")
+    lengths(regmatches(txt, gregexpr(pattern, txt, fixed = TRUE)))
+  }
+  for (par_name in names(param_map)) {
+    path <- param_map[[par_name]]
+    file.copy(template, probe, overwrite = TRUE)
+    problem <- tryCatch(
+      {
+        writer(file = basename(probe), src.dir = tmp, node = path,
+               value = marker)
+        leaf <- paste0("\"", sub("^.*[.]", "", path), "\":")
+        if (count(leaf, probe) != count(leaf, template)) {
+          "its last element does not exist there"
+        } else if (count("0.123456789", probe) == 0L) {
+          "nothing in the file changed"
+        }
+      },
+      error = function(e) conditionMessage(e)
+    )
+    if (!is.null(problem)) {
+      .stop_input(sprintf(
+        paste0("`param_map$%s` (\"%s\") does not lead to a value in the ",
+               "template: %s. Give the full path from the root, such as ",
+               "\".Simulations.Simulation.Field.Soil.SoilWater.CN2Bare\"."),
+        par_name, path, problem
+      ))
+    }
+  }
+  invisible(TRUE)
 }
 
 # Default simulation runner.

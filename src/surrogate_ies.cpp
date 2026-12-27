@@ -1,14 +1,8 @@
 // PESTO: Surrogate-Accelerated Iterative Ensemble Smoother
 //
-// Novel methodology: Gaussian Process surrogate integrated with IES
-// for adaptive model/surrogate switching. Reduces expensive model
-// evaluations by 3-10x while maintaining convergence guarantees.
-//
-// Key innovations:
-//   1. Online GP surrogate trained from ensemble evaluations
-//   2. Adaptive switching based on surrogate prediction uncertainty
-//   3. Multi-fidelity blending with control-variate bias correction
-//   4. Convergence-aware adaptive ensemble sizing
+// Gaussian process and random Fourier feature surrogates, an ensemble update
+// from blended surrogate and model output, and ensemble sizing. No function
+// here runs a model.
 //
 // References:
 //   - Rasmussen & Williams (2006). Gaussian Processes for Machine Learning.
@@ -22,7 +16,7 @@
 #include <cmath>
 #include <algorithm>
 #include <numeric>
-#include <random>
+#include "input_checks.h"
 
 // Forward declaration from ensemble_solve.cpp
 Eigen::MatrixXd ensemble_solution(
@@ -81,11 +75,14 @@ static VectorXd compute_cross_kernel(const MatrixXd& X, const VectorXd& x_new,
 //' Train a Gaussian Process Surrogate
 //'
 //' Trains a GP surrogate model from parameter-observation pairs.
-//' Uses squared exponential (RBF) kernel with automatic relevance
-//' determination (ARD) via median heuristic for length scale.
+//' Uses a squared exponential (RBF) kernel with one length scale for all
+//' parameters. Scale the parameters to a common range first, or use
+//' [train_gp_surrogate_tuned()], which estimates one length scale each.
 //'
-//' The GP learns the mapping: parameters -> observations, enabling
-//' cheap prediction of model outputs for new parameter sets.
+//' The GP has mean zero and one signal variance for all outputs, the average of
+//' theirs. Centre and scale each output first: otherwise predictions away from
+//' the training points fall to zero, and the reported uncertainty is wrong for
+//' outputs on different scales.
 //'
 //' @param X_train Matrix (n x npar). Training parameter sets.
 //' @param Y_train Matrix (n x nobs). Corresponding model outputs.
@@ -93,7 +90,7 @@ static VectorXd compute_cross_kernel(const MatrixXd& X, const VectorXd& x_new,
 //'   uses the median heuristic (median pairwise distance).
 //' @param signal_var Numeric. Signal variance. If 0, uses variance of Y.
 //' @param noise_var Numeric. Observation noise variance.
-//' @return A list of class `step_gp` containing trained GP components:
+//' @return A list containing the trained GP components:
 //'   K_inv (inverse kernel matrix), alpha (weight vectors), hyperparameters.
 //' @examples
 //' set.seed(1L)
@@ -112,6 +109,12 @@ Rcpp::List train_gp_surrogate(
     double signal_var = 0.0,
     double noise_var = 1e-4)
 {
+    pesto::check_finite(length_scale, "length_scale");
+    pesto::check_finite(signal_var, "signal_var");
+    pesto::check_finite(noise_var, "noise_var");
+    pesto::check_training(X_train, Y_train,
+                          length_scale <= 0.0 || signal_var <= 0.0);
+
     int n = X_train.rows();
     int npar = X_train.cols();
     int nobs = Y_train.cols();
@@ -220,6 +223,13 @@ Rcpp::List predict_gp_surrogate(const Rcpp::List& gp,
     MatrixXd L = Rcpp::as<MatrixXd>(gp["L"]);
     double length_scale = Rcpp::as<double>(gp["length_scale"]);
     double signal_var = Rcpp::as<double>(gp["signal_var"]);
+    const Eigen::Index n_train = X_train.rows();
+    if (alpha.rows() != n_train || L.rows() != n_train ||
+        L.cols() != n_train) {
+        Rcpp::stop("`gp` is not a complete result of train_gp_surrogate().");
+    }
+    pesto::check_dim(X_new, "X_new", X_new.rows(), X_train.cols());
+    pesto::check_finite(X_new, "X_new");
 
     int m = X_new.rows();
     int nobs = alpha.cols();
@@ -258,18 +268,9 @@ Rcpp::List predict_gp_surrogate(const Rcpp::List& gp,
 
 //' Surrogate-Accelerated Ensemble Update
 //'
-//' Performs an IES update step using a GP surrogate for cheap
-//' pre-screening, with adaptive switching to the full model
-//' based on prediction uncertainty.
-//'
-//' **Algorithm:**
-//' 1. Train GP surrogate from current ensemble evaluations
-//' 2. Generate candidate upgrades using surrogate predictions
-//' 3. Evaluate uncertainty of surrogate predictions
-//' 4. Run full model only for realisations where uncertainty exceeds threshold
-//' 5. Blend surrogate and model results using control-variate correction
-//'
-//' This typically reduces full model evaluations by 50-90%.
+//' The compiled update behind [pesto_surrogate_ies()]; see that page for the
+//' steps. Experimental. It saves no model runs: `obs_ensemble` must already hold
+//' the model output of every realisation.
 //'
 //' @param par_ensemble Matrix (nreal x npar). Current parameter ensemble.
 //' @param obs_ensemble Matrix (nreal x nobs). Current observation ensemble (from model).
@@ -277,17 +278,18 @@ Rcpp::List predict_gp_surrogate(const Rcpp::List& gp,
 //' @param weights Numeric vector (nobs). Observation weights.
 //' @param parcov_inv Numeric vector (npar). Inverse parameter covariance diagonal.
 //' @param cur_lam Numeric. Marquardt lambda.
-//' @param uncertainty_threshold Numeric. Threshold for surrogate/model switching.
-//'   Realisations with GP uncertainty above this are re-evaluated with full model.
-//'   Default 0.1 (10% of signal variance).
+//' @param uncertainty_threshold Numeric. Realisations whose GP uncertainty is
+//'   above this fraction of the signal standard deviation keep their model
+//'   output. Default 0.1.
 //' @param eigthresh Numeric. SVD eigenvalue threshold.
 //' @return A list with:
 //'   \describe{
-//'     \item{upgrade}{Matrix. Parameter upgrades.}
-//'     \item{n_model_runs}{Integer. Number of full model evaluations needed.}
-//'     \item{n_surrogate_runs}{Integer. Number of surrogate evaluations.}
-//'     \item{savings_pct}{Numeric. Percentage of model runs saved.}
-//'     \item{gp_diagnostics}{List. GP training diagnostics.}
+//'     \item{upgrade}{Matrix. Parameter upgrades, to be added to the ensemble.}
+//'     \item{n_model_runs}{Integer. Realisations whose model output was kept.}
+//'     \item{n_surrogate_runs}{Integer. Realisations whose output came from the
+//'       GP.}
+//'     \item{savings_pct}{Numeric. The same as a percentage. No run is saved.}
+//'     \item{gp_log_ml, gp_length_scale}{Numeric. GP training diagnostics.}
 //'   }
 //' @examples
 //' \donttest{
@@ -323,6 +325,18 @@ Rcpp::List surrogate_ensemble_update(
     double uncertainty_threshold = 0.1,
     double eigthresh = 1e-6)
 {
+    pesto::check_min_dim(par_ensemble, "par_ensemble", 2, 1);
+    pesto::check_min_dim(obs_ensemble, "obs_ensemble", 2, 1);
+    pesto::check_dim(obs_ensemble, "obs_ensemble", par_ensemble.rows(),
+                     obs_ensemble.cols());
+    pesto::check_length(obs_target, "obs_target", obs_ensemble.cols());
+    pesto::check_length(weights, "weights", obs_ensemble.cols());
+    pesto::check_length(parcov_inv, "parcov_inv", par_ensemble.cols());
+    pesto::check_finite(par_ensemble, "par_ensemble");
+    pesto::check_finite(obs_ensemble, "obs_ensemble");
+    pesto::check_finite(obs_target, "obs_target");
+    pesto::check_finite(uncertainty_threshold, "uncertainty_threshold");
+
     int nreal = par_ensemble.rows();
     int npar = par_ensemble.cols();
     int nobs = obs_ensemble.cols();
@@ -449,6 +463,16 @@ Rcpp::List adaptive_ensemble_size(
     int max_size = 500,
     double cv_target = 0.3)
 {
+    if (phi_values.size() < 2 || !phi_values.allFinite()) {
+        Rcpp::stop("`phi_values` must hold at least 2 finite numbers.");
+    }
+    if (current_size < 1) Rcpp::stop("`current_size` must be positive.");
+    if (min_size < 1) Rcpp::stop("`min_size` must be positive.");
+    if (max_size < min_size) {
+        Rcpp::stop("`max_size` must not be smaller than `min_size`.");
+    }
+    pesto::check_finite(cv_target, "cv_target");
+
     int n = phi_values.size();
     double mean_phi = phi_values.mean();
 
@@ -527,7 +551,8 @@ Rcpp::List adaptive_ensemble_size(
 //' The RBF kernel k(x,x') = sigma^2 exp(-||x-x'||^2 / 2l^2)
 //' is approximated by k(x,x') ~ z(x)^T z(x') where
 //' z(x) = sqrt(2/D) * cos(W*x + b), where W are random frequencies.
-//' with w_j ~ N(0, I/l^2) and b_j ~ Uniform(0, 2*pi).
+//' with w_j ~ N(0, I/l^2) and b_j ~ Uniform(0, 2*pi). They are drawn with R's
+//' random number generator, so call [set.seed()] first for a reproducible fit.
 //'
 //' @param X_train Matrix (n x npar). Training parameter sets.
 //' @param Y_train Matrix (n x nobs). Corresponding model outputs.
@@ -553,6 +578,11 @@ Rcpp::List train_rff_surrogate(
     double length_scale = 0.0,
     double noise_var = 1e-4)
 {
+    if (n_features < 1) Rcpp::stop("`n_features` must be positive.");
+    pesto::check_finite(length_scale, "length_scale");
+    pesto::check_finite(noise_var, "noise_var");
+    pesto::check_training(X_train, Y_train, length_scale <= 0.0);
+
     int n = X_train.rows();
     int npar = X_train.cols();
     int nobs = Y_train.cols();
@@ -573,17 +603,13 @@ Rcpp::List train_rff_surrogate(
     }
 
     // Sample random frequencies: w_j ~ N(0, I/l^2)
-    std::mt19937 rng(42);
-    std::normal_distribution<double> norm_dist(0.0, 1.0 / length_scale);
-    std::uniform_real_distribution<double> unif_dist(0.0, 2.0 * M_PI);
-
     Eigen::MatrixXd W(n_features, npar);  // random frequencies
     Eigen::VectorXd b(n_features);        // random phases
     for (int j = 0; j < n_features; ++j) {
         for (int d = 0; d < npar; ++d) {
-            W(j, d) = norm_dist(rng);
+            W(j, d) = R::rnorm(0.0, 1.0 / length_scale);
         }
-        b(j) = unif_dist(rng);
+        b(j) = R::runif(0.0, 2.0 * M_PI);
     }
 
     // Compute feature matrix Z: z_i = sqrt(2/D) * cos(W * x_i + b)
@@ -624,7 +650,9 @@ Rcpp::List train_rff_surrogate(
 //'
 //' @param rff A trained RFF model (from \code{train_rff_surrogate}).
 //' @param X_new Matrix (m x npar). New parameter sets.
-//' @return A list with mean predictions and approximate uncertainties.
+//' @return A list with `mean`, the predictions, and `uncertainty`, close to the
+//'   root mean squared training error at every point. It does not grow away from
+//'   the training data, so it cannot show extrapolation.
 //' @examples
 //' set.seed(1L)
 //' X_train <- matrix(rnorm(30 * 4), 30, 4)
@@ -643,6 +671,11 @@ Rcpp::List predict_rff_surrogate(const Rcpp::List& rff,
     Eigen::MatrixXd alpha = Rcpp::as<Eigen::MatrixXd>(rff["alpha"]);
     double scale = Rcpp::as<double>(rff["scale"]);
     double mse = Rcpp::as<double>(rff["train_mse"]);
+    if (b.size() != W.rows() || alpha.rows() != W.rows()) {
+        Rcpp::stop("`rff` is not a complete result of train_rff_surrogate().");
+    }
+    pesto::check_dim(X_new, "X_new", X_new.rows(), W.cols());
+    pesto::check_finite(X_new, "X_new");
 
     int m = X_new.rows();
     int n_features = W.rows();
@@ -657,8 +690,7 @@ Rcpp::List predict_rff_surrogate(const Rcpp::List& rff,
     // Predict
     Eigen::MatrixXd Y_pred = Z_new * alpha;
 
-    // Approximate uncertainty: leverage score as proxy
-    // Higher leverage = point is far from training data = higher uncertainty
+    // Nearly constant: the squared length of a feature vector varies little.
     Eigen::VectorXd uncertainty(m);
     for (int i = 0; i < m; ++i) {
         double leverage = Z_new.row(i).squaredNorm() / n_features;
