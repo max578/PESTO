@@ -153,8 +153,7 @@ test_that("write_pst() changes only what was changed", {
   expect_identical(back$control_data$nobs, 3L)
   expect_equal(back$observations, two$observations)
   # R can read a 17-digit number one unit off in the last place.
-  expect_equal(back$parameters$parval1, two$parameters$parval1,
-               tolerance = 1e-15)
+  expect_equal(back$parameters, two$parameters, tolerance = 1e-15)
   expect_equal(back$tied_parameters, pst$tied_parameters)
 
   three <- pst

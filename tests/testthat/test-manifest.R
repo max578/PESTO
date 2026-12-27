@@ -344,7 +344,7 @@ test_that("a change of any field is detected, in memory and on disk", {
     S7::prop(changed, field) <- value
     v <- verify_manifest(changed)
     expect_false(v$ok, label = field)
-    expect_match(v$message, "numbers differ")
+    expect_match(v$message, "data differ")
   }
 
   # An edit of the text file.
@@ -352,7 +352,7 @@ test_that("a change of any field is detected, in memory and on disk", {
   writeLines(sub("scheme: mda", "scheme: none", yaml), file)
   v <- verify_manifest(read_manifest(file))
   expect_false(v$ok)
-  expect_match(v$message, "numbers are unchanged")
+  expect_match(v$message, "data are unchanged")
 })
 
 test_that("a manifest records how the observations entered the update", {

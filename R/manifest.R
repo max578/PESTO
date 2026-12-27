@@ -39,10 +39,11 @@
 #' @param seed Integer scalar. RNG seed used (`NA_integer_` if
 #'   unrecorded).
 #' @param data_hash Character. `sha256:...` checksum over
-#'   the numbers in `(params, outputs, weights, obs_target, seed)`. Two
-#'   manifests of the same numbers have the same `data_hash`.
-#' @param manifest_hash Character. `sha256:...` checksum over the names and
-#'   labels of the data and every other field except `format`. `NA` when it was
+#'   the numbers in `(params, outputs, weights, obs_target, seed)` and the
+#'   column names of `params` and `outputs`. Two runs with the same data have the
+#'   same `data_hash`.
+#' @param manifest_hash Character. `sha256:...` checksum over all names and
+#'   row labels of the data and every other field except `format`. `NA` when it was
 #'   not recorded.
 #' @param obs_perturbation `NULL`, or a list that records how the observations
 #'   entered the update: `scheme` (`"mda"` or `"none"`), `alpha` (the ES-MDA
@@ -574,7 +575,7 @@ read_manifest <- function(file) {
 #'
 #' Recomputes the two SHA-256 hashes of a manifest and compares them with the
 #' stored ones. `data_hash` covers the numbers, and `manifest_hash` the names,
-#' labels and every other field. Use this after [read_manifest()] to confirm
+#' row labels and every other field. Use this after [read_manifest()] to confirm
 #' that the files have not changed. A manifest without a `manifest_hash`, such as
 #' one from PESTO 0.12 or earlier, is checked for its numbers only, and `message`
 #' says so.
@@ -591,7 +592,7 @@ read_manifest <- function(file) {
 #' @return A list with `ok` (`TRUE`, `FALSE`, or `NA` -- see Details),
 #'   `stored` (the recorded hash), `recomputed` (the hash computed now), and
 #'   `message` (`NULL` when everything was checked and agrees, otherwise an
-#'   explanation). The two hashes are the `data_hash` when the numbers differ,
+#'   explanation). The two hashes are the `data_hash` when the data differ,
 #'   and the `manifest_hash` otherwise.
 #' @examples
 #' m <- as_manifest(
@@ -633,7 +634,7 @@ S7::method(verify_manifest, pesto_ensemble_manifest) <-
     if (!identical(recomputed, manifest@data_hash)) {
       return(list(ok = FALSE, stored = manifest@data_hash,
                   recomputed = recomputed,
-                  message = "the numbers differ from those that were hashed"))
+                  message = "the data differ from those that were hashed"))
     }
     if (is.na(manifest@manifest_hash)) {
       return(list(
@@ -649,7 +650,7 @@ S7::method(verify_manifest, pesto_ensemble_manifest) <-
       stored     = manifest@manifest_hash,
       recomputed = all_fields,
       message    = if (same) NULL else {
-        paste0("the numbers are unchanged, but a name, a label or another ",
+        paste0("the data are unchanged, but a name, a row label or another ",
                "field of the manifest differs from what was hashed")
       }
     )

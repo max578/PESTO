@@ -36,11 +36,12 @@ ensemble (same shape conventions as \code{params}).}
 unrecorded).}
 
 \item{data_hash}{Character. \code{sha256:...} checksum over
-the numbers in \verb{(params, outputs, weights, obs_target, seed)}. Two
-manifests of the same numbers have the same \code{data_hash}.}
+the numbers in \verb{(params, outputs, weights, obs_target, seed)} and the
+column names of \code{params} and \code{outputs}. Two runs with the same data have the
+same \code{data_hash}.}
 
-\item{manifest_hash}{Character. \code{sha256:...} checksum over the names and
-labels of the data and every other field except \code{format}. \code{NA} when it was
+\item{manifest_hash}{Character. \code{sha256:...} checksum over all names and
+row labels of the data and every other field except \code{format}. \code{NA} when it was
 not recorded.}
 
 \item{obs_perturbation}{\code{NULL}, or a list that records how the observations
