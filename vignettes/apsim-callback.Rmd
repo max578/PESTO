@@ -859,9 +859,9 @@ manifest contract through `as_manifest()`, tagged `method = "ies_filter"`.
 
 Use `pesto_ies()` and the classic control-file path when the forward model
 lives behind a non-R executable that PEST++ can drive directly through its
-template and instruction files; when bit-for-bit compatibility with
-`pestpp-ies` behaviour is needed, for instance to cross-validate against an
-existing PEST++ workflow; or when a `pestpp-ies` feature not yet exposed by
+template and instruction files; when the results must match an existing
+`pestpp-ies` workflow, in which case set `ies_no_noise` in the control file,
+because `pesto_ies()` turns observation noise on when the file does not; or when a `pestpp-ies` feature not yet exposed by
 the R driver is required, such as the full lambda line search,
 regularisation modes or Tikhonov priors. Otherwise the callback driver is
 faster to iterate, easier to debug, and avoids per-realisation file

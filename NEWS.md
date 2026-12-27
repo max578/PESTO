@@ -1,4 +1,4 @@
-# PESTO (development version)
+# PESTO 0.13.0
 
 ## Changes that can break code
 
@@ -9,7 +9,7 @@
 * `pesto_ies_callback()` and `pesto_ies_filter()` leave a realisation out of the
   result when its model run fails before an update. The result can have fewer
   rows than the prior. `missed_update` lists the missing rows, so remove any code
-  that drops them yourself.
+  that drops them yourself, and take the number of rows from the result.
 * A manifest has two new fields, `manifest_hash` and `obs_perturbation`, and its
   schema version is 1.2.0. Older manifests can still be read.
 

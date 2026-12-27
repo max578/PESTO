@@ -197,17 +197,17 @@ knitr::kable(
 ```
 
 Not every realisation survives. The smoother is unbounded, so a member can
-be pushed to a parameter value the model cannot integrate; PESTO records
-those as failures rather than dropping them silently, and
-`on_failure = "na"` carries them forward so the rest of the ensemble is not
-thrown away. That is also the template's default, which in addition warns at
-each evaluation that had a failure; setting it explicitly, as above, keeps
-the behaviour and drops the warning. `on_failure = "stop"` stops at the
-first failure instead.
+be pushed to a parameter value the model cannot integrate. With
+`on_failure = "na"` the run goes on without that member: PESTO leaves it out of
+the result, warns, and lists its row of the prior in `missed_update`. That is
+also the template's default, which in addition warns at each evaluation that
+had a failure; setting it explicitly, as above, drops those extra warnings.
+`on_failure = "stop"` stops at the first failure instead.
 
 ```{r failures}
 fit$failure_rate
-range(tab_post[, "b0"])
+fit$missed_update
+nrow(tab_post)
 ```
 
 ### Did the misfit fall?
@@ -222,8 +222,8 @@ casts to directly.
 tab_phi_wide <- data.table::dcast(
   fit$phi, iteration ~ realisation, value.var = "phi"
 )
-# The realisations that failed carry no misfit; they are dropped here so the
-# trajectory plot shows only the members that completed every iteration.
+# A realisation that failed has no misfit from then on, so the plot shows only
+# the members that completed every iteration.
 vec_complete <- !vapply(tab_phi_wide, anyNA, logical(1L))
 plot_phi(tab_phi_wide[, which(vec_complete), with = FALSE],
          show_reals = TRUE,
@@ -253,6 +253,8 @@ axes.
 
 ```{r fan-figure, fig.height = 5, fig.cap = "Prior and posterior ensemble fans in observation space. Each faint line is one realisation's biomass trajectory; the points are the synthetic measurements the smoother conditioned on. The prior fan spans the whole plausible envelope; the posterior fan closes onto the measurements and keeps a spread consistent with the 45 g/m2 field noise."}
 tab_prior_obs <- pesto_evaluate(crop, prior)
+# The result can have fewer realisations than the prior.
+n_post <- nrow(fit$obs_ensemble)
 tab_fan <- data.table::rbindlist(list(
   data.table::data.table(
     day = rep(vec_days, each = s1_real),
@@ -261,9 +263,9 @@ tab_fan <- data.table::rbindlist(list(
     ensemble = "prior"
   ),
   data.table::data.table(
-    day = rep(vec_days, each = s1_real),
+    day = rep(vec_days, each = n_post),
     biomass = as.numeric(as.matrix(fit$obs_ensemble[, -1L])),
-    real = rep(seq_len(s1_real), times = length(vec_days)),
+    real = rep(seq_len(n_post), times = length(vec_days)),
     ensemble = "posterior"
   )
 ))
@@ -495,14 +497,13 @@ ensemble has narrowed to the band the data support without narrowing onto a
 single curve.
 
 The run is not perfectly clean, and the diagnostics say so.
-`r round(100 * fit$failure_rate, 1)` per cent of forward evaluations
-returned nothing: a small number of realisations were pushed to a starting
-biomass below zero, where the growth model has no trajectory to return, and
-the lowest posterior value of `b0` is
-`r round(min(tab_post[, "b0"]), 1)` g/m2. Those realisations appear as gaps
-in the posterior fan rather than as a silently shortened ensemble, which is
-the behaviour to want: a failure that is counted can be reasoned about, and
-`on_failure = "stop"` is available when it should abort the run instead.
+`r length(fit$missed_update)` of the `r s1_real` realisations were pushed to a
+starting biomass below zero, where the growth model has no trajectory to
+return. They missed an update, so they are not posterior draws, and the
+posterior has `r nrow(tab_post)` realisations. The warning and `missed_update`
+keep that visible. Count rows from the result, not from the prior, in any code
+that follows. `on_failure = "stop"` is available when a failure should abort
+the run instead.
 
 `adaptive_ensemble_size()` recommends `r sizing$recommended_size`
 realisations against the `r s1_real` used here, because the coefficient of

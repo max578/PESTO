@@ -123,6 +123,7 @@ consumer uses instead of reaching into a list:
 man@run_id
 man@schema_version
 man@data_hash
+man@manifest_hash
 man@failure_rate
 head(man@params, 3L)
 ```
@@ -130,7 +131,8 @@ head(man@params, 3L)
 ```{r slot-table, echo = FALSE}
 tab_slots <- data.frame(
   Slot = c("schema_version", "method", "noptmax", "seed", "failure_rate",
-           "params", "outputs", "obs_target", "weights", "data_hash"),
+           "params", "outputs", "obs_target", "weights", "data_hash",
+           "manifest_hash"),
   `What a consumer reads it for` = c(
     "which version of the contract this record obeys",
     "which algorithm produced the ensemble",
@@ -141,7 +143,8 @@ tab_slots <- data.frame(
     "the simulated outputs matching those parameters",
     "the observations the ensemble was conditioned on",
     "the observation weights, one over the observation SD",
-    "the integrity check over all of the above"
+    "the integrity check over the numbers",
+    "the integrity check over the names and every other field"
   ),
   Value = c(
     man@schema_version, man@method, as.character(man@noptmax),
@@ -150,7 +153,8 @@ tab_slots <- data.frame(
     sprintf("%d x %d", nrow(man@outputs), ncol(man@outputs) - 1L),
     sprintf("%d values", length(man@obs_target)),
     sprintf("%d values", length(man@weights)),
-    paste0(substr(man@data_hash, 1L, 22L), "...")
+    paste0(substr(man@data_hash, 1L, 22L), "..."),
+    paste0(substr(man@manifest_hash, 1L, 22L), "...")
   ),
   check.names = FALSE, stringsAsFactors = FALSE
 )
@@ -352,7 +356,7 @@ before touching anything, refuses on `integrity: not_verifiable`, on a
 `summary` that reports an abstention, or on a `failure_rate` above whatever
 it is willing to tolerate, branches on `schema_version` for forward
 compatibility, and then works with the typed slots. It threads
-`man@data_hash` and `man@run_id` into its own provenance so the lineage
+`man@data_hash`, `man@manifest_hash` and `man@run_id` into its own provenance so the lineage
 closes. The short function below is that whole obligation:
 
 ```{r consumer}
