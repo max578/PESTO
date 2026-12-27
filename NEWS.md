@@ -1,3 +1,38 @@
+# PESTO (development version)
+
+## Changes that can break code
+
+* `pesto_ies()` runs pestpp-ies with observation noise, so its ensemble can be
+  read as uncertainty. Use `extra_args = list(ies_no_noise = "true")`, or set the
+  option in the control file, for a run without noise. PEST++ now reads a copy
+  of the control file, so its output files are named `<name>_pesto.*`.
+* `pesto_ies_callback()` and `pesto_ies_filter()` leave a realisation out of the
+  result when its model run fails before an update. The result can have fewer
+  rows than the prior. `missed_update` lists the missing rows, so remove any code
+  that drops them yourself.
+* A manifest has two new fields, `manifest_hash` and `obs_perturbation`, and its
+  schema version is 1.2.0. Older manifests can still be read.
+
+## PEST++ files
+
+* `read_ensemble(format = "binary")`, `plot_identifiability(jco_file =)` and
+  `pesto_ies()` read the binary files that PEST++ writes. They failed on every
+  real file before.
+* `write_pst()` keeps everything in a control file from `read_pst()` that you did
+  not change, including sections that PESTO does not know. It used to drop
+  sections and reset control values.
+* PEST's checking program PESTCHEK accepts new control files.
+* `read_pst()` also returns the parameter groups, tied parameters, observation
+  groups and prior information.
+* `pesto_sweep()` accepts a PEST++ binary ensemble, and works when the control
+  file names other sweep files.
+* `pesto_sensitivity(method = "sobol")` returns the Sobol indices.
+
+## Manifests
+
+* `verify_manifest()` detects a change of any field, including names and labels.
+  It used to check only the numbers.
+
 # PESTO 0.12.1
 
 This release fixes faults that gave wrong results with no error or warning. Rerun an

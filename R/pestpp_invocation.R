@@ -222,8 +222,7 @@
   # PEST++ refuses to read a file that mixes it with `++` args. Both of this
   # function's injections would be wrong there, so refuse rather than write a
   # file the binary will reject for reasons the caller cannot see.
-  if (any(grepl("^[[:space:]]*\\*[[:space:]]*control data keyword",
-                lines, ignore.case = TRUE))) {
+  if (.has_keyword_section(lines)) {
     stop(
       "control file uses `* control data keyword`, which PEST++ does not ",
       "allow alongside the `++` options PESTO sets. Convert it to the ",
@@ -291,6 +290,25 @@
   }
   merge(long(si_file, "s_i"), long(sti_file, "st_i"),
         by = c("output", "parameter_name"), sort = FALSE)
+}
+
+
+# Does a control file use the keyword form of the control data?
+.has_keyword_section <- function(lines) {
+  !is.na(.pst_section_index(lines, "control data keyword"))
+}
+
+
+# Is the use of observation noise settled by the caller or the control file? A
+# file in keyword form counts as settled, because PESTO cannot add options to it.
+.sets_noise <- function(pst_file, options) {
+  if ("ies_no_noise" %in% tolower(names(options))) {
+    return(TRUE)
+  }
+  lines <- readLines(pst_file, warn = FALSE)
+  .has_keyword_section(lines) ||
+    any(grepl("^\\+\\+ies_no_noise[[:space:]]*\\(", .pst_split_plusplus(lines),
+              ignore.case = TRUE))
 }
 
 
@@ -492,8 +510,7 @@
         message = paste0(
           "pestpp-ies ran without observation noise, its default when the ",
           "control file sets no noise option. The ensemble is too narrow to ",
-          "be read as uncertainty. Set `extra_args = list(ies_no_noise = ",
-          "\"false\")` to use noise, or \"true\" to silence this warning."
+          "be read as uncertainty. Set `ies_no_noise` in the control file."
         ),
         call = NULL
       )

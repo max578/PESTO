@@ -60,7 +60,7 @@ test_that("files left by an earlier, longer run are not read", {
   res <- pesto_ies(s$pst, exe = s$exe, verbose = FALSE)
 
   expect_equal(res$par_ensemble$k1, 2)
-  expect_true(file.exists(file.path(s$wd, "m.4.par.csv")))
+  expect_true(file.exists(file.path(s$wd, "m_pesto.4.par.csv")))
 })
 
 test_that("a run that writes no ensemble returns none", {
@@ -111,6 +111,14 @@ test_that("a run pestpp-ies made without observation noise gives a warning", {
   expect_warning(pesto_ies(noted$pst, exe = noted$exe, verbose = FALSE),
                  class = "pesto_no_noise_warning")
   expect_no_warning(pesto_ies(quiet$pst, exe = quiet$exe, verbose = FALSE))
+})
+
+test_that("a control file in keyword form runs as it is", {
+  s <- .stub_run("cp \"$1\" seen.pst")
+  lines <- c("pcf version=2", "* control data keyword", "noptmax 2")
+  writeLines(lines, s$pst)
+  pesto_ies(s$pst, exe = s$exe, verbose = FALSE)
+  expect_identical(readLines(file.path(s$wd, "seen.pst")), lines)
 })
 
 .run_wrapper <- list(

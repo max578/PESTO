@@ -55,8 +55,7 @@ test_that("pesto_ies() returns the ensembles of a binary run", {
   run <- function(tag, binary) {
     pesto_ies(.real_problem(.real_dir(tag)), exe = .pestpp_exe("pestpp-ies"),
               num_reals = 6L, noptmax = 1L, verbose = FALSE,
-              extra_args = list(ies_no_noise = "false",
-                                ies_save_binary = binary))
+              extra_args = list(ies_save_binary = binary))
   }
   bin <- run("jcb", "true")
   csv <- run("csv", "false")
@@ -96,8 +95,7 @@ test_that("pesto_sweep() runs the ensemble it is given", {
   ies_file <- .real_problem(.real_dir("sweep_jcb"))
   ies <- pesto_ies(ies_file, exe = .pestpp_exe("pestpp-ies"), num_reals = 4L,
                    noptmax = 1L, verbose = FALSE,
-                   extra_args = list(ies_no_noise = "false",
-                                     ies_save_binary = "true"))
+                   extra_args = list(ies_save_binary = "true"))
   jcb <- file.path(dirname(ies_file), "m_pesto.1.par.jcb")
   check(sweep(pst_file, jcb), ies$par_ensemble$k1, ies$par_ensemble$k2)
 })

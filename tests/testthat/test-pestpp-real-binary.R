@@ -92,7 +92,7 @@ test_that("pesto_ies() runs, and num_reals sizes the ensemble", {
   res <- pesto_ies(
     .real_problem(.real_dir("ies")),
     exe = .pestpp_exe("pestpp-ies"), num_reals = 8L, noptmax = 2L,
-    extra_args = list(ies_no_noise = "false"), verbose = FALSE
+    verbose = FALSE
   )
 
   expect_equal(res$exit_code, 0L)
@@ -101,14 +101,23 @@ test_that("pesto_ies() runs, and num_reals sizes the ensemble", {
   expect_true(mean(res$par_ensemble$k1) > 3.5)   # moved from 1 toward 5
 })
 
-test_that("pesto_ies() warns only when pestpp-ies drops the noise itself", {
-  run <- function(tag, args) {
-    pesto_ies(.real_problem(.real_dir(tag)), exe = .pestpp_exe("pestpp-ies"),
-              num_reals = 6L, noptmax = 1L, extra_args = args, verbose = FALSE)
+test_that("pesto_ies() uses observation noise unless told not to", {
+  # pestpp-ies saves the observations each realisation was fitted to.
+  spread <- function(tag, args = list(), option = NULL) {
+    pst_file <- .real_problem(.real_dir(tag))
+    cat(option, file = pst_file, append = TRUE)
+    expect_no_warning(
+      pesto_ies(pst_file, exe = .pestpp_exe("pestpp-ies"), num_reals = 6L,
+                noptmax = 1L, extra_args = args, verbose = FALSE)
+    )
+    fitted <- data.table::fread(
+      file.path(dirname(pst_file), "m_pesto.obs+noise.csv")
+    )
+    stats::sd(fitted$h1)
   }
-  expect_warning(run("silent", list()), class = "pesto_no_noise_warning")
-  expect_no_warning(run("noise", list(ies_no_noise = "false")))
-  expect_no_warning(run("chosen", list(ies_no_noise = "true")))
+  expect_gt(spread("default"), 0.1)
+  expect_equal(spread("argument", list(ies_no_noise = "true")), 0)
+  expect_equal(spread("file", option = "++IES_NO_NOISE(true)\n"), 0)
 })
 
 test_that("pesto_ies() stops when the model cannot run", {
@@ -126,8 +135,7 @@ test_that("pesto_ies() returns iteration 10 of a ten-iteration run", {
   pst_file <- .real_problem(.real_dir("ten"))
   res <- pesto_ies(
     pst_file, exe = .pestpp_exe("pestpp-ies"), num_reals = 4L, noptmax = 10L,
-    lambda_scale_fac = 1, extra_args = list(ies_no_noise = "false"),
-    verbose = FALSE
+    lambda_scale_fac = 1, verbose = FALSE
   )
   last <- file.path(dirname(pst_file), "m_pesto.10.par.csv")
   expect_true(file.exists(last))
