@@ -1,6 +1,6 @@
 # Write a PEST Control File (.pst)
 
-Writes a `pesto_pst` object to a control file that PEST++ can run.
+Writes a `pesto_pst` object to a control file for PEST or PEST++.
 
 ## Usage
 
@@ -12,8 +12,10 @@ write_pst(pst, file)
 
 - pst:
 
-  A `pesto_pst` object (as returned by
-  [`read_pst()`](https://max578.github.io/PESTO/reference/read_pst.md)).
+  A `pesto_pst` object, from
+  [`read_pst()`](https://max578.github.io/PESTO/reference/read_pst.md)
+  or
+  [`create_pest_scenario()`](https://max578.github.io/PESTO/reference/create_pest_scenario.md).
 
 - file:
 
@@ -25,15 +27,20 @@ Invisible `NULL`. File is written as a side effect.
 
 ## Details
 
-The file does not keep everything that
-[`read_pst()`](https://max578.github.io/PESTO/reference/read_pst.md)
-read from another one: parameter and observation groups, prior
-information, singular value decomposition settings and most control
-variables are lost. To change options in an existing control file, use
-the `extra_args` of
-[`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
-and the other run functions, which leave the rest of the file alone.
-PEST's checking program PESTCHEK does not accept the file.
+For an object from
+[`read_pst()`](https://max578.github.io/PESTO/reference/read_pst.md),
+the file is the one that was read, with only your changes in it.
+Sections PESTO does not know, comments and layout stay as they were, and
+an unchanged object gives an identical file. The tables (`parameters`,
+`observations` and the group tables), `model_command`, `io_files`,
+`prior_information`, `pestpp_options` and `control_data` can be changed.
+The counts in the control data follow the tables, except `ntplfle` and
+`ninsfle`, which say how many rows of `io_files` are of each kind.
+
+For an object from
+[`create_pest_scenario()`](https://max578.github.io/PESTO/reference/create_pest_scenario.md),
+control variables and derivative settings that the object does not hold
+get common PEST values.
 
 ## See also
 

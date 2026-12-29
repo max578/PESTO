@@ -516,10 +516,9 @@ with an error that names it.
 
 Per-realisation APSIM crashes, whether a corrupt configuration, a solver
 divergence or a missing report variable, are caught by the adapter and
-emerge as `NA` rows. The driver’s default `on_failure = "na"` carries
-those realisations forward unchanged, lists them in `missed_update` and
-warns, because they are not posterior draws; `on_failure = "stop"`
-aborts as soon as one row is missing.
+emerge as `NA` rows. The driver’s default `on_failure = "na"` leaves
+those realisations out of the ensemble, lists them in `missed_update`
+and warns. `on_failure = "stop"` aborts as soon as one row is missing.
 
 The closure writes each realisation to its own uniquely named working
 file, so it is safe to evaluate in parallel: wrap it in a
@@ -652,9 +651,8 @@ prior_crop <- cbind(
 )
 fit_crop <- pesto_ies_callback(crop, prior_crop, y_crop, obs_sd = 20,
                               noptmax = 8L, seed = 42L, verbose = FALSE)
-#> Warning: 1 of 120 realisations missed at least one update because their model
-#> run failed. They stay in the returned ensemble but are not posterior draws, and
-#> they distort its spread. Leave out the rows listed in `$missed_update`.
+#> Warning: 1 of 120 realisations are not in the result, because their model run
+#> failed before an update. The rows of the prior are in `$missed_update`.
 post_crop <- colMeans(
   as.matrix(fit_crop$par_ensemble[, -1L])
 )[names(theta_crop)]
@@ -663,15 +661,15 @@ post_crop <- colMeans(
 | Parameter | Unit    |   Truth | Posterior mean |
 |:----------|:--------|--------:|---------------:|
 | r         | per day |    0.06 |          0.062 |
-| b_max     | g/m2    | 1400.00 |       1374.369 |
-| b0        | g/m2    |   20.00 |         19.906 |
+| b_max     | g/m2    | 1400.00 |       1375.388 |
+| b0        | g/m2    |   20.00 |         19.791 |
 
 Recovery of the logistic growth parameters from a noisy biomass series.
 {.table}
 
 The warning counts realisations that the smoother pushed out of the
-model’s range. `fit_crop$missed_update` lists them, so they can be left
-out.
+model’s range. They are not in the result, and `fit_crop$missed_update`
+lists them.
 
 [`seir_forward_model()`](https://max578.github.io/PESTO/reference/seir_forward_model.md)
 is the closed-population susceptible-exposed-infectious-recovered
@@ -707,7 +705,7 @@ r0_truth <- theta_seir[["beta"]] / theta_seir[["gamma"]]
 r0_post <- post_seir[["beta"]] / post_seir[["gamma"]]
 round(c(R0_truth = r0_truth, R0_posterior = r0_post), 2)
 #>     R0_truth R0_posterior 
-#>         6.00         6.02
+#>         6.00         6.46
 ```
 
 A crop responds to its weather, so a crop equation usually needs inputs
@@ -932,13 +930,14 @@ Use
 [`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
 and the classic control-file path when the forward model lives behind a
 non-R executable that PEST++ can drive directly through its template and
-instruction files; when bit-for-bit compatibility with `pestpp-ies`
-behaviour is needed, for instance to cross-validate against an existing
-PEST++ workflow; or when a `pestpp-ies` feature not yet exposed by the R
-driver is required, such as the full lambda line search, regularisation
-modes or Tikhonov priors. Otherwise the callback driver is faster to
-iterate, easier to debug, and avoids per-realisation file exchange
-entirely.
+instruction files; when the results must match an existing `pestpp-ies`
+workflow, in which case set `ies_no_noise` in the control file, because
+[`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
+turns observation noise on when the file does not; or when a
+`pestpp-ies` feature not yet exposed by the R driver is required, such
+as the full lambda line search, regularisation modes or Tikhonov priors.
+Otherwise the callback driver is faster to iterate, easier to debug, and
+avoids per-realisation file exchange entirely.
 
 ## Read
 
@@ -989,8 +988,8 @@ problem: the mean absolute gap between the cheap and expensive levels
 falls from 0.3 to 3e-17, which is machine precision, because the cheap
 level’s bias is a constant offset and an affine correction removes a
 constant offset exactly. The logistic growth template recovers a ceiling
-of 1374 g/m2 against a truth of 1400 and a growth rate of 0.062 against
-0.06. The epidemic template recovers a reproduction number of 6.02
+of 1375 g/m2 against a truth of 1400 and a growth rate of 0.062 against
+0.06. The epidemic template recovers a reproduction number of 6.46
 against a truth of 6. The filter tightens the posterior window by
 window, from a mean parameter standard deviation of 0.412 after the
 first window to 0.034 after the third, which is the trajectory an
@@ -1088,7 +1087,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.1
+#> [1] PESTO_0.13.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] bit_4.6.0           gtable_0.3.6        jsonlite_2.1.0     

@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -89,18 +89,19 @@ handed-over ensemble is altered.</p>
 <p>A finished run wraps into a <code>pesto_ensemble_manifest</code>, an
 S7 class carrying the parameter ensemble, the simulated outputs, the
 assimilation context (weights and target observations), the seed, the
-method, the lambda schedule, the failure rate, provenance strings, and a
-SHA-256 hash over the data. It is a versioned <em>data contract</em>,
-not a convenience wrapper: PESTO defines the format, and other code
-reads it through the four verbs below rather than through PESTO’s list
+method, the lambda schedule, the failure rate, provenance strings, and
+two SHA-256 hashes, one of the numbers and one of the names and all
+other fields. It is a versioned <em>data contract</em>, not a
+convenience wrapper: PESTO defines the format, and other code reads it
+through the four verbs below rather than through PESTO’s list
 internals.</p>
 <p><a href="../html/as_manifest.html"><code>as_manifest()</code></a>
 builds one from a run. <a href="../html/write_manifest.html"><code>write_manifest()</code></a>
 serialises it as a YAML entry plus sidecar files, in one of three
 formats whose integrity contract differs. <a href="../html/read_manifest.html"><code>read_manifest()</code></a> reads
 it back. <a href="../html/verify_manifest.html"><code>verify_manifest()</code></a>
-recomputes the hash from what is on disk and reports whether it matches
-the hash the YAML records. A consumer’s obligation is to call
+recomputes the hashes from what is on disk and reports whether they
+match those the YAML records. A consumer’s obligation is to call
 <code><a href="../reference/verify_manifest.html">verify_manifest()</a></code> before trusting anything else, and the
 full producer and consumer obligations are written out as a standalone
 format specification in <code>inst/manifest_contract.md</code>.</p>
@@ -151,9 +152,8 @@ here so the handover has something real to carry.</p>
 <span>  seed           <span class="op">=</span> <span class="fl">20260902L</span>,</span>
 <span>  verbose        <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: 2 of 120 realisations missed at least one update because their model</span></span>
-<span><span class="co">#&gt; run failed. They stay in the returned ensemble but are not posterior draws, and</span></span>
-<span><span class="co">#&gt; they distort its spread. Leave out the rows listed in `$missed_update`.</span></span></code></pre></div>
+<span><span class="co">#&gt; Warning: 2 of 120 realisations are not in the result, because their model run</span></span>
+<span><span class="co">#&gt; failed before an update. The rows of the prior are in `$missed_update`.</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="wrapping-it">Wrapping it<a class="anchor" aria-label="anchor" href="#wrapping-it"></a>
@@ -161,30 +161,32 @@ here so the handover has something real to carry.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">man</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_manifest.html">as_manifest</a></span><span class="op">(</span><span class="va">fit</span>, seed <span class="op">=</span> <span class="fl">20260902L</span>, apsim_version <span class="op">=</span> <span class="cn">NA_character_</span><span class="op">)</span></span>
 <span><span class="va">man</span></span>
-<span><span class="co">#&gt; &lt;pesto_ensemble_manifest&gt; schema 1.1.0</span></span>
-<span><span class="co">#&gt;   run_id        : ies_callback_20261227_075211_edd861cc</span></span>
+<span><span class="co">#&gt; &lt;pesto_ensemble_manifest&gt; schema 1.2.0</span></span>
+<span><span class="co">#&gt;   run_id        : ies_callback_20261229_041343_4308ed0f</span></span>
 <span><span class="co">#&gt;   method        : ies_callback  (noptmax=8)</span></span>
-<span><span class="co">#&gt;   ensemble      : 120 realisations x 3 parameters | 12 observations</span></span>
-<span><span class="co">#&gt;   failure rate  : 1.20%</span></span>
-<span><span class="co">#&gt;   pesto version : 0.12.1  apsim: NA</span></span>
-<span><span class="co">#&gt;   timestamp     : 2026-12-27T07:52:11+0000</span></span>
-<span><span class="co">#&gt;   data hash     : sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80</span></span></code></pre></div>
+<span><span class="co">#&gt;   ensemble      : 118 realisations x 3 parameters | 12 observations</span></span>
+<span><span class="co">#&gt;   failure rate  : 0.19%</span></span>
+<span><span class="co">#&gt;   pesto version : 0.13.0  apsim: NA</span></span>
+<span><span class="co">#&gt;   timestamp     : 2026-12-29T04:13:43+0000</span></span>
+<span><span class="co">#&gt;   data hash     : sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99</span></span></code></pre></div>
 <p>Every slot is reachable through the standard S7 accessor, which is
 what a consumer uses instead of reaching into a list:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">man</span><span class="op">@</span><span class="va">run_id</span></span>
-<span><span class="co">#&gt; [1] "ies_callback_20261227_075211_edd861cc"</span></span>
+<span><span class="co">#&gt; [1] "ies_callback_20261229_041343_4308ed0f"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">schema_version</span></span>
-<span><span class="co">#&gt; [1] "1.1.0"</span></span>
+<span><span class="co">#&gt; [1] "1.2.0"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">data_hash</span></span>
-<span><span class="co">#&gt; [1] "sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80"</span></span>
+<span><span class="co">#&gt; [1] "sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99"</span></span>
+<span><span class="va">man</span><span class="op">@</span><span class="va">manifest_hash</span></span>
+<span><span class="co">#&gt; [1] "sha256:2a6d0109fb9d31c80c3dfee8498ab298ff7244bf43ce0908796c095018512a91"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">failure_rate</span></span>
-<span><span class="co">#&gt; [1] 0.01203704</span></span>
+<span><span class="co">#&gt; [1] 0.001870907</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">man</span><span class="op">@</span><span class="va">params</span>, <span class="fl">3L</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   real_name          r    b_max       b0</span></span>
-<span><span class="co">#&gt; 1    real_1 0.07241749 1406.145 13.27327</span></span>
-<span><span class="co">#&gt; 2    real_2 0.06876668 1392.795 19.16421</span></span>
-<span><span class="co">#&gt; 3    real_3 0.06859347 1424.358 17.24296</span></span></code></pre></div>
+<span><span class="co">#&gt; 1    real_1 0.06645340 1408.298 19.50022</span></span>
+<span><span class="co">#&gt; 2    real_2 0.07643887 1388.657 11.48474</span></span>
+<span><span class="co">#&gt; 3    real_3 0.06561989 1433.151 23.71845</span></span></code></pre></div>
 <table class="table">
 <caption>The manifest slots a downstream consumer reads, and what this
 run put in them.</caption>
@@ -202,7 +204,7 @@ run put in them.</caption>
 <tr class="odd">
 <td align="left">schema_version</td>
 <td align="left">which version of the contract this record obeys</td>
-<td align="left">1.1.0</td>
+<td align="left">1.2.0</td>
 </tr>
 <tr class="even">
 <td align="left">method</td>
@@ -223,17 +225,17 @@ run put in them.</caption>
 <td align="left">failure_rate</td>
 <td align="left">the fraction of forward evaluations that returned
 nothing</td>
-<td align="left">0.0120</td>
+<td align="left">0.0019</td>
 </tr>
 <tr class="even">
 <td align="left">params</td>
 <td align="left">the posterior parameter ensemble</td>
-<td align="left">120 x 3</td>
+<td align="left">118 x 3</td>
 </tr>
 <tr class="odd">
 <td align="left">outputs</td>
 <td align="left">the simulated outputs matching those parameters</td>
-<td align="left">120 x 12</td>
+<td align="left">118 x 12</td>
 </tr>
 <tr class="even">
 <td align="left">obs_target</td>
@@ -248,8 +250,14 @@ SD</td>
 </tr>
 <tr class="even">
 <td align="left">data_hash</td>
-<td align="left">the integrity check over all of the above</td>
-<td align="left">sha256:d0d749c5eb6f271…</td>
+<td align="left">the integrity check over the numbers</td>
+<td align="left">sha256:3ad33533c759af8…</td>
+</tr>
+<tr class="odd">
+<td align="left">manifest_hash</td>
+<td align="left">the integrity check over the names and every other
+field</td>
+<td align="left">sha256:2a6d0109fb9d31c…</td>
 </tr>
 </tbody>
 </table>
@@ -281,9 +289,10 @@ else:</p>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_run</span>, <span class="st">"wagga_2026_run01.yaml"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fl">14L</span><span class="op">)</span><span class="op">]</span>,</span>
 <span>  collapse <span class="op">=</span> <span class="st">"\n"</span></span>
 <span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; schema_version: 1.1.0</span></span>
-<span><span class="co">#&gt; run_id: ies_callback_20261227_075211_edd861cc</span></span>
-<span><span class="co">#&gt; data_hash: sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80</span></span>
+<span><span class="co">#&gt; schema_version: 1.2.0</span></span>
+<span><span class="co">#&gt; run_id: ies_callback_20261229_041343_4308ed0f</span></span>
+<span><span class="co">#&gt; data_hash: sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99</span></span>
+<span><span class="co">#&gt; manifest_hash: sha256:2a6d0109fb9d31c80c3dfee8498ab298ff7244bf43ce0908796c095018512a91</span></span>
 <span><span class="co">#&gt; format: rds</span></span>
 <span><span class="co">#&gt; integrity: verifiable</span></span>
 <span><span class="co">#&gt; obs_schema: ~</span></span>
@@ -293,8 +302,7 @@ else:</p>
 <span><span class="co">#&gt;   assim: wagga_2026_run01_assim.rds</span></span>
 <span><span class="co">#&gt; seed: 20260902</span></span>
 <span><span class="co">#&gt; fidelity: ~</span></span>
-<span><span class="co">#&gt; apsim_version: ~</span></span>
-<span><span class="co">#&gt; pesto_version: 0.12.1</span></span></code></pre></div>
+<span><span class="co">#&gt; apsim_version: ~</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="three-formats-three-integrity-contracts">Three formats, three integrity contracts<a class="anchor" aria-label="anchor" href="#three-formats-three-integrity-contracts"></a>
@@ -437,9 +445,9 @@ hash side by side, so a consumer can fail fast and say exactly what
 diverged rather than reporting a vague mismatch:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/substr.html" class="external-link">substr</a></span><span class="op">(</span><span class="va">res_verify</span><span class="op">$</span><span class="va">stored</span>, <span class="fl">1L</span>, <span class="fl">22L</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "sha256:d0d749c5eb6f271"</span></span>
+<span><span class="co">#&gt; [1] "sha256:3ad33533c759af8"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/substr.html" class="external-link">substr</a></span><span class="op">(</span><span class="va">res_verify</span><span class="op">$</span><span class="va">recomputed</span>, <span class="fl">1L</span>, <span class="fl">22L</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "sha256:943eeb27a9db185"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "sha256:a06b7e4ef7d773a"</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="a-run-that-declined-to-happen">A run that declined to happen<a class="anchor" aria-label="anchor" href="#a-run-that-declined-to-happen"></a>
@@ -496,9 +504,9 @@ would have seen a posterior, rather than a missing file.</p>
 reports an abstention, or on a <code>failure_rate</code> above whatever
 it is willing to tolerate, branches on <code>schema_version</code> for
 forward compatibility, and then works with the typed slots. It threads
-<code>man@data_hash</code> and <code>man@run_id</code> into its own
-provenance so the lineage closes. The short function below is that whole
-obligation:</p>
+<code>man@data_hash</code>, <code>man@manifest_hash</code> and
+<code>man@run_id</code> into its own provenance so the lineage closes.
+The short function below is that whole obligation:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">consume</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">path</span>, <span class="va">max_failure</span> <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/read_manifest.html">read_manifest</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span>
@@ -519,7 +527,7 @@ obligation:</p>
 <span><span class="op">}</span></span>
 <span></span>
 <span><span class="fu">consume</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_both</span>, <span class="st">"wagga_2026_run01.yaml"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "accepted: 120 realisations, run ies_callback_20261227_075211_edd861cc"</span></span>
+<span><span class="co">#&gt; [1] "accepted: 118 realisations, run ies_callback_20261229_041343_4308ed0f"</span></span>
 <span><span class="fu">consume</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_export</span>, <span class="st">"snapshot.yaml"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "declined: integrity not verifiable"</span></span>
 <span><span class="fu">consume</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_declined</span>, <span class="st">"declined.yaml"</span><span class="op">)</span><span class="op">)</span></span>
@@ -535,8 +543,8 @@ obligation:</p>
 produced 4 files: one YAML entry and three sidecars. Reading them back
 and recomputing the hash returned TRUE, so the ensemble a colleague
 opens is bit-for-bit the ensemble that came out of the smoother. The
-record carries 120 realisations of 3 parameters against 12 target
-observations, and a failure rate of 0.012, which is the fraction of
+record carries 118 realisations of 3 parameters against 12 target
+observations, and a failure rate of 0.002, which is the fraction of
 forward evaluations that returned nothing during the run and is exactly
 the kind of thing a consumer should be allowed to refuse on.</p>
 <p>The tamper case is the one that matters. Moving one value by 0.001
@@ -572,18 +580,15 @@ hash-verified posterior from a badly specified likelihood is a
 hash-verified wrong answer, and the calibration questions belong to
 <em>Wiring your own simulator into PESTO</em> and <em>My posterior looks
 too confident: is the ensemble collapsing?</em>. The integrity check
-covers the payload the hash is computed over, which is the parameter
-ensemble, the outputs, the weights, the targets and the seed; it does
-not cover the optional <code>obs_schema</code> descriptor, whose
-correspondence between column names and physical quantities is
-established by a second, independent record that agrees on units rather
-than by a self-hash. Nor does the hash make a run reproducible on its
-own: it records the seed, the method, the iteration count and the lambda
-schedule, but re-running a calibration also needs the forward model, and
-for a simulator-backed run that means the same simulator version on the
-far end. The tamper demonstration alters one cell deliberately, so it
-shows detection, not the frequency of accidental corruption in practice,
-which this vignette makes no claim about.</p>
+covers every field, but it cannot tell whether a unit or quantity in the
+optional <code>obs_schema</code> was right when it was written. The
+manifest does not make a run reproducible on its own: it records the
+seed, the method, the iteration count and the lambda schedule, but
+re-running a calibration also needs the forward model, and for a
+simulator-backed run that means the same simulator version on the far
+end. The tamper demonstration alters one cell deliberately, so it shows
+detection, not the frequency of accidental corruption in practice, which
+this vignette makes no claim about.</p>
 </div>
 <div class="section level2">
 <h2 id="what-to-read-next">What to read next<a class="anchor" aria-label="anchor" href="#what-to-read-next"></a>
@@ -631,7 +636,7 @@ vignette. Package versions follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.12.1</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.13.0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
 <span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         </span></span>

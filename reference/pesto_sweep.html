@@ -9,7 +9,7 @@ a parameter ensemble."><meta property="og:image" content="https://max578.github.
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -63,8 +63,9 @@ a parameter ensemble.</p>
 
 
 <dt id="arg-par-ensemble">par_ensemble<a class="anchor" aria-label="anchor" href="#arg-par-ensemble"></a></dt>
-<dd><p>data.frame, or path to a CSV file. Parameter ensemble.
-It is written or copied to <code>sweep_in.csv</code> in <code>working_dir</code>.</p></dd>
+<dd><p>data.frame, or path to a CSV or PEST++ binary file.
+Parameter ensemble. It is written to <code>sweep_in.csv</code> in <code>working_dir</code>, and
+the results to <code>sweep_out.csv</code>, whatever names the control file gives.</p></dd>
 
 
 <dt id="arg-exe">exe<a class="anchor" aria-label="anchor" href="#arg-exe"></a></dt>

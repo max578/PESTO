@@ -11,7 +11,7 @@ Each iteration:"><meta property="og:image" content="https://max578.github.io/PES
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -159,8 +159,8 @@ inflation can make the posterior several times too wide.</p></dd>
 
 
 <dt id="arg-on-failure">on_failure<a class="anchor" aria-label="anchor" href="#arg-on-failure"></a></dt>
-<dd><p>Character. <code>"na"</code> (default) carries failed realisations
-forward unchanged, lists them in <code>missed_update</code> and warns; <code>"stop"</code>
+<dd><p>Character. <code>"na"</code> (default) leaves failed realisations
+out of the ensemble, lists them in <code>missed_update</code> and warns; <code>"stop"</code>
 aborts on any failure. A run fails when any of its outputs is missing or
 infinite.</p></dd>
 
@@ -223,10 +223,13 @@ before that iteration's update. The phi of the returned ensemble is
 not in it.</p></dd>
 
 <dt>par_ensemble</dt>
-<dd><p>Final parameter ensemble (data.table).</p></dd>
+<dd><p>Final parameter ensemble (data.table), without the
+realisations in <code>missed_update</code>. <code>real_name</code> keeps their numbers in
+<code>prior_ensemble</code>.</p></dd>
 
 <dt>obs_ensemble</dt>
-<dd><p>Final simulated-observation ensemble (data.table).</p></dd>
+<dd><p>Model output of <code>par_ensemble</code> (data.table). A run
+that fails at this last step is a row of <code>NA</code>.</p></dd>
 
 <dt>obs_perturbation</dt>
 <dd><p>Assimilation-scheme provenance:
@@ -257,14 +260,13 @@ returned a missing or infinite value.</p></dd>
 
 <dt>n_failures</dt>
 <dd><p>Total number of realisation-level evaluations that
-failed and were dropped from the update (or, in the final refresh,
-returned as they are in <code>obs_ensemble</code>).</p></dd>
+failed, including the last run of the returned ensemble.</p></dd>
 
 <dt>missed_update</dt>
-<dd><p>Integer indices of the realisations that missed at
-least one update because their model run failed. They stay in
-<code>par_ensemble</code> but are not posterior draws. When there are any, the
-call gives a warning of class <code>pesto_missed_update_warning</code>.</p></dd>
+<dd><p>Rows of <code>prior_ensemble</code> whose model run failed
+before an update. They cannot become posterior draws, so they leave
+the ensemble at that point. When there are any, the call gives a
+warning of class <code>pesto_missed_update_warning</code>.</p></dd>
 
 <dt>converged</dt>
 <dd><p>Logical: <code>TRUE</code> if the run stopped early on the

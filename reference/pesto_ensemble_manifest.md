@@ -12,8 +12,8 @@ reproducible and independently verifiable (via
 - schema_version:
 
   Character. Semantic version of the manifest schema itself (default
-  `"1.1.0"`; `1.1.0` adds the optional `obs_schema` grounding descriptor
-  over `1.0.0`).
+  `"1.2.0"`). `1.1.0` added `obs_schema`, and `1.2.0` added
+  `obs_perturbation` and `manifest_hash`.
 
 - run_id:
 
@@ -32,9 +32,8 @@ reproducible and independently verifiable (via
   `evidence_path`); `params` columns: `name`, `apsim_node`, `unit` (+
   same optional provenance). Build one with
   [`pesto_obs_schema()`](https://max578.github.io/PESTO/reference/pesto_obs_schema.md).
-  The descriptor is provenance metadata – it is **not** folded into
-  `data_hash` (correspondence is grounded by a second manifest that
-  agrees on units, not by self-hash). Default `NULL` (absent).
+  `manifest_hash` covers it and `data_hash` does not. Default `NULL`
+  (absent).
 
 - params:
 
@@ -60,8 +59,23 @@ reproducible and independently verifiable (via
 
 - data_hash:
 
-  Character. `sha256:...` checksum over
-  `(params, outputs, weights, obs_target, seed)`.
+  Character. `sha256:...` checksum over the numbers in
+  `(params, outputs, weights, obs_target, seed)` and the column names of
+  `params` and `outputs`. Two runs with the same data have the same
+  `data_hash`.
+
+- manifest_hash:
+
+  Character. `sha256:...` checksum over all names and row labels of the
+  data and every other field except `format`. `NA` when it was not
+  recorded.
+
+- obs_perturbation:
+
+  `NULL`, or a list that records how the observations entered the
+  update: `scheme` (`"mda"` or `"none"`), `alpha` (the ES-MDA inflation
+  factors in the order used) and, for a filter, `steps` (the number of
+  factors in each window). An unperturbed run is not a posterior sample.
 
 - fidelity:
 

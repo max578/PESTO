@@ -19,7 +19,7 @@ window and is available after each."><meta property="og:image" content="https://
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -167,8 +167,8 @@ applied within each window's inner update. Read <em>When to use it</em> in
 
 
 <dt id="arg-on-failure">on_failure<a class="anchor" aria-label="anchor" href="#arg-on-failure"></a></dt>
-<dd><p>Character. <code>"na"</code> (default) tolerates failed
-realisations, lists them in <code>missed_update</code> and warns; <code>"stop"</code> aborts
+<dd><p>Character. <code>"na"</code> (default) leaves failed realisations
+out of the ensemble, lists them in <code>missed_update</code> and warns; <code>"stop"</code> aborts
 on any failure. A run fails when any of its outputs is missing or
 infinite.</p></dd>
 
@@ -209,11 +209,12 @@ recorded on the result for <code><a href="as_manifest.html">as_manifest()</a></c
 window's observation block).</p></dd>
 
 <dt>par_ensemble</dt>
-<dd><p>Final parameter ensemble (data.table).</p></dd>
+<dd><p>Final parameter ensemble (data.table), without the
+realisations in <code>missed_update</code>.</p></dd>
 
 <dt>obs_ensemble</dt>
-<dd><p>Final simulated-observation ensemble, full
-<code>nobs</code> columns (data.table).</p></dd>
+<dd><p>Model output of <code>par_ensemble</code>, full <code>nobs</code> columns
+(data.table).</p></dd>
 
 <dt>windows</dt>
 <dd><p>List of per-window metadata: assimilated indices,
@@ -230,8 +231,8 @@ failure count.</p></dd>
 failed, as in <code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code>.</p></dd>
 
 <dt>missed_update</dt>
-<dd><p>Indices of the realisations that missed at least
-one update, as in <code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code>.</p></dd>
+<dd><p>Rows of <code>prior_ensemble</code> that left the ensemble
+because their model run failed, as in <code><a href="pesto_ies_callback.html">pesto_ies_callback()</a></code>.</p></dd>
 
 <dt>fidelity</dt>
 <dd><p>Multi-fidelity provenance (or <code>NULL</code>), as in

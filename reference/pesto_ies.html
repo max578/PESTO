@@ -11,7 +11,7 @@ and uncertainty quantification."><meta property="og:image" content="https://max5
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -148,12 +148,15 @@ earlier run in the same directory is left in place and never returned.</p>
     <h2 id="observation-noise">Observation noise<a class="anchor" aria-label="anchor" href="#observation-noise"></a></h2>
 
 
-<p>From version 5.2.10, pestpp-ies assimilates the observations without noise
-unless the control file says otherwise. The resulting ensemble is too narrow
-to be read as uncertainty. PESTO keeps that PEST++ default and gives a
-warning of class <code>pesto_no_noise_warning</code> when it applies. Set
-<code>extra_args = list(ies_no_noise = "false")</code> to use observation noise, or
-<code>"true"</code> to run without it and without the warning.</p>
+<p>PESTO runs pestpp-ies with observation noise, so that the ensemble can be read
+as uncertainty. From version 5.2.10, pestpp-ies itself leaves the noise out
+unless told otherwise, and its ensemble is then too narrow. PESTO sets
+<code>ies_no_noise(false)</code> in the copy of the control file that it runs, unless
+the control file or <code>extra_args</code> sets <code>ies_no_noise</code>. Use
+<code>extra_args = list(ies_no_noise = "true")</code> for a run without noise.</p>
+<p>A control file with a <code>* control data keyword</code> section cannot take the option.
+It runs as it is, with a warning of class <code>pesto_no_noise_warning</code> when
+pestpp-ies leaves the noise out.</p>
     </div>
 
     <div class="section level2">

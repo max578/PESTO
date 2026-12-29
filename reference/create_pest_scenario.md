@@ -48,7 +48,8 @@ create_pest_scenario(
 
 ## Value
 
-A `pesto_pst` object.
+A `pesto_pst` object. Its `parameter_groups` table holds common
+derivative settings, which you can change.
 
 ## Examples
 

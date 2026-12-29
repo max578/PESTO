@@ -23,8 +23,9 @@ pesto_sweep(
 
 - par_ensemble:
 
-  data.frame, or path to a CSV file. Parameter ensemble. It is written
-  or copied to `sweep_in.csv` in `working_dir`.
+  data.frame, or path to a CSV or PEST++ binary file. Parameter
+  ensemble. It is written to `sweep_in.csv` in `working_dir`, and the
+  results to `sweep_out.csv`, whatever names the control file gives.
 
 - exe:
 

@@ -1,11 +1,12 @@
 # Verify the integrity of a manifest
 
-Recomputes the SHA-256 hash over
-`(params, outputs, weights, obs_target, seed)` and compares against the
-stored `data_hash`. Use this after
+Recomputes the two SHA-256 hashes of a manifest and compares them with
+the stored ones. `data_hash` covers the numbers, and `manifest_hash` the
+names, row labels and every other field. Use this after
 [`read_manifest()`](https://max578.github.io/PESTO/reference/read_manifest.md)
-to confirm the data files have not been tampered with or silently
-re-saved.
+to confirm that the files have not changed. A manifest without a
+`manifest_hash`, such as one from PESTO 0.12 or earlier, is checked for
+its numbers only, and `message` says so.
 
 ## Usage
 
@@ -26,9 +27,10 @@ verify_manifest(manifest, ...)
 ## Value
 
 A list with `ok` (`TRUE`, `FALSE`, or `NA` – see Details), `stored` (the
-manifest's recorded hash), `recomputed` (the hash computed from current
-data), and `message` (`NULL` for verifiable formats, otherwise an
-explanation).
+recorded hash), `recomputed` (the hash computed now), and `message`
+(`NULL` when everything was checked and agrees, otherwise an
+explanation). The two hashes are the `data_hash` when the data differ,
+and the `manifest_hash` otherwise.
 
 ## Details
 

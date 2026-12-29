@@ -15,7 +15,7 @@ reproducible and independently verifiable (via verify_manifest())."><meta proper
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,8 +59,8 @@ reproducible and independently verifiable (via <code><a href="verify_manifest.ht
 
 <dl><dt id="arg-schema-version">schema_version<a class="anchor" aria-label="anchor" href="#arg-schema-version"></a></dt>
 <dd><p>Character. Semantic version of the manifest
-schema itself (default <code>"1.1.0"</code>; <code>1.1.0</code> adds the optional
-<code>obs_schema</code> grounding descriptor over <code>1.0.0</code>).</p></dd>
+schema itself (default <code>"1.2.0"</code>). <code>1.1.0</code> added <code>obs_schema</code>, and
+<code>1.2.0</code> added <code>obs_perturbation</code> and <code>manifest_hash</code>.</p></dd>
 
 
 <dt id="arg-run-id">run_id<a class="anchor" aria-label="anchor" href="#arg-run-id"></a></dt>
@@ -77,10 +77,8 @@ trusting positional convention. <code>outputs</code> columns: <code>name</code>,
 <code>quantity</code>, <code>unit</code> (+ optional provenance <code>verified_on</code>,
 <code>oracle_kind</code>, <code>evidence_path</code>); <code>params</code> columns: <code>name</code>,
 <code>apsim_node</code>, <code>unit</code> (+ same optional provenance). Build one with
-<code><a href="pesto_obs_schema.html">pesto_obs_schema()</a></code>. The descriptor is provenance metadata – it is
-<strong>not</strong> folded into <code>data_hash</code> (correspondence is grounded by a
-second manifest that agrees on units, not by self-hash). Default
-<code>NULL</code> (absent).</p></dd>
+<code><a href="pesto_obs_schema.html">pesto_obs_schema()</a></code>. <code>manifest_hash</code> covers it and <code>data_hash</code> does
+not. Default <code>NULL</code> (absent).</p></dd>
 
 
 <dt id="arg-params">params<a class="anchor" aria-label="anchor" href="#arg-params"></a></dt>
@@ -108,7 +106,23 @@ unrecorded).</p></dd>
 
 <dt id="arg-data-hash">data_hash<a class="anchor" aria-label="anchor" href="#arg-data-hash"></a></dt>
 <dd><p>Character. <code>sha256:...</code> checksum over
-<code>(params, outputs, weights, obs_target, seed)</code>.</p></dd>
+the numbers in <code>(params, outputs, weights, obs_target, seed)</code> and the
+column names of <code>params</code> and <code>outputs</code>. Two runs with the same data have the
+same <code>data_hash</code>.</p></dd>
+
+
+<dt id="arg-manifest-hash">manifest_hash<a class="anchor" aria-label="anchor" href="#arg-manifest-hash"></a></dt>
+<dd><p>Character. <code>sha256:...</code> checksum over all names and
+row labels of the data and every other field except <code>format</code>. <code>NA</code> when it was
+not recorded.</p></dd>
+
+
+<dt id="arg-obs-perturbation">obs_perturbation<a class="anchor" aria-label="anchor" href="#arg-obs-perturbation"></a></dt>
+<dd><p><code>NULL</code>, or a list that records how the observations
+entered the update: <code>scheme</code> (<code>"mda"</code> or <code>"none"</code>), <code>alpha</code> (the ES-MDA
+inflation factors in the order used) and, for a filter, <code>steps</code> (the
+number of factors in each window). An unperturbed run is not a posterior
+sample.</p></dd>
 
 
 <dt id="arg-fidelity">fidelity<a class="anchor" aria-label="anchor" href="#arg-fidelity"></a></dt>

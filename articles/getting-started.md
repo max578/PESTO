@@ -146,40 +146,41 @@ fit <- pesto_ies_callback(
   seed           = 20260902L,
   verbose        = FALSE
 )
-#> Warning: 2 of 120 realisations missed at least one update because their model
-#> run failed. They stay in the returned ensemble but are not posterior draws, and
-#> they distort its spread. Leave out the rows listed in `$missed_update`.
+#> Warning: 2 of 120 realisations are not in the result, because their model run
+#> failed before an update. The rows of the prior are in `$missed_update`.
 
 tab_post <- as.matrix(fit$par_ensemble[, -1L])
 round(colMeans(tab_post), 3)
-#>        r    b_max       b0 
-#>    0.071 1423.444   14.949
+#>       r   b_max      b0 
+#>    0.07 1425.62   15.44
 ```
 
 | Parameter | Unit | Truth | Posterior mean | Posterior SD | Posterior SD / prior SD |
 |:---|:---|---:|---:|---:|---:|
-| r | per day | 0.065 | 0.071 | 0.006 | 0.206 |
-| b_max | g/m2 | 1450.000 | 1423.444 | 46.086 | 0.154 |
-| b0 | g/m2 | 18.000 | 14.949 | 5.406 | 0.346 |
+| r | per day | 0.065 | 0.07 | 0.005 | 0.170 |
+| b_max | g/m2 | 1450.000 | 1425.62 | 41.192 | 0.138 |
+| b0 | g/m2 | 18.000 | 15.44 | 5.141 | 0.329 |
 
 Recovery of the three growth parameters from 12 noisy biomass
 measurements, over 120 realisations. {.table}
 
 Not every realisation survives. The smoother is unbounded, so a member
-can be pushed to a parameter value the model cannot integrate; PESTO
-records those as failures rather than dropping them silently, and
-`on_failure = "na"` carries them forward so the rest of the ensemble is
-not thrown away. That is also the template’s default, which in addition
+can be pushed to a parameter value the model cannot integrate. With
+`on_failure = "na"` the run goes on without that member: PESTO leaves it
+out of the result, warns, and lists its row of the prior in
+`missed_update`. That is also the template’s default, which in addition
 warns at each evaluation that had a failure; setting it explicitly, as
-above, keeps the behaviour and drops the warning. `on_failure = "stop"`
-stops at the first failure instead.
+above, drops those extra warnings. `on_failure = "stop"` stops at the
+first failure instead.
 
 ``` r
 
 fit$failure_rate
-#> [1] 0.01203704
-range(tab_post[, "b0"])
-#> [1] -2.368459 27.322834
+#> [1] 0.001870907
+fit$missed_update
+#> [1]  67 105
+nrow(tab_post)
+#> [1] 118
 ```
 
 ### Did the misfit fall?
@@ -195,8 +196,8 @@ which the run’s long-format `$phi` slot casts to directly.
 tab_phi_wide <- data.table::dcast(
   fit$phi, iteration ~ realisation, value.var = "phi"
 )
-# The realisations that failed carry no misfit; they are dropped here so the
-# trajectory plot shows only the members that completed every iteration.
+# A realisation that failed has no misfit from then on, so the plot shows only
+# the members that completed every iteration.
 vec_complete <- !vapply(tab_phi_wide, anyNA, logical(1L))
 plot_phi(tab_phi_wide[, which(vec_complete), with = FALSE],
          show_reals = TRUE,
@@ -219,7 +220,7 @@ cannot fit away.
 
 vec_mean_phi <- vapply(fit$iterations, `[[`, numeric(1L), "mean_phi")
 round(vec_mean_phi, 1)
-#> [1] 1287.3  341.0   82.6   32.2   25.2   23.4   18.4   17.0
+#> [1] 1287.3  341.0   82.6   32.0   25.0   19.6   17.5   16.6
 ```
 
 ### What the data did to the prior
@@ -253,6 +254,8 @@ themselves on the same axes.
 ``` r
 
 tab_prior_obs <- pesto_evaluate(crop, prior)
+# The result can have fewer realisations than the prior.
+n_post <- nrow(fit$obs_ensemble)
 tab_fan <- data.table::rbindlist(list(
   data.table::data.table(
     day = rep(vec_days, each = s1_real),
@@ -261,9 +264,9 @@ tab_fan <- data.table::rbindlist(list(
     ensemble = "prior"
   ),
   data.table::data.table(
-    day = rep(vec_days, each = s1_real),
+    day = rep(vec_days, each = n_post),
     biomass = as.numeric(as.matrix(fit$obs_ensemble[, -1L])),
-    real = rep(seq_len(s1_real), times = length(vec_days)),
+    real = rep(seq_len(n_post), times = length(vec_days)),
     ensemble = "posterior"
   )
 ))
@@ -316,7 +319,7 @@ man <- as_manifest(fit, seed = 20260902L)
 man@method
 #> [1] "ies_callback"
 man@schema_version
-#> [1] "1.1.0"
+#> [1] "1.2.0"
 verify_manifest(man)$ok
 #> [1] TRUE
 ```
@@ -390,7 +393,7 @@ elapsed_ms <- 1000 * system.time(
   } # ends i1, over the timing repetitions
 )[["elapsed"]] / s1_rep
 round(elapsed_ms, 3)
-#> [1] 0.11
+#> [1] 0.07
 ```
 
 **The decomposition backend.** The update needs a singular value
@@ -411,7 +414,7 @@ res_svd <- adaptive_svd(mat_a, k = 20L, method = "auto")
 res_svd$method_used
 #> [1] "rsvd (Halko-Martinsson-Tropp)"
 round(res_svd$time_ms, 1)
-#> [1] 8.7
+#> [1] 6.2
 round(res_svd$d[seq_len(5L)], 2)
 #> [1] 52.23 51.33 50.47 50.02 49.74
 ```
@@ -446,11 +449,11 @@ sizing <- adaptive_ensemble_size(
   vec_phi_final[!is.na(vec_phi_final)], current_size = s1_real
 )
 sizing$recommended_size
-#> [1] 180
+#> [1] 120
 round(sizing$cv_phi, 3)
-#> [1] 0.78
+#> [1] 0.418
 sizing$reasoning
-#> [1] "High CV (0.779566 > 0.450000): increasing ensemble size"
+#> [1] "CV and ESS are within targets: maintaining current size"
 ```
 
 **A first look at the surrogate.** When the forward model is expensive,
@@ -517,17 +520,17 @@ pst$control_data$nobs
 ## Read
 
 The inversion recovers the season it was given. The growth rate comes
-back at 0.071 per day against a truth of 0.065, the ceiling at 1423 g/m2
-against 1450, and the starting biomass at 14.9 g/m2 against 18. The mean
+back at 0.07 per day against a truth of 0.065, the ceiling at 1426 g/m2
+against 1450, and the starting biomass at 15.4 g/m2 against 18. The mean
 misfit falls from 1287 at the first iteration to 17 at the eighth, with
 99 per cent of that whole reduction achieved by the fourth iteration;
 the rest is the tail visible in the first figure.
 
 The second half of the question was which parameters the data pin down,
 and the answer is in the ratio column of the recovery table.
-Conditioning cuts the ceiling’s spread to 15 per cent of its prior
-spread and the growth rate’s to 21 per cent, while the starting biomass
-keeps 35 per cent of its prior spread. That ordering is mechanistically
+Conditioning cuts the ceiling’s spread to 14 per cent of its prior
+spread and the growth rate’s to 17 per cent, while the starting biomass
+keeps 33 per cent of its prior spread. That ordering is mechanistically
 what a season of biomass measurements should teach: the ceiling is read
 almost directly off the plateau, the growth rate off the slope through
 the middle of the season, and the starting biomass only weakly off a
@@ -539,20 +542,20 @@ spread of modelled trajectories alone, so it should and does sit below
 the 45 g/m2 of measurement noise: the ensemble has narrowed to the band
 the data support without narrowing onto a single curve.
 
-The run is not perfectly clean, and the diagnostics say so. 1.2 per cent
-of forward evaluations returned nothing: a small number of realisations
-were pushed to a starting biomass below zero, where the growth model has
-no trajectory to return, and the lowest posterior value of `b0` is -2.4
-g/m2. Those realisations appear as gaps in the posterior fan rather than
-as a silently shortened ensemble, which is the behaviour to want: a
-failure that is counted can be reasoned about, and `on_failure = "stop"`
-is available when it should abort the run instead.
+The run is not perfectly clean, and the diagnostics say so. 2 of the 120
+realisations were pushed to a starting biomass below zero, where the
+growth model has no trajectory to return. They missed an update, so they
+are not posterior draws, and the posterior has 118 realisations. The
+warning and `missed_update` keep that visible. Count rows from the
+result, not from the prior, in any code that follows.
+`on_failure = "stop"` is available when a failure should abort the run
+instead.
 
 [`adaptive_ensemble_size()`](https://max578.github.io/PESTO/reference/adaptive_ensemble_size.md)
-recommends 180 realisations against the 120 used here, because the
-coefficient of variation of the final misfit is 0.78: a few realisations
+recommends 120 realisations against the 120 used here, because the
+coefficient of variation of the final misfit is 0.42: a few realisations
 still fit markedly better than the rest, and more of them would even
-that out. One update of the C++ kernel costs 0.11 milliseconds on this
+that out. One update of the C++ kernel costs 0.07 milliseconds on this
 problem, with the decomposition backend chosen automatically as rsvd
 (Halko-Martinsson-Tropp); both sit far below the cost of a real forward
 model, which is the regime the whole design assumes.
@@ -643,7 +646,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.1
+#> [1] PESTO_0.13.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         

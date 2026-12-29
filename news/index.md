@@ -1,5 +1,52 @@
 # Changelog
 
+## PESTO 0.13.0
+
+### Changes that can break code
+
+- [`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
+  runs pestpp-ies with observation noise, so its ensemble can be read as
+  uncertainty. Use `extra_args = list(ies_no_noise = "true")`, or set
+  the option in the control file, for a run without noise. PEST++ now
+  reads a copy of the control file, so its output files are named
+  `<name>_pesto.*`.
+- [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md)
+  and
+  [`pesto_ies_filter()`](https://max578.github.io/PESTO/reference/pesto_ies_filter.md)
+  leave a realisation out of the result when its model run fails before
+  an update. The result can have fewer rows than the prior.
+  `missed_update` lists the missing rows, so remove any code that drops
+  them yourself, and take the number of rows from the result.
+- A manifest has two new fields, `manifest_hash` and `obs_perturbation`,
+  and its schema version is 1.2.0. Older manifests can still be read.
+
+### PEST++ files
+
+- `read_ensemble(format = "binary")`, `plot_identifiability(jco_file =)`
+  and
+  [`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
+  read the binary files that PEST++ writes. They failed on every real
+  file before.
+- [`write_pst()`](https://max578.github.io/PESTO/reference/write_pst.md)
+  keeps everything in a control file from
+  [`read_pst()`](https://max578.github.io/PESTO/reference/read_pst.md)
+  that you did not change, including sections that PESTO does not know.
+  It used to drop sections and reset control values.
+- PEST’s checking program PESTCHEK accepts new control files.
+- [`read_pst()`](https://max578.github.io/PESTO/reference/read_pst.md)
+  also returns the parameter groups, tied parameters, observation groups
+  and prior information.
+- [`pesto_sweep()`](https://max578.github.io/PESTO/reference/pesto_sweep.md)
+  accepts a PEST++ binary ensemble, and works when the control file
+  names other sweep files.
+- `pesto_sensitivity(method = "sobol")` returns the Sobol indices.
+
+### Manifests
+
+- [`verify_manifest()`](https://max578.github.io/PESTO/reference/verify_manifest.md)
+  detects a change of any field, including names and labels. It used to
+  check only the numbers.
+
 ## PESTO 0.12.1
 
 This release fixes faults that gave wrong results with no error or

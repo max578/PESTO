@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -301,8 +301,9 @@ compare the methods fairly. <strong>Times:</strong> the model command
 given to the external programs started a new R session for every run, so
 their times measure R starting up. <strong>Interval coverage:</strong>
 neither ensemble method perturbed the observations. PESTO did not do so
-at the time, and <code>pestpp-ies</code> does not unless told to. The
-intervals of both were therefore far too narrow.</p>
+at the time, and <code>pestpp-ies</code> does not unless told to, which
+<code><a href="../reference/pesto_ies.html">pesto_ies()</a></code> now does. The intervals of both were therefore
+far too narrow.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">primary</span>, <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">method</span>, <span class="va">rmse_med</span>, colour <span class="op">=</span> <span class="va">method</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_linerange.html" class="external-link">geom_pointrange</a></span><span class="op">(</span></span>
@@ -337,13 +338,17 @@ magnitude with a long upper whisker across seeds.
 whether PESTO, used as a <em>driver</em> for <code>pestpp-ies</code>
 through <code><a href="../reference/pesto_ies.html">pesto_ies()</a></code>, reproduces what invoking the binary
 directly would give. The conformance arm of the PEST, PEST++ and PESTO
-benchmark harness answered that on 2026-07-16, running the same problem,
+benchmark harness answered that on 2026-12-27, running the same problem,
 the same prior ensemble and the same options twice, once through the
 harness calling the binary itself and once through PESTO, and comparing
-the posterior ensembles element by element: the two agreed to the last
-bit, with a maximum absolute difference of zero. That record is cited
-here, not recomputed: reproducing it needs the external
-<code>pestpp-ies</code> binary, which no package build can assume.</p>
+the posterior ensembles element by element. When the control file set
+<code>ies_no_noise</code>, the two agreed to the last bit, both with
+noise and without. When it did not, they differed, because
+<code><a href="../reference/pesto_ies.html">pesto_ies()</a></code> then turns observation noise on and
+<code>pestpp-ies</code> does not. Set the option in the control file to
+get the same result from both. That record is cited here, not
+recomputed: reproducing it needs the external <code>pestpp-ies</code>
+binary, which no package build can assume.</p>
 </div>
 <div class="section level3">
 <h3 id="a-worked-example-that-runs-here">A worked example that runs here<a class="anchor" aria-label="anchor" href="#a-worked-example-that-runs-here"></a>
@@ -435,7 +440,7 @@ subject of <em>Wiring your own simulator into PESTO</em>.</p>
 <span><span class="va">rmse_pesto_A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">post_mean_pesto</span> <span class="op">-</span> <span class="va">theta_true_A</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>seconds <span class="op">=</span> <span class="va">runtime_pesto_A</span>, posterior_rmse <span class="op">=</span> <span class="va">rmse_pesto_A</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt;        seconds posterior_rmse </span></span>
-<span><span class="co">#&gt;          0.057          0.317</span></span></code></pre></div>
+<span><span class="co">#&gt;          0.035          0.317</span></span></code></pre></div>
 <p>The package ships a compact pure-R reference produced by
 <code><a href="../reference/pesto_reference_ies.html">pesto_reference_ies()</a></code>, an independent implementation of the
 Chen and Oliver update on the same problem. It is the comparison target
@@ -729,7 +734,7 @@ figure.</p>
 not be read as disagreement about the answer. Root-mean-square error to
 the true parameter vector is 0.317 for PESTO and 0.355 for the
 reference, both large beside parameter values that run from 1.2 down to
-0.1, and the inversion itself took 0.06 seconds. Individual posterior
+0.1, and the inversion itself took 0.04 seconds. Individual posterior
 means differ by up to 43 per cent between the two implementations, and
 neither recovers the individual truths, because a rank-one design leaves
 seven of the eight directions unconstrained by the data: the smoothers
@@ -751,13 +756,13 @@ simulator-backed calibration, where the model itself takes most of the
 time. The frozen PESTO results predate its current default, which
 perturbs the observations for each realisation. The benchmark says
 nothing about speed or about interval coverage. The conformance result
-cited above covers one problem, one option set and one binary version,
-so it establishes that PESTO drove <code>pestpp-ies</code> faithfully in
-that configuration rather than in every configuration. The worked
-example compares PESTO against a reference implementation shipped in the
-same package, which is a weaker independence than the external-binary
-comparison; the external comparison is the frozen benchmark, and the two
-are meant to be read together.</p>
+cited above covers one problem and one binary version, with noise on and
+off, so it establishes that PESTO drove <code>pestpp-ies</code>
+faithfully in those configurations rather than in every configuration.
+The worked example compares PESTO against a reference implementation
+shipped in the same package, which is a weaker independence than the
+external-binary comparison; the external comparison is the frozen
+benchmark, and the two are meant to be read together.</p>
 </div>
 <div class="section level2">
 <h2 id="what-to-read-next">What to read next<a class="anchor" aria-label="anchor" href="#what-to-read-next"></a>
@@ -804,7 +809,7 @@ where it fixes the per-realisation observation perturbation. The frozen
 cross-tool benchmark was run on 2026-06-27 with PESTO 0.8.0.9000,
 classic PEST 18.25 and <code>pestpp-ies</code> 5.2.16, twenty seeds per
 cell; the conformance result cited in the <em>Do</em> section was run on
-2026-07-16 against <code>pestpp-ies</code> 5.2.16. Neither is recomputed
+2026-12-27 against <code>pestpp-ies</code> 5.2.16. Neither is recomputed
 here. Package versions for this rendering follow.</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -829,7 +834,7 @@ here. Package versions for this rendering follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.12.1</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.13.0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
 <span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         </span></span>

@@ -155,8 +155,9 @@ compare the methods fairly. **Times:** the model command given to the
 external programs started a new R session for every run, so their times
 measure R starting up. **Interval coverage:** neither ensemble method
 perturbed the observations. PESTO did not do so at the time, and
-`pestpp-ies` does not unless told to. The intervals of both were
-therefore far too narrow.
+`pestpp-ies` does not unless told to, which
+[`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
+now does. The intervals of both were therefore far too narrow.
 
 ``` r
 
@@ -198,13 +199,17 @@ PESTO, used as a *driver* for `pestpp-ies` through
 [`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md),
 reproduces what invoking the binary directly would give. The conformance
 arm of the PEST, PEST++ and PESTO benchmark harness answered that on
-2026-07-16, running the same problem, the same prior ensemble and the
+2026-12-27, running the same problem, the same prior ensemble and the
 same options twice, once through the harness calling the binary itself
 and once through PESTO, and comparing the posterior ensembles element by
-element: the two agreed to the last bit, with a maximum absolute
-difference of zero. That record is cited here, not recomputed:
-reproducing it needs the external `pestpp-ies` binary, which no package
-build can assume.
+element. When the control file set `ies_no_noise`, the two agreed to the
+last bit, both with noise and without. When it did not, they differed,
+because
+[`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md)
+then turns observation noise on and `pestpp-ies` does not. Set the
+option in the control file to get the same result from both. That record
+is cited here, not recomputed: reproducing it needs the external
+`pestpp-ies` binary, which no package build can assume.
 
 ### A worked example that runs here
 
@@ -307,7 +312,7 @@ post_q95_pesto <- apply(post_A, 2L, quantile, 0.95)
 rmse_pesto_A <- sqrt(mean((post_mean_pesto - theta_true_A)^2))
 round(c(seconds = runtime_pesto_A, posterior_rmse = rmse_pesto_A), 4)
 #>        seconds posterior_rmse 
-#>          0.057          0.317
+#>          0.035          0.317
 ```
 
 The package ships a compact pure-R reference produced by
@@ -529,7 +534,7 @@ The per-parameter numbers tell the other half of the story and should
 not be read as disagreement about the answer. Root-mean-square error to
 the true parameter vector is 0.317 for PESTO and 0.355 for the
 reference, both large beside parameter values that run from 1.2 down to
-0.1, and the inversion itself took 0.06 seconds. Individual posterior
+0.1, and the inversion itself took 0.04 seconds. Individual posterior
 means differ by up to 43 per cent between the two implementations, and
 neither recovers the individual truths, because a rank-one design leaves
 seven of the eight directions unconstrained by the data: the smoothers
@@ -550,9 +555,9 @@ calibration, where the model itself takes most of the time. The frozen
 PESTO results predate its current default, which perturbs the
 observations for each realisation. The benchmark says nothing about
 speed or about interval coverage. The conformance result cited above
-covers one problem, one option set and one binary version, so it
-establishes that PESTO drove `pestpp-ies` faithfully in that
-configuration rather than in every configuration. The worked example
+covers one problem and one binary version, with noise on and off, so it
+establishes that PESTO drove `pestpp-ies` faithfully in those
+configurations rather than in every configuration. The worked example
 compares PESTO against a reference implementation shipped in the same
 package, which is a weaker independence than the external-binary
 comparison; the external comparison is the frozen benchmark, and the two
@@ -592,7 +597,7 @@ ensemble, and is passed to
 where it fixes the per-realisation observation perturbation. The frozen
 cross-tool benchmark was run on 2026-06-27 with PESTO 0.8.0.9000,
 classic PEST 18.25 and `pestpp-ies` 5.2.16, twenty seeds per cell; the
-conformance result cited in the *Do* section was run on 2026-07-16
+conformance result cited in the *Do* section was run on 2026-12-27
 against `pestpp-ies` 5.2.16. Neither is recomputed here. Package
 versions for this rendering follow.
 
@@ -620,7 +625,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.1
+#> [1] PESTO_0.13.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         

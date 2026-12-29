@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -610,10 +610,10 @@ it.</p>
 <p>Per-realisation APSIM crashes, whether a corrupt configuration, a
 solver divergence or a missing report variable, are caught by the
 adapter and emerge as <code>NA</code> rows. The driver’s default
-<code>on_failure = "na"</code> carries those realisations forward
-unchanged, lists them in <code>missed_update</code> and warns, because
-they are not posterior draws; <code>on_failure = "stop"</code> aborts as
-soon as one row is missing.</p>
+<code>on_failure = "na"</code> leaves those realisations out of the
+ensemble, lists them in <code>missed_update</code> and warns.
+<code>on_failure = "stop"</code> aborts as soon as one row is
+missing.</p>
 <p>The closure writes each realisation to its own uniquely named working
 file, so it is safe to evaluate in parallel: wrap it in a
 <code>pesto_forward_model(parallel = "multicore")</code> exactly as
@@ -734,9 +734,8 @@ observed biomass series.</p>
 <span><span class="op">)</span></span>
 <span><span class="va">fit_crop</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pesto_ies_callback.html">pesto_ies_callback</a></span><span class="op">(</span><span class="va">crop</span>, <span class="va">prior_crop</span>, <span class="va">y_crop</span>, obs_sd <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>                              noptmax <span class="op">=</span> <span class="fl">8L</span>, seed <span class="op">=</span> <span class="fl">42L</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: 1 of 120 realisations missed at least one update because their model</span></span>
-<span><span class="co">#&gt; run failed. They stay in the returned ensemble but are not posterior draws, and</span></span>
-<span><span class="co">#&gt; they distort its spread. Leave out the rows listed in `$missed_update`.</span></span>
+<span><span class="co">#&gt; Warning: 1 of 120 realisations are not in the result, because their model run</span></span>
+<span><span class="co">#&gt; failed before an update. The rows of the prior are in `$missed_update`.</span></span>
 <span><span class="va">post_crop</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">fit_crop</span><span class="op">$</span><span class="va">par_ensemble</span><span class="op">[</span>, <span class="op">-</span><span class="fl">1L</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">theta_crop</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
@@ -760,19 +759,19 @@ series.</caption>
 <td align="left">b_max</td>
 <td align="left">g/m2</td>
 <td align="right">1400.00</td>
-<td align="right">1374.369</td>
+<td align="right">1375.388</td>
 </tr>
 <tr class="odd">
 <td align="left">b0</td>
 <td align="left">g/m2</td>
 <td align="right">20.00</td>
-<td align="right">19.906</td>
+<td align="right">19.791</td>
 </tr>
 </tbody>
 </table>
 <p>The warning counts realisations that the smoother pushed out of the
-model’s range. <code>fit_crop$missed_update</code> lists them, so they
-can be left out.</p>
+model’s range. They are not in the result, and
+<code>fit_crop$missed_update</code> lists them.</p>
 <p><code><a href="../reference/seir_forward_model.html">seir_forward_model()</a></code> is the closed-population
 susceptible-exposed-infectious-recovered epidemic model, calibrating the
 transmission, latency and recovery rates against an observed infectious
@@ -805,7 +804,7 @@ sharply.</p>
 <span><span class="va">r0_post</span> <span class="op">&lt;-</span> <span class="va">post_seir</span><span class="op">[[</span><span class="st">"beta"</span><span class="op">]</span><span class="op">]</span> <span class="op">/</span> <span class="va">post_seir</span><span class="op">[[</span><span class="st">"gamma"</span><span class="op">]</span><span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>R0_truth <span class="op">=</span> <span class="va">r0_truth</span>, R0_posterior <span class="op">=</span> <span class="va">r0_post</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     R0_truth R0_posterior </span></span>
-<span><span class="co">#&gt;         6.00         6.02</span></span></code></pre></div>
+<span><span class="co">#&gt;         6.00         6.46</span></span></code></pre></div>
 <p>A crop responds to its weather, so a crop equation usually needs
 inputs that change through the season. <code><a href="../reference/ode_forward_model.html">ode_forward_model()</a></code>
 takes them as <code>drivers</code>: a table with a <code>time</code>
@@ -1074,13 +1073,15 @@ through <code><a href="../reference/as_manifest.html">as_manifest()</a></code>, 
 </h3>
 <p>Use <code><a href="../reference/pesto_ies.html">pesto_ies()</a></code> and the classic control-file path when
 the forward model lives behind a non-R executable that PEST++ can drive
-directly through its template and instruction files; when bit-for-bit
-compatibility with <code>pestpp-ies</code> behaviour is needed, for
-instance to cross-validate against an existing PEST++ workflow; or when
-a <code>pestpp-ies</code> feature not yet exposed by the R driver is
-required, such as the full lambda line search, regularisation modes or
-Tikhonov priors. Otherwise the callback driver is faster to iterate,
-easier to debug, and avoids per-realisation file exchange entirely.</p>
+directly through its template and instruction files; when the results
+must match an existing <code>pestpp-ies</code> workflow, in which case
+set <code>ies_no_noise</code> in the control file, because
+<code><a href="../reference/pesto_ies.html">pesto_ies()</a></code> turns observation noise on when the file does
+not; or when a <code>pestpp-ies</code> feature not yet exposed by the R
+driver is required, such as the full lambda line search, regularisation
+modes or Tikhonov priors. Otherwise the callback driver is faster to
+iterate, easier to debug, and avoids per-realisation file exchange
+entirely.</p>
 </div>
 </div>
 <div class="section level2">
@@ -1131,8 +1132,8 @@ problem: the mean absolute gap between the cheap and expensive levels
 falls from 0.3 to 3e-17, which is machine precision, because the cheap
 level’s bias is a constant offset and an affine correction removes a
 constant offset exactly. The logistic growth template recovers a ceiling
-of 1374 g/m2 against a truth of 1400 and a growth rate of 0.062 against
-0.06. The epidemic template recovers a reproduction number of 6.02
+of 1375 g/m2 against a truth of 1400 and a growth rate of 0.062 against
+0.06. The epidemic template recovers a reproduction number of 6.46
 against a truth of 6. The filter tightens the posterior window by
 window, from a mean parameter standard deviation of 0.412 after the
 first window to 0.034 after the third, which is the trajectory an
@@ -1233,7 +1234,7 @@ or binary is used. Package versions follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.12.1</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.13.0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
 <span><span class="co">#&gt;  [1] bit_4.6.0           gtable_0.3.6        jsonlite_2.1.0     </span></span>

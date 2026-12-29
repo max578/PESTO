@@ -23,10 +23,11 @@ handed-over ensemble is altered.
 A finished run wraps into a `pesto_ensemble_manifest`, an S7 class
 carrying the parameter ensemble, the simulated outputs, the assimilation
 context (weights and target observations), the seed, the method, the
-lambda schedule, the failure rate, provenance strings, and a SHA-256
-hash over the data. It is a versioned *data contract*, not a convenience
-wrapper: PESTO defines the format, and other code reads it through the
-four verbs below rather than through PESTO’s list internals.
+lambda schedule, the failure rate, provenance strings, and two SHA-256
+hashes, one of the numbers and one of the names and all other fields. It
+is a versioned *data contract*, not a convenience wrapper: PESTO defines
+the format, and other code reads it through the four verbs below rather
+than through PESTO’s list internals.
 
 [`as_manifest()`](https://max578.github.io/PESTO/html/as_manifest.md)
 builds one from a run.
@@ -36,8 +37,8 @@ formats whose integrity contract differs.
 [`read_manifest()`](https://max578.github.io/PESTO/html/read_manifest.md)
 reads it back.
 [`verify_manifest()`](https://max578.github.io/PESTO/html/verify_manifest.md)
-recomputes the hash from what is on disk and reports whether it matches
-the hash the YAML records. A consumer’s obligation is to call
+recomputes the hashes from what is on disk and reports whether they
+match those the YAML records. A consumer’s obligation is to call
 [`verify_manifest()`](https://max578.github.io/PESTO/reference/verify_manifest.md)
 before trusting anything else, and the full producer and consumer
 obligations are written out as a standalone format specification in
@@ -92,9 +93,8 @@ fit <- pesto_ies_callback(
   seed           = 20260902L,
   verbose        = FALSE
 )
-#> Warning: 2 of 120 realisations missed at least one update because their model
-#> run failed. They stay in the returned ensemble but are not posterior draws, and
-#> they distort its spread. Leave out the rows listed in `$missed_update`.
+#> Warning: 2 of 120 realisations are not in the result, because their model run
+#> failed before an update. The rows of the prior are in `$missed_update`.
 ```
 
 ### Wrapping it
@@ -103,14 +103,14 @@ fit <- pesto_ies_callback(
 
 man <- as_manifest(fit, seed = 20260902L, apsim_version = NA_character_)
 man
-#> <pesto_ensemble_manifest> schema 1.1.0
-#>   run_id        : ies_callback_20261227_075211_edd861cc
+#> <pesto_ensemble_manifest> schema 1.2.0
+#>   run_id        : ies_callback_20261229_041343_4308ed0f
 #>   method        : ies_callback  (noptmax=8)
-#>   ensemble      : 120 realisations x 3 parameters | 12 observations
-#>   failure rate  : 1.20%
-#>   pesto version : 0.12.1  apsim: NA
-#>   timestamp     : 2026-12-27T07:52:11+0000
-#>   data hash     : sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80
+#>   ensemble      : 118 realisations x 3 parameters | 12 observations
+#>   failure rate  : 0.19%
+#>   pesto version : 0.13.0  apsim: NA
+#>   timestamp     : 2026-12-29T04:13:43+0000
+#>   data hash     : sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99
 ```
 
 Every slot is reachable through the standard S7 accessor, which is what
@@ -119,32 +119,35 @@ a consumer uses instead of reaching into a list:
 ``` r
 
 man@run_id
-#> [1] "ies_callback_20261227_075211_edd861cc"
+#> [1] "ies_callback_20261229_041343_4308ed0f"
 man@schema_version
-#> [1] "1.1.0"
+#> [1] "1.2.0"
 man@data_hash
-#> [1] "sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80"
+#> [1] "sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99"
+man@manifest_hash
+#> [1] "sha256:2a6d0109fb9d31c80c3dfee8498ab298ff7244bf43ce0908796c095018512a91"
 man@failure_rate
-#> [1] 0.01203704
+#> [1] 0.001870907
 head(man@params, 3L)
 #>   real_name          r    b_max       b0
-#> 1    real_1 0.07241749 1406.145 13.27327
-#> 2    real_2 0.06876668 1392.795 19.16421
-#> 3    real_3 0.06859347 1424.358 17.24296
+#> 1    real_1 0.06645340 1408.298 19.50022
+#> 2    real_2 0.07643887 1388.657 11.48474
+#> 3    real_3 0.06561989 1433.151 23.71845
 ```
 
 | Slot | What a consumer reads it for | Value |
 |:---|:---|:---|
-| schema_version | which version of the contract this record obeys | 1.1.0 |
+| schema_version | which version of the contract this record obeys | 1.2.0 |
 | method | which algorithm produced the ensemble | ies_callback |
 | noptmax | how many assimilation steps were taken | 8 |
 | seed | the seed that reproduces the run | 20260902 |
-| failure_rate | the fraction of forward evaluations that returned nothing | 0.0120 |
-| params | the posterior parameter ensemble | 120 x 3 |
-| outputs | the simulated outputs matching those parameters | 120 x 12 |
+| failure_rate | the fraction of forward evaluations that returned nothing | 0.0019 |
+| params | the posterior parameter ensemble | 118 x 3 |
+| outputs | the simulated outputs matching those parameters | 118 x 12 |
 | obs_target | the observations the ensemble was conditioned on | 12 values |
 | weights | the observation weights, one over the observation SD | 12 values |
-| data_hash | the integrity check over all of the above | sha256:d0d749c5eb6f271… |
+| data_hash | the integrity check over the numbers | sha256:3ad33533c759af8… |
+| manifest_hash | the integrity check over the names and every other field | sha256:2a6d0109fb9d31c… |
 
 The manifest slots a downstream consumer reads, and what this run put in
 them. {.table}
@@ -184,9 +187,10 @@ cat(paste(
   readLines(file.path(dir_run, "wagga_2026_run01.yaml"))[seq_len(14L)],
   collapse = "\n"
 ))
-#> schema_version: 1.1.0
-#> run_id: ies_callback_20261227_075211_edd861cc
-#> data_hash: sha256:d0d749c5eb6f271eceed2e507cf93f10d65efadd752b482d043597e18813eb80
+#> schema_version: 1.2.0
+#> run_id: ies_callback_20261229_041343_4308ed0f
+#> data_hash: sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99
+#> manifest_hash: sha256:2a6d0109fb9d31c80c3dfee8498ab298ff7244bf43ce0908796c095018512a91
 #> format: rds
 #> integrity: verifiable
 #> obs_schema: ~
@@ -197,7 +201,6 @@ cat(paste(
 #> seed: 20260902
 #> fidelity: ~
 #> apsim_version: ~
-#> pesto_version: 0.12.1
 ```
 
 ### Three formats, three integrity contracts
@@ -336,9 +339,9 @@ vague mismatch:
 ``` r
 
 substr(res_verify$stored, 1L, 22L)
-#> [1] "sha256:d0d749c5eb6f271"
+#> [1] "sha256:3ad33533c759af8"
 substr(res_verify$recomputed, 1L, 22L)
-#> [1] "sha256:943eeb27a9db185"
+#> [1] "sha256:a06b7e4ef7d773a"
 ```
 
 ### A run that declined to happen
@@ -403,8 +406,9 @@ before touching anything, refuses on `integrity: not_verifiable`, on a
 `summary` that reports an abstention, or on a `failure_rate` above
 whatever it is willing to tolerate, branches on `schema_version` for
 forward compatibility, and then works with the typed slots. It threads
-`man@data_hash` and `man@run_id` into its own provenance so the lineage
-closes. The short function below is that whole obligation:
+`man@data_hash`, `man@manifest_hash` and `man@run_id` into its own
+provenance so the lineage closes. The short function below is that whole
+obligation:
 
 ``` r
 
@@ -427,7 +431,7 @@ consume <- function(path, max_failure = 0.05) {
 }
 
 consume(file.path(dir_both, "wagga_2026_run01.yaml"))
-#> [1] "accepted: 120 realisations, run ies_callback_20261227_075211_edd861cc"
+#> [1] "accepted: 118 realisations, run ies_callback_20261229_041343_4308ed0f"
 consume(file.path(dir_export, "snapshot.yaml"))
 #> [1] "declined: integrity not verifiable"
 consume(file.path(dir_declined, "declined.yaml"))
@@ -442,8 +446,8 @@ The handover works, and it works in both directions. Writing the run
 produced 4 files: one YAML entry and three sidecars. Reading them back
 and recomputing the hash returned TRUE, so the ensemble a colleague
 opens is bit-for-bit the ensemble that came out of the smoother. The
-record carries 120 realisations of 3 parameters against 12 target
-observations, and a failure rate of 0.012, which is the fraction of
+record carries 118 realisations of 3 parameters against 12 target
+observations, and a failure rate of 0.002, which is the fraction of
 forward evaluations that returned nothing during the run and is exactly
 the kind of thing a consumer should be allowed to refuse on.
 
@@ -479,14 +483,11 @@ says nothing whatever about whether the ensemble is any good. A
 hash-verified posterior from a badly specified likelihood is a
 hash-verified wrong answer, and the calibration questions belong to
 *Wiring your own simulator into PESTO* and *My posterior looks too
-confident: is the ensemble collapsing?*. The integrity check covers the
-payload the hash is computed over, which is the parameter ensemble, the
-outputs, the weights, the targets and the seed; it does not cover the
-optional `obs_schema` descriptor, whose correspondence between column
-names and physical quantities is established by a second, independent
-record that agrees on units rather than by a self-hash. Nor does the
-hash make a run reproducible on its own: it records the seed, the
-method, the iteration count and the lambda schedule, but re-running a
+confident: is the ensemble collapsing?*. The integrity check covers
+every field, but it cannot tell whether a unit or quantity in the
+optional `obs_schema` was right when it was written. The manifest does
+not make a run reproducible on its own: it records the seed, the method,
+the iteration count and the lambda schedule, but re-running a
 calibration also needs the forward model, and for a simulator-backed run
 that means the same simulator version on the far end. The tamper
 demonstration alters one cell deliberately, so it shows detection, not
@@ -540,7 +541,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.12.1
+#> [1] PESTO_0.13.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         

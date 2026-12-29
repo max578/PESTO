@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,6 +35,36 @@
       <small>Source: <a href="https://github.com/max578/PESTO/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.13.0" id="pesto-0130">PESTO 0.13.0<a class="anchor" aria-label="anchor" href="#pesto-0130"></a></h2>
+<div class="section level3">
+<h3 id="changes-that-can-break-code-0-13-0">Changes that can break code<a class="anchor" aria-label="anchor" href="#changes-that-can-break-code-0-13-0"></a></h3>
+<ul><li>
+<code><a href="../reference/pesto_ies.html">pesto_ies()</a></code> runs pestpp-ies with observation noise, so its ensemble can be read as uncertainty. Use <code>extra_args = list(ies_no_noise = "true")</code>, or set the option in the control file, for a run without noise. PEST++ now reads a copy of the control file, so its output files are named <code>&lt;name&gt;_pesto.*</code>.</li>
+<li>
+<code><a href="../reference/pesto_ies_callback.html">pesto_ies_callback()</a></code> and <code><a href="../reference/pesto_ies_filter.html">pesto_ies_filter()</a></code> leave a realisation out of the result when its model run fails before an update. The result can have fewer rows than the prior. <code>missed_update</code> lists the missing rows, so remove any code that drops them yourself, and take the number of rows from the result.</li>
+<li>A manifest has two new fields, <code>manifest_hash</code> and <code>obs_perturbation</code>, and its schema version is 1.2.0. Older manifests can still be read.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="pest-files-0-13-0">PEST++ files<a class="anchor" aria-label="anchor" href="#pest-files-0-13-0"></a></h3>
+<ul><li>
+<code>read_ensemble(format = "binary")</code>, <code>plot_identifiability(jco_file =)</code> and <code><a href="../reference/pesto_ies.html">pesto_ies()</a></code> read the binary files that PEST++ writes. They failed on every real file before.</li>
+<li>
+<code><a href="../reference/write_pst.html">write_pst()</a></code> keeps everything in a control file from <code><a href="../reference/read_pst.html">read_pst()</a></code> that you did not change, including sections that PESTO does not know. It used to drop sections and reset control values.</li>
+<li>PEST’s checking program PESTCHEK accepts new control files.</li>
+<li>
+<code><a href="../reference/read_pst.html">read_pst()</a></code> also returns the parameter groups, tied parameters, observation groups and prior information.</li>
+<li>
+<code><a href="../reference/pesto_sweep.html">pesto_sweep()</a></code> accepts a PEST++ binary ensemble, and works when the control file names other sweep files.</li>
+<li>
+<code>pesto_sensitivity(method = "sobol")</code> returns the Sobol indices.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="manifests-0-13-0">Manifests<a class="anchor" aria-label="anchor" href="#manifests-0-13-0"></a></h3>
+<ul><li>
+<code><a href="../reference/verify_manifest.html">verify_manifest()</a></code> detects a change of any field, including names and labels. It used to check only the numbers.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.12.1" id="pesto-0121">PESTO 0.12.1<a class="anchor" aria-label="anchor" href="#pesto-0121"></a></h2>
 <p>This release fixes faults that gave wrong results with no error or warning. Rerun an analysis if a point under <em>Results that change</em> applies to it.</p>

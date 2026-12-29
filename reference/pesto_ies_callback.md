@@ -125,8 +125,8 @@ pesto_ies_callback(
 
 - on_failure:
 
-  Character. `"na"` (default) carries failed realisations forward
-  unchanged, lists them in `missed_update` and warns; `"stop"` aborts on
+  Character. `"na"` (default) leaves failed realisations out of the
+  ensemble, lists them in `missed_update` and warns; `"stop"` aborts on
   any failure. A run fails when any of its outputs is missing or
   infinite.
 
@@ -194,11 +194,13 @@ with components:
 
 - par_ensemble:
 
-  Final parameter ensemble (data.table).
+  Final parameter ensemble (data.table), without the realisations in
+  `missed_update`. `real_name` keeps their numbers in `prior_ensemble`.
 
 - obs_ensemble:
 
-  Final simulated-observation ensemble (data.table).
+  Model output of `par_ensemble` (data.table). A run that fails at this
+  last step is a row of `NA`.
 
 - obs_perturbation:
 
@@ -233,16 +235,15 @@ with components:
 
 - n_failures:
 
-  Total number of realisation-level evaluations that failed and were
-  dropped from the update (or, in the final refresh, returned as they
-  are in `obs_ensemble`).
+  Total number of realisation-level evaluations that failed, including
+  the last run of the returned ensemble.
 
 - missed_update:
 
-  Integer indices of the realisations that missed at least one update
-  because their model run failed. They stay in `par_ensemble` but are
-  not posterior draws. When there are any, the call gives a warning of
-  class `pesto_missed_update_warning`.
+  Rows of `prior_ensemble` whose model run failed before an update. They
+  cannot become posterior draws, so they leave the ensemble at that
+  point. When there are any, the call gives a warning of class
+  `pesto_missed_update_warning`.
 
 - converged:
 

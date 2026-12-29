@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -194,14 +194,13 @@ measurements.</p>
 <span>  seed           <span class="op">=</span> <span class="fl">20260902L</span>,</span>
 <span>  verbose        <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: 2 of 120 realisations missed at least one update because their model</span></span>
-<span><span class="co">#&gt; run failed. They stay in the returned ensemble but are not posterior draws, and</span></span>
-<span><span class="co">#&gt; they distort its spread. Leave out the rows listed in `$missed_update`.</span></span>
+<span><span class="co">#&gt; Warning: 2 of 120 realisations are not in the result, because their model run</span></span>
+<span><span class="co">#&gt; failed before an update. The rows of the prior are in `$missed_update`.</span></span>
 <span></span>
 <span><span class="va">tab_post</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">par_ensemble</span><span class="op">[</span>, <span class="op">-</span><span class="fl">1L</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">tab_post</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="co">#&gt;        r    b_max       b0 </span></span>
-<span><span class="co">#&gt;    0.071 1423.444   14.949</span></span></code></pre></div>
+<span><span class="co">#&gt;       r   b_max      b0 </span></span>
+<span><span class="co">#&gt;    0.07 1425.62   15.44</span></span></code></pre></div>
 <table class="table">
 <caption>Recovery of the three growth parameters from 12 noisy biomass
 measurements, over 120 realisations.</caption>
@@ -226,41 +225,43 @@ measurements, over 120 realisations.</caption>
 <td align="left">r</td>
 <td align="left">per day</td>
 <td align="right">0.065</td>
-<td align="right">0.071</td>
-<td align="right">0.006</td>
-<td align="right">0.206</td>
+<td align="right">0.07</td>
+<td align="right">0.005</td>
+<td align="right">0.170</td>
 </tr>
 <tr class="even">
 <td align="left">b_max</td>
 <td align="left">g/m2</td>
 <td align="right">1450.000</td>
-<td align="right">1423.444</td>
-<td align="right">46.086</td>
-<td align="right">0.154</td>
+<td align="right">1425.62</td>
+<td align="right">41.192</td>
+<td align="right">0.138</td>
 </tr>
 <tr class="odd">
 <td align="left">b0</td>
 <td align="left">g/m2</td>
 <td align="right">18.000</td>
-<td align="right">14.949</td>
-<td align="right">5.406</td>
-<td align="right">0.346</td>
+<td align="right">15.44</td>
+<td align="right">5.141</td>
+<td align="right">0.329</td>
 </tr>
 </tbody>
 </table>
 <p>Not every realisation survives. The smoother is unbounded, so a
-member can be pushed to a parameter value the model cannot integrate;
-PESTO records those as failures rather than dropping them silently, and
-<code>on_failure = "na"</code> carries them forward so the rest of the
-ensemble is not thrown away. That is also the template’s default, which
-in addition warns at each evaluation that had a failure; setting it
-explicitly, as above, keeps the behaviour and drops the warning.
+member can be pushed to a parameter value the model cannot integrate.
+With <code>on_failure = "na"</code> the run goes on without that member:
+PESTO leaves it out of the result, warns, and lists its row of the prior
+in <code>missed_update</code>. That is also the template’s default,
+which in addition warns at each evaluation that had a failure; setting
+it explicitly, as above, drops those extra warnings.
 <code>on_failure = "stop"</code> stops at the first failure instead.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span><span class="op">$</span><span class="va">failure_rate</span></span>
-<span><span class="co">#&gt; [1] 0.01203704</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">tab_post</span><span class="op">[</span>, <span class="st">"b0"</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] -2.368459 27.322834</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.001870907</span></span>
+<span><span class="va">fit</span><span class="op">$</span><span class="va">missed_update</span></span>
+<span><span class="co">#&gt; [1]  67 105</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">tab_post</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 118</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="did-the-misfit-fall">Did the misfit fall?<a class="anchor" aria-label="anchor" href="#did-the-misfit-fall"></a>
@@ -274,8 +275,8 @@ the run’s long-format <code>$phi</code> slot casts to directly.</p>
 <code class="sourceCode R"><span><span class="va">tab_phi_wide</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/dcast.data.table.html" class="external-link">dcast</a></span><span class="op">(</span></span>
 <span>  <span class="va">fit</span><span class="op">$</span><span class="va">phi</span>, <span class="va">iteration</span> <span class="op">~</span> <span class="va">realisation</span>, value.var <span class="op">=</span> <span class="st">"phi"</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co"># The realisations that failed carry no misfit; they are dropped here so the</span></span>
-<span><span class="co"># trajectory plot shows only the members that completed every iteration.</span></span>
+<span><span class="co"># A realisation that failed has no misfit from then on, so the plot shows only</span></span>
+<span><span class="co"># the members that completed every iteration.</span></span>
 <span><span class="va">vec_complete</span> <span class="op">&lt;-</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">tab_phi_wide</span>, <span class="va">anyNA</span>, <span class="fu"><a href="https://rdrr.io/r/base/logical.html" class="external-link">logical</a></span><span class="op">(</span><span class="fl">1L</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/plot_phi.html">plot_phi</a></span><span class="op">(</span><span class="va">tab_phi_wide</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">vec_complete</span><span class="op">)</span>, with <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span>,</span>
 <span>         show_reals <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -292,7 +293,7 @@ cannot fit away.
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">vec_mean_phi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">iterations</span>, <span class="va">`[[`</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1L</span><span class="op">)</span>, <span class="st">"mean_phi"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">vec_mean_phi</span>, <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 1287.3  341.0   82.6   32.2   25.2   23.4   18.4   17.0</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 1287.3  341.0   82.6   32.0   25.0   19.6   17.5   16.6</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="what-the-data-did-to-the-prior">What the data did to the prior<a class="anchor" aria-label="anchor" href="#what-the-data-did-to-the-prior"></a>
@@ -318,6 +319,8 @@ trajectories the posterior ensemble predicts, and the measurements
 themselves on the same axes.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tab_prior_obs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pesto_evaluate.html">pesto_evaluate</a></span><span class="op">(</span><span class="va">crop</span>, <span class="va">prior</span><span class="op">)</span></span>
+<span><span class="co"># The result can have fewer realisations than the prior.</span></span>
+<span><span class="va">n_post</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">obs_ensemble</span><span class="op">)</span></span>
 <span><span class="va">tab_fan</span> <span class="op">&lt;-</span> <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/rbindlist.html" class="external-link">rbindlist</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a></span><span class="op">(</span></span>
 <span>    day <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="va">vec_days</span>, each <span class="op">=</span> <span class="va">s1_real</span><span class="op">)</span>,</span>
@@ -326,9 +329,9 @@ themselves on the same axes.</p>
 <span>    ensemble <span class="op">=</span> <span class="st">"prior"</span></span>
 <span>  <span class="op">)</span>,</span>
 <span>  <span class="fu">data.table</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table</a></span><span class="op">(</span></span>
-<span>    day <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="va">vec_days</span>, each <span class="op">=</span> <span class="va">s1_real</span><span class="op">)</span>,</span>
+<span>    day <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="va">vec_days</span>, each <span class="op">=</span> <span class="va">n_post</span><span class="op">)</span>,</span>
 <span>    biomass <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">obs_ensemble</span><span class="op">[</span>, <span class="op">-</span><span class="fl">1L</span><span class="op">]</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>    real <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">s1_real</span><span class="op">)</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">vec_days</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    real <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n_post</span><span class="op">)</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">vec_days</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>    ensemble <span class="op">=</span> <span class="st">"posterior"</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span><span class="op">)</span></span>
@@ -375,7 +378,7 @@ reaching into PESTO’s internals.</p>
 <span><span class="va">man</span><span class="op">@</span><span class="va">method</span></span>
 <span><span class="co">#&gt; [1] "ies_callback"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">schema_version</span></span>
-<span><span class="co">#&gt; [1] "1.1.0"</span></span>
+<span><span class="co">#&gt; [1] "1.2.0"</span></span>
 <span><span class="fu"><a href="../reference/verify_manifest.html">verify_manifest</a></span><span class="op">(</span><span class="va">man</span><span class="op">)</span><span class="op">$</span><span class="va">ok</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
 </div>
@@ -437,7 +440,7 @@ this problem, in milliseconds over one hundred repetitions.</p>
 <span>  <span class="op">}</span> <span class="co"># ends i1, over the timing repetitions</span></span>
 <span><span class="op">)</span><span class="op">[[</span><span class="st">"elapsed"</span><span class="op">]</span><span class="op">]</span> <span class="op">/</span> <span class="va">s1_rep</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">elapsed_ms</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.11</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.07</span></span></code></pre></div>
 <p><strong>The decomposition backend.</strong> The update needs a
 singular value decomposition, and the fastest algorithm depends on the
 shape of the problem. <code><a href="../reference/adaptive_svd.html">adaptive_svd()</a></code> picks one;
@@ -452,7 +455,7 @@ problem, because the choice only starts to matter at that size.</p>
 <span><span class="va">res_svd</span><span class="op">$</span><span class="va">method_used</span></span>
 <span><span class="co">#&gt; [1] "rsvd (Halko-Martinsson-Tropp)"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">res_svd</span><span class="op">$</span><span class="va">time_ms</span>, <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 8.7</span></span>
+<span><span class="co">#&gt; [1] 6.2</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">res_svd</span><span class="op">$</span><span class="va">d</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fl">5L</span><span class="op">)</span><span class="op">]</span>, <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 52.23 51.33 50.47 50.02 49.74</span></span></code></pre></div>
 <p><code><a href="../reference/ensemble_solution_adaptive.html">ensemble_solution_adaptive()</a></code> is the same kernel with
@@ -479,11 +482,11 @@ rest are along for the ride:</p>
 <span>  <span class="va">vec_phi_final</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">vec_phi_final</span><span class="op">)</span><span class="op">]</span>, current_size <span class="op">=</span> <span class="va">s1_real</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">sizing</span><span class="op">$</span><span class="va">recommended_size</span></span>
-<span><span class="co">#&gt; [1] 180</span></span>
+<span><span class="co">#&gt; [1] 120</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">sizing</span><span class="op">$</span><span class="va">cv_phi</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.78</span></span>
+<span><span class="co">#&gt; [1] 0.418</span></span>
 <span><span class="va">sizing</span><span class="op">$</span><span class="va">reasoning</span></span>
-<span><span class="co">#&gt; [1] "High CV (0.779566 &gt; 0.450000): increasing ensemble size"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "CV and ESS are within targets: maintaining current size"</span></span></code></pre></div>
 <p><strong>A first look at the surrogate.</strong> When the forward
 model is expensive, a Gaussian process trained on the ensemble can stand
 in for some of its evaluations. <code><a href="../reference/surrogate_ensemble_update.html">surrogate_ensemble_update()</a></code>
@@ -541,16 +544,16 @@ table:</p>
 <h2 id="read">Read<a class="anchor" aria-label="anchor" href="#read"></a>
 </h2>
 <p>The inversion recovers the season it was given. The growth rate comes
-back at 0.071 per day against a truth of 0.065, the ceiling at 1423 g/m2
-against 1450, and the starting biomass at 14.9 g/m2 against 18. The mean
+back at 0.07 per day against a truth of 0.065, the ceiling at 1426 g/m2
+against 1450, and the starting biomass at 15.4 g/m2 against 18. The mean
 misfit falls from 1287 at the first iteration to 17 at the eighth, with
 99 per cent of that whole reduction achieved by the fourth iteration;
 the rest is the tail visible in the first figure.</p>
 <p>The second half of the question was which parameters the data pin
 down, and the answer is in the ratio column of the recovery table.
-Conditioning cuts the ceiling’s spread to 15 per cent of its prior
-spread and the growth rate’s to 21 per cent, while the starting biomass
-keeps 35 per cent of its prior spread. That ordering is mechanistically
+Conditioning cuts the ceiling’s spread to 14 per cent of its prior
+spread and the growth rate’s to 17 per cent, while the starting biomass
+keeps 33 per cent of its prior spread. That ordering is mechanistically
 what a season of biomass measurements should teach: the ceiling is read
 almost directly off the plateau, the growth rate off the slope through
 the middle of the season, and the starting biomass only weakly off a
@@ -561,20 +564,19 @@ of 29 g/m2 averaged across the twelve measurement days. That is the
 spread of modelled trajectories alone, so it should and does sit below
 the 45 g/m2 of measurement noise: the ensemble has narrowed to the band
 the data support without narrowing onto a single curve.</p>
-<p>The run is not perfectly clean, and the diagnostics say so. 1.2 per
-cent of forward evaluations returned nothing: a small number of
-realisations were pushed to a starting biomass below zero, where the
-growth model has no trajectory to return, and the lowest posterior value
-of <code>b0</code> is -2.4 g/m2. Those realisations appear as gaps in
-the posterior fan rather than as a silently shortened ensemble, which is
-the behaviour to want: a failure that is counted can be reasoned about,
-and <code>on_failure = "stop"</code> is available when it should abort
-the run instead.</p>
-<p><code><a href="../reference/adaptive_ensemble_size.html">adaptive_ensemble_size()</a></code> recommends 180 realisations
+<p>The run is not perfectly clean, and the diagnostics say so. 2 of the
+120 realisations were pushed to a starting biomass below zero, where the
+growth model has no trajectory to return. They missed an update, so they
+are not posterior draws, and the posterior has 118 realisations. The
+warning and <code>missed_update</code> keep that visible. Count rows
+from the result, not from the prior, in any code that follows.
+<code>on_failure = "stop"</code> is available when a failure should
+abort the run instead.</p>
+<p><code><a href="../reference/adaptive_ensemble_size.html">adaptive_ensemble_size()</a></code> recommends 120 realisations
 against the 120 used here, because the coefficient of variation of the
-final misfit is 0.78: a few realisations still fit markedly better than
+final misfit is 0.42: a few realisations still fit markedly better than
 the rest, and more of them would even that out. One update of the C++
-kernel costs 0.11 milliseconds on this problem, with the decomposition
+kernel costs 0.07 milliseconds on this problem, with the decomposition
 backend chosen automatically as rsvd (Halko-Martinsson-Tropp); both sit
 far below the cost of a real forward model, which is the regime the
 whole design assumes.</p>
@@ -671,7 +673,7 @@ versions follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.12.1</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.13.0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
 <span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         </span></span>

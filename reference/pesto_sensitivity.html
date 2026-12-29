@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.12.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -85,10 +85,12 @@ whatever was actually computed.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list of class <code>pesto_sen_result</code>. For <code>method = "morris"</code>,
-<code>sensitivity</code> holds the results; Sobol results are left in the files
-pestpp-sen writes. A failed run is an error of class <code>pesto_pestpp_error</code>,
-as in <code><a href="pesto_ies.html">pesto_ies()</a></code>.</p>
+    <p>A list of class <code>pesto_sen_result</code>. <code>sensitivity</code> is a data.table.
+For <code>method = "morris"</code> it has one row per parameter, for the objective
+function. For <code>method = "sobol"</code> it has one row per output and parameter,
+with the first-order index <code>s_i</code> and the total index <code>st_i</code>; the output
+<code>phi</code> is the objective function. A failed run is an error of class
+<code>pesto_pestpp_error</code>, as in <code><a href="pesto_ies.html">pesto_ies()</a></code>.</p>
     </div>
 
     <div class="section level2">

@@ -46,10 +46,12 @@ pesto_sensitivity(
 
 ## Value
 
-A list of class `pesto_sen_result`. For `method = "morris"`,
-`sensitivity` holds the results; Sobol results are left in the files
-pestpp-sen writes. A failed run is an error of class
-`pesto_pestpp_error`, as in
+A list of class `pesto_sen_result`. `sensitivity` is a data.table. For
+`method = "morris"` it has one row per parameter, for the objective
+function. For `method = "sobol"` it has one row per output and
+parameter, with the first-order index `s_i` and the total index `st_i`;
+the output `phi` is the objective function. A failed run is an error of
+class `pesto_pestpp_error`, as in
 [`pesto_ies()`](https://max578.github.io/PESTO/reference/pesto_ies.md).
 
 ## Examples

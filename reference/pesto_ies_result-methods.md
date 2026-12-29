@@ -58,7 +58,7 @@ fit <- pesto_ies_callback(function(t) t %*% t(G), prior, obs,
 print(fit)
 #> <pesto_ies_result>  driver: callback (in-process)
 #>   3 parameter(s), 6 observation(s), 50 realisation(s)
-#>   4 iteration(s), 250 forward evaluation(s), 0.003s runtime
+#>   4 iteration(s), 250 forward evaluation(s), 0.002s runtime
 #>   mean phi: 2.027e+04 -> 7.864 over 4 step(s)
 #>   final spread-ESS ratio: 0.649
 #>   failure rate: 0.0%

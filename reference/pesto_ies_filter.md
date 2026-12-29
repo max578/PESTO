@@ -131,9 +131,10 @@ pesto_ies_filter(
 
 - on_failure:
 
-  Character. `"na"` (default) tolerates failed realisations, lists them
-  in `missed_update` and warns; `"stop"` aborts on any failure. A run
-  fails when any of its outputs is missing or infinite.
+  Character. `"na"` (default) leaves failed realisations out of the
+  ensemble, lists them in `missed_update` and warns; `"stop"` aborts on
+  any failure. A run fails when any of its outputs is missing or
+  infinite.
 
 - verbose:
 
@@ -177,12 +178,12 @@ components:
 
 - par_ensemble:
 
-  Final parameter ensemble (data.table).
+  Final parameter ensemble (data.table), without the realisations in
+  `missed_update`.
 
 - obs_ensemble:
 
-  Final simulated-observation ensemble, full `nobs` columns
-  (data.table).
+  Model output of `par_ensemble`, full `nobs` columns (data.table).
 
 - windows:
 
@@ -202,7 +203,8 @@ components:
 
 - missed_update:
 
-  Indices of the realisations that missed at least one update, as in
+  Rows of `prior_ensemble` that left the ensemble because their model
+  run failed, as in
   [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md).
 
 - fidelity:
