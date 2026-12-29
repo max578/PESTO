@@ -80,8 +80,8 @@ applied within each window's inner update. Read \emph{When to use it} in
 \code{method = "distance"}, give the distances (or \code{obs_coords}) for all of
 \code{obs}; each window uses the columns of its own observations.}
 
-\item{on_failure}{Character. \code{"na"} (default) tolerates failed
-realisations, lists them in \code{missed_update} and warns; \code{"stop"} aborts
+\item{on_failure}{Character. \code{"na"} (default) leaves failed realisations
+out of the ensemble, lists them in \code{missed_update} and warns; \code{"stop"} aborts
 on any failure. A run fails when any of its outputs is missing or
 infinite.}
 
@@ -111,9 +111,10 @@ A list of class
 \describe{
 \item{phi}{data.table of per-realisation phi by window (on that
 window's observation block).}
-\item{par_ensemble}{Final parameter ensemble (data.table).}
-\item{obs_ensemble}{Final simulated-observation ensemble, full
-\code{nobs} columns (data.table).}
+\item{par_ensemble}{Final parameter ensemble (data.table), without the
+realisations in \code{missed_update}.}
+\item{obs_ensemble}{Model output of \code{par_ensemble}, full \code{nobs} columns
+(data.table).}
 \item{windows}{List of per-window metadata: assimilated indices,
 lambda, the window's ES-MDA inflation schedule \code{mda_alpha},
 mean phi, per-parameter ensemble mean and standard
@@ -122,8 +123,8 @@ failure count.}
 \item{runtime_seconds, n_forward_evals, failure_rate}{Run totals.}
 \item{n_failures}{Total number of realisation-level evaluations that
 failed, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
-\item{missed_update}{Indices of the realisations that missed at least
-one update, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
+\item{missed_update}{Rows of \code{prior_ensemble} that left the ensemble
+because their model run failed, as in \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
 \item{fidelity}{Multi-fidelity provenance (or \code{NULL}), as in
 \code{\link[=pesto_ies_callback]{pesto_ies_callback()}}.}
 \item{obs_perturbation}{Assimilation-scheme provenance: \code{scheme}, the

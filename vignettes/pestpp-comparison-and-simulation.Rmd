@@ -176,8 +176,8 @@ Two columns of the original study are left out because they do not compare the
 methods fairly. **Times:** the model command given to the external programs
 started a new R session for every run, so their times measure R starting up.
 **Interval coverage:** neither ensemble method perturbed the observations.
-PESTO did not do so at the time, and `pestpp-ies` does not unless told to. The
-intervals of both were therefore far too narrow.
+PESTO did not do so at the time, and `pestpp-ies` does not unless told to, which
+`pesto_ies()` now does. The intervals of both were therefore far too narrow.
 
 ```{r accuracy-figure, fig.height = 4.5, fig.cap = "Median posterior error to the known truth, with inter-quartile bars, on a logarithmic axis. On the linear problem the three methods sit together; on the non-linear ODE the two ensemble methods stay close while the linearised deterministic posterior degrades by an order of magnitude with a long upper whisker across seeds."}
 ggplot2::ggplot(primary, ggplot2::aes(method, rmse_med, colour = method)) +
@@ -203,13 +203,16 @@ ggplot2::ggplot(primary, ggplot2::aes(method, rmse_med, colour = method)) +
 The benchmark above compares algorithms. A separate question is whether
 PESTO, used as a *driver* for `pestpp-ies` through `pesto_ies()`, reproduces
 what invoking the binary directly would give. The conformance arm of the
-PEST, PEST++ and PESTO benchmark harness answered that on 2026-07-16, running
+PEST, PEST++ and PESTO benchmark harness answered that on 2026-12-27, running
 the same problem, the same prior ensemble and the same options twice, once
 through the harness calling the binary itself and once through PESTO, and
-comparing the posterior ensembles element by element: the two agreed to the
-last bit, with a maximum absolute difference of zero. That record is cited
-here, not recomputed: reproducing it needs the external `pestpp-ies` binary,
-which no package build can assume.
+comparing the posterior ensembles element by element. When the control file set
+`ies_no_noise`, the two agreed to the last bit, both with noise and without.
+When it did not, they differed, because `pesto_ies()` then turns observation
+noise on and `pestpp-ies` does not. Set the option in the control file to get
+the same result from both. That record is cited here, not recomputed:
+reproducing it needs the external `pestpp-ies` binary, which no package build
+can assume.
 
 ### A worked example that runs here
 
@@ -526,9 +529,9 @@ algorithm classes and not their size on a real simulator-backed calibration,
 where the model itself takes most of the time. The frozen PESTO results
 predate its current default, which perturbs the observations for each
 realisation. The benchmark says nothing about speed or about interval
-coverage. The conformance result cited above covers one problem, one
-option set and one binary version, so it establishes that PESTO drove
-`pestpp-ies` faithfully in that configuration rather than in every
+coverage. The conformance result cited above covers one problem and one
+binary version, with noise on and off, so it establishes that PESTO drove
+`pestpp-ies` faithfully in those configurations rather than in every
 configuration. The worked example compares PESTO against a reference
 implementation shipped in the same package, which is a weaker independence
 than the external-binary comparison; the external comparison is the frozen
@@ -566,7 +569,7 @@ observation perturbation. The frozen cross-tool benchmark was run on
 `r mt$generated_on` with PESTO `r mt$tool_versions[["PESTO"]]`, classic PEST
 `r mt$tool_versions[["PEST (classic)"]]` and `pestpp-ies`
 `r mt$tool_versions[["PEST++ (pestpp-ies)"]]`, twenty seeds per cell; the
-conformance result cited in the *Do* section was run on 2026-07-16 against
+conformance result cited in the *Do* section was run on 2026-12-27 against
 `pestpp-ies` 5.2.16. Neither is recomputed here. Package versions for this
 rendering follow.
 

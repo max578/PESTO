@@ -7,16 +7,18 @@
 read_ensemble(file, format = c("csv", "binary"))
 }
 \arguments{
-\item{file}{Character. Path to ensemble file.}
+\item{file}{Character. Path to the file.}
 
-\item{format}{Character. One of "csv" (default) or "binary".}
+\item{format}{Character. \code{"csv"} (default) or \code{"binary"}.}
 }
 \value{
-A data.table with realisations as rows and parameters/observations as columns.
-The first column \code{real_name} contains realisation names.
+A data.table with one row per realisation and one column per parameter
+or observation. The first column, \code{real_name}, holds the realisation names.
+For a Jacobian the rows are observations and \code{real_name} holds their names.
 }
 \description{
-Reads PEST++ ensemble files in CSV or binary (.jcb/.jco) format.
+Reads an ensemble or a Jacobian that PEST or PEST++ wrote, as CSV or as a
+binary file (\code{.jcb}, \code{.jco} or \code{.bin}).
 }
 \examples{
 set.seed(1L)

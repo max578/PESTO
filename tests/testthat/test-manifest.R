@@ -296,3 +296,106 @@ test_that("manifest constructor rejects invalid format slot value", {
     "format"
   )
 })
+
+test_that("a change of any field is detected, in memory and on disk", {
+  m <- as_manifest(make_fit(), seed = 1L, run_id = "fields",
+                   apsim_version = "2026.5")
+  dir <- tempfile("fields_")
+  dir.create(dir)
+  file <- file.path(dir, "run.yaml")
+  write_manifest(m, file)
+  back <- read_manifest(file)
+  expect_true(verify_manifest(back)$ok)
+
+  other <- list(
+    run_id = "x", schema_version = "9", apsim_version = "x",
+    pesto_version = "0", timestamp = m@timestamp + 60, method = "ies_filter",
+    noptmax = 9L, lambda_schedule = m@lambda_schedule + 1e-6,
+    failure_rate = 0.5, fidelity = list(type = "x"),
+    obs_perturbation = list(scheme = "none"),
+    summary = list(abstained = TRUE, reason = "x", detail = "x"),
+    params = stats::setNames(m@params, rev(names(m@params))),
+    outputs = stats::setNames(m@outputs, names(m@outputs)[c(1, 6:2)]),
+    weights = stats::setNames(m@weights, rev(names(m@weights))),
+    obs_target = stats::setNames(m@obs_target, rev(names(m@obs_target)))
+  )
+  relabelled <- m@params
+  relabelled$real_name <- rev(relabelled$real_name)
+  for (from in list(m, back)) {
+    for (field in names(other)) {
+      changed <- from
+      S7::prop(changed, field) <- other[[field]]
+      expect_false(verify_manifest(changed)$ok, label = field)
+    }
+    changed <- from
+    changed@params <- relabelled
+    expect_false(verify_manifest(changed)$ok)
+  }
+
+  # Any single number.
+  for (field in c("params", "outputs", "weights", "obs_target", "seed")) {
+    changed <- m
+    value <- S7::prop(m, field)
+    if (is.data.frame(value)) {
+      value[2L, 2L] <- value[2L, 2L] + 1e-12
+    } else {
+      value[1L] <- value[1L] + 1L
+    }
+    S7::prop(changed, field) <- value
+    v <- verify_manifest(changed)
+    expect_false(v$ok, label = field)
+    expect_match(v$message, "data differ")
+  }
+
+  # An edit of the text file.
+  yaml <- readLines(file)
+  writeLines(sub("scheme: mda", "scheme: none", yaml), file)
+  v <- verify_manifest(read_manifest(file))
+  expect_false(v$ok)
+  expect_match(v$message, "data are unchanged")
+})
+
+test_that("a manifest records how the observations entered the update", {
+  fit <- make_fit()
+  expect_equal(as_manifest(fit)@obs_perturbation,
+               list(scheme = "mda", alpha = c(3, 3, 3)))
+  fit$obs_perturbation <- list(scheme = "none", alpha = rep(NA, 3L))
+  expect_equal(as_manifest(fit)@obs_perturbation, list(scheme = "none"))
+  fit$obs_perturbation <- list(scheme = "mda", alpha = list(1, c(2, 2)))
+  expect_equal(as_manifest(fit)@obs_perturbation,
+               list(scheme = "mda", alpha = c(1, 2, 2), steps = c(1L, 2L)))
+})
+
+test_that("every kind of manifest verifies after a trip through its file", {
+  fit <- make_fit()
+  schema <- pesto_obs_schema(
+    outputs = data.frame(name = "o1", quantity = "grain \"yield\"", unit = "t/ha",
+                         verified_on = as.Date("2026-06-09"))
+  )
+  multi <- list(type = "multifidelity", schedule = c(0L, 1L, 1L),
+                final_level = 1L, n_levels = 2L, costs = c(1 / 3, 1))
+  windows <- fit
+  windows$obs_perturbation$alpha <- list(c(3, 3), 1.7)
+  manifests <- list(
+    as_manifest(fit), as_manifest(fit, seed = 2L, obs_schema = schema),
+    as_manifest(fit, fidelity = multi), as_manifest(windows),
+    as_manifest(pesto_abstention("degenerate_ensemble", detail = "a: b\n'c'"))
+  )
+  for (m in manifests) {
+    file <- tempfile(fileext = ".yaml")
+    write_manifest(m, file)
+    v <- verify_manifest(read_manifest(file))
+    expect_true(v$ok)
+    expect_null(v$message)
+  }
+})
+
+test_that("a manifest without a manifest_hash is checked for its numbers", {
+  m <- as_manifest(make_fit(), seed = 1L)
+  m@manifest_hash <- NA_character_
+  v <- verify_manifest(m)
+  expect_true(v$ok)
+  expect_match(v$message, "only the numbers")
+  m@params[1L, 2L] <- 0
+  expect_false(verify_manifest(m)$ok)
+})

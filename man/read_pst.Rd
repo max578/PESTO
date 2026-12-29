@@ -12,23 +12,33 @@ read_pst(file)
 \value{
 A list of class \code{pesto_pst} containing:
 \describe{
-\item{control_data}{Control section parameters (NPAR, NOBS, etc.)}
-\item{parameter_groups}{data.table of parameter group definitions}
-\item{parameters}{data.table of parameter data}
-\item{observation_groups}{data.table of observation group definitions}
-\item{observations}{data.table of observation data}
+\item{control_data}{List of control variables: \code{rstfle}, \code{pestmode}, the
+counts \code{npar}, \code{nobs}, \code{npargp}, \code{nprior}, \code{nobsgp}, \code{ntplfle} and
+\code{ninsfle}, and \code{noptmax}}
+\item{parameter_groups}{data.table of parameter groups}
+\item{parameters}{data.table of parameters}
+\item{tied_parameters}{data.table of tied parameters (\code{parnme}) and the
+parameter each is tied to (\code{partied})}
+\item{observation_groups}{data.table of observation groups}
+\item{observations}{data.table of observations}
 \item{model_command}{Character vector of model command lines}
-\item{template_files}{data.table of template/model input file pairs}
-\item{instruction_files}{data.table of instruction/model output file pairs}
-\item{prior_information}{data.table of prior information (if present)}
-\item{pestpp_options}{Named list of ++ options}
+\item{io_files}{data.table of file pairs: template and model input files
+first, then instruction and model output files}
+\item{prior_information}{Character vector of prior information lines}
+\item{pestpp_options}{Named list of \verb{++} options}
+\item{lines}{The file as it was read}
+\item{file}{Path of the file}
 }
+A part that the file does not have is \code{NULL}.
 }
 \description{
-Parses a PEST/PEST++ control file and returns a structured list
-containing all sections: control data, parameter groups, parameter
-data, observation groups, observation data, model command, and
-template/instruction file pairs.
+Reads a PEST or PEST++ control file. The parts listed below become tables or
+vectors that you can change, and \code{\link[=write_pst]{write_pst()}} writes a control file with the
+changes and everything else as it was.
+}
+\details{
+Sections that point to other files (\verb{* parameter data external} and similar)
+and the \verb{* control data keyword} section are kept but not parsed.
 }
 \examples{
 pars <- data.table::data.table(

@@ -15,8 +15,9 @@ pesto_sweep(
 \arguments{
 \item{pst_file}{Character. Path to the .pst control file.}
 
-\item{par_ensemble}{data.frame, or path to a CSV file. Parameter ensemble.
-It is written or copied to \code{sweep_in.csv} in \code{working_dir}.}
+\item{par_ensemble}{data.frame, or path to a CSV or PEST++ binary file.
+Parameter ensemble. It is written to \code{sweep_in.csv} in \code{working_dir}, and
+the results to \code{sweep_out.csv}, whatever names the control file gives.}
 
 \item{exe}{Character. Path to pestpp-swp executable.}
 

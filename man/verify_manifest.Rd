@@ -13,14 +13,18 @@ verify_manifest(manifest, ...)
 }
 \value{
 A list with \code{ok} (\code{TRUE}, \code{FALSE}, or \code{NA} -- see Details),
-\code{stored} (the manifest's recorded hash), \code{recomputed} (the hash
-computed from current data), and \code{message} (\code{NULL} for verifiable
-formats, otherwise an explanation).
+\code{stored} (the recorded hash), \code{recomputed} (the hash computed now), and
+\code{message} (\code{NULL} when everything was checked and agrees, otherwise an
+explanation). The two hashes are the \code{data_hash} when the data differ,
+and the \code{manifest_hash} otherwise.
 }
 \description{
-Recomputes the SHA-256 hash over \verb{(params, outputs, weights, obs_target, seed)} and compares against the stored \code{data_hash}. Use
-this after \code{\link[=read_manifest]{read_manifest()}} to confirm the data files have not been
-tampered with or silently re-saved.
+Recomputes the two SHA-256 hashes of a manifest and compares them with the
+stored ones. \code{data_hash} covers the numbers, and \code{manifest_hash} the names,
+row labels and every other field. Use this after \code{\link[=read_manifest]{read_manifest()}} to confirm
+that the files have not changed. A manifest without a \code{manifest_hash}, such as
+one from PESTO 0.12 or earlier, is checked for its numbers only, and \code{message}
+says so.
 }
 \details{
 When the manifest's \code{format} slot is \code{"csv"}, the on-disk data has

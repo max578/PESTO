@@ -75,12 +75,16 @@ earlier run in the same directory is left in place and never returned.
 
 \section{Observation noise}{
 
-From version 5.2.10, pestpp-ies assimilates the observations without noise
-unless the control file says otherwise. The resulting ensemble is too narrow
-to be read as uncertainty. PESTO keeps that PEST++ default and gives a
-warning of class \code{pesto_no_noise_warning} when it applies. Set
-\code{extra_args = list(ies_no_noise = "false")} to use observation noise, or
-\code{"true"} to run without it and without the warning.
+PESTO runs pestpp-ies with observation noise, so that the ensemble can be read
+as uncertainty. From version 5.2.10, pestpp-ies itself leaves the noise out
+unless told otherwise, and its ensemble is then too narrow. PESTO sets
+\code{ies_no_noise(false)} in the copy of the control file that it runs, unless
+the control file or \code{extra_args} sets \code{ies_no_noise}. Use
+\code{extra_args = list(ies_no_noise = "true")} for a run without noise.
+
+A control file with a \verb{* control data keyword} section cannot take the option.
+It runs as it is, with a warning of class \code{pesto_no_noise_warning} when
+pestpp-ies leaves the noise out.
 }
 
 \examples{

@@ -194,7 +194,7 @@ test_that("noptmax changes the control file PEST++ reads", {
   read_noptmax <- function(n) {
     f <- .pesto_run_control_file(tf, tempdir(), noptmax = n)
     lines <- readLines(f)
-    .pst_read_noptmax(lines, .pst_section_index(lines, "control data"))
+    .pst_parse(lines)$control_data$noptmax
   }
 
   expect_equal(read_noptmax(1L), 1L)
@@ -222,7 +222,7 @@ test_that("noptmax = NULL leaves the file's own iteration cap alone", {
   out <- readLines(run_file)
 
   expect_equal(
-    .pst_read_noptmax(out, .pst_section_index(out, "control data")), 13L
+    .pst_parse(out)$control_data$noptmax, 13L
   )
   expect_true(any(grepl("^\\+\\+ies_num_reals\\(6\\)$", out)))
 })
@@ -245,9 +245,7 @@ test_that("pesto_ies and pesto_glm default to the file's own iteration cap", {
     .find_pestpp_exe = function(name, exe = NULL) name,
     .pesto_run_pestpp = function(exe, pst_file, working_dir, verbose = TRUE) {
       lines <- readLines(pst_file)
-      seen$noptmax <- .pst_read_noptmax(
-        lines, .pst_section_index(lines, "control data")
-      )
+      seen$noptmax <- .pst_parse(lines)$control_data$noptmax
       0L
     }
   )
@@ -460,4 +458,14 @@ test_that("an unresolvable binary names every way to supply one", {
     "PESTPP_NONESUCH_EXE_PATH"
   )
   expect_error(.find_pestpp_exe("pestpp-nonesuch"), "does not bundle")
+})
+
+test_that("replacing one of two options on a line keeps the other", {
+  lines <- c("pcf", "++ies_num_reals(5) ++overdue_giveup_fac(3) # note",
+             "++# a comment")
+  expect_identical(
+    .pst_set_plusplus(lines, list(ies_num_reals = 100000)),
+    c("pcf", "++overdue_giveup_fac(3)", "++# a comment",
+      "++ies_num_reals(100000)")
+  )
 })

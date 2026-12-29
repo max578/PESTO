@@ -19,64 +19,9 @@
 # started at (1, 1), well away from the solution, so an honoured `noptmax` and
 # an ignored one give visibly different answers.
 
-.pestpp_exe <- function(name) {
-  dir <- Sys.getenv("PESTPP_BIN")
-  if (nzchar(dir) && file.exists(file.path(dir, name))) {
-    return(file.path(dir, name))
-  }
-  found <- Sys.which(name)
-  if (nzchar(found)) found else ""
-}
-
 skip_on_cran()
 skip_if(!nzchar(.pestpp_exe("pestpp-glm")),
         "no pestpp binary: put one on PATH or set PESTPP_BIN to run the real-binary oracle")
-
-# A fresh directory per run. Base R rather than withr, to keep the test suite's
-# dependency surface as it is.
-.real_dir <- function(tag) {
-  wd <- file.path(tempfile("pestpp_"), tag)
-  dir.create(wd, recursive = TRUE)
-  wd
-}
-
-# Build a complete, runnable PEST problem: a real model executable, a real
-# template, a real instruction file, and a control file written by PESTO.
-.real_problem <- function(wd) {
-  dir.create(wd, recursive = TRUE, showWarnings = FALSE)
-
-  writeLines(c(
-    "#!/bin/sh",
-    "k1=$(sed -n '1p' model.in)",
-    "k2=$(sed -n '2p' model.in)",
-    "awk -v a=\"$k1\" -v b=\"$k2\" 'BEGIN{printf \"%.6f\\n%.6f\\n\", 2*a+3*b, a+b}' > model.out"
-  ), file.path(wd, "model.sh"))
-  Sys.chmod(file.path(wd, "model.sh"), "0755")
-
-  writeLines(c("ptf $", "$k1            $", "$k2            $"),
-             file.path(wd, "model.tpl"))
-  # `l1` advances one line; it is not "go to line 1".
-  writeLines(c("pif $", "l1 !h1!", "l1 !h2!"), file.path(wd, "model.ins"))
-
-  pst <- create_pest_scenario(
-    parameters = data.table::data.table(
-      parnme = c("k1", "k2"), partrans = "none", parchglim = "relative",
-      parval1 = c(1.0, 1.0), parlbnd = c(-20, -20), parubnd = c(20, 20),
-      pargp = "g", scale = 1.0, offset = 0.0, dercom = 1L
-    ),
-    observations = data.table::data.table(
-      obsnme = c("h1", "h2"), obsval = c(13.0, 6.0),
-      weight = c(1.0, 1.0), obgnme = "og"
-    ),
-    model_command = "./model.sh",
-    template_files = data.table::data.table(tpl = "model.tpl", inp = "model.in"),
-    instruction_files = data.table::data.table(ins = "model.ins", out = "model.out")
-  )
-
-  f <- file.path(wd, "m.pst")
-  write_pst(pst, f)
-  f
-}
 
 
 test_that("PESTO writes a control file PEST++ accepts", {
@@ -147,7 +92,7 @@ test_that("pesto_ies() runs, and num_reals sizes the ensemble", {
   res <- pesto_ies(
     .real_problem(.real_dir("ies")),
     exe = .pestpp_exe("pestpp-ies"), num_reals = 8L, noptmax = 2L,
-    extra_args = list(ies_no_noise = "false"), verbose = FALSE
+    verbose = FALSE
   )
 
   expect_equal(res$exit_code, 0L)
@@ -156,14 +101,23 @@ test_that("pesto_ies() runs, and num_reals sizes the ensemble", {
   expect_true(mean(res$par_ensemble$k1) > 3.5)   # moved from 1 toward 5
 })
 
-test_that("pesto_ies() warns only when pestpp-ies drops the noise itself", {
-  run <- function(tag, args) {
-    pesto_ies(.real_problem(.real_dir(tag)), exe = .pestpp_exe("pestpp-ies"),
-              num_reals = 6L, noptmax = 1L, extra_args = args, verbose = FALSE)
+test_that("pesto_ies() uses observation noise unless told not to", {
+  # pestpp-ies saves the observations each realisation was fitted to.
+  spread <- function(tag, args = list(), option = NULL) {
+    pst_file <- .real_problem(.real_dir(tag))
+    cat(option, file = pst_file, append = TRUE)
+    expect_no_warning(
+      pesto_ies(pst_file, exe = .pestpp_exe("pestpp-ies"), num_reals = 6L,
+                noptmax = 1L, extra_args = args, verbose = FALSE)
+    )
+    fitted <- data.table::fread(
+      file.path(dirname(pst_file), "m_pesto.obs+noise.csv")
+    )
+    stats::sd(fitted$h1)
   }
-  expect_warning(run("silent", list()), class = "pesto_no_noise_warning")
-  expect_no_warning(run("noise", list(ies_no_noise = "false")))
-  expect_no_warning(run("chosen", list(ies_no_noise = "true")))
+  expect_gt(spread("default"), 0.1)
+  expect_equal(spread("argument", list(ies_no_noise = "true")), 0)
+  expect_equal(spread("file", option = "++IES_NO_NOISE(true)\n"), 0)
 })
 
 test_that("pesto_ies() stops when the model cannot run", {
@@ -181,8 +135,7 @@ test_that("pesto_ies() returns iteration 10 of a ten-iteration run", {
   pst_file <- .real_problem(.real_dir("ten"))
   res <- pesto_ies(
     pst_file, exe = .pestpp_exe("pestpp-ies"), num_reals = 4L, noptmax = 10L,
-    lambda_scale_fac = 1, extra_args = list(ies_no_noise = "false"),
-    verbose = FALSE
+    lambda_scale_fac = 1, verbose = FALSE
   )
   last <- file.path(dirname(pst_file), "m_pesto.10.par.csv")
   expect_true(file.exists(last))

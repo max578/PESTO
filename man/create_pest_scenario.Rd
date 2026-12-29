@@ -31,7 +31,8 @@ with columns \code{instruction_file}, \code{model_file}.}
 \item{pestpp_options}{Named list. PEST++ options.}
 }
 \value{
-A \code{pesto_pst} object.
+A \code{pesto_pst} object. Its \code{parameter_groups} table holds common
+derivative settings, which you can change.
 }
 \description{
 Builds a \code{pesto_pst} object from R data structures, without
