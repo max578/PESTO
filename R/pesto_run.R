@@ -634,7 +634,9 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' It needs no extra model runs.
 #'
 #' Use it with about 2.5 to 7 realisations per parameter. Below 2.5 the call gives
-#' a warning of class `pesto_small_ensemble_warning`. It cannot be combined with
+#' a warning of class `pesto_small_ensemble_warning`. The intervals are wider than
+#' the exact ones, and below 2.5 those of a parameter that the data say nothing
+#' about can be wider than its prior. The option cannot be combined with
 #' `inflation`, `localisation` or `obs_perturbation = "none"`.
 #'
 #' @section Correlated errors:

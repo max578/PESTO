@@ -269,7 +269,9 @@ each iteration, and corrects each fold with an estimate from the other four.
 It needs no extra model runs.
 
 Use it with about 2.5 to 7 realisations per parameter. Below 2.5 the call gives
-a warning of class \code{pesto_small_ensemble_warning}. It cannot be combined with
+a warning of class \code{pesto_small_ensemble_warning}. The intervals are wider than
+the exact ones, and below 2.5 those of a parameter that the data say nothing
+about can be wider than its prior. The option cannot be combined with
 \code{inflation}, \code{localisation} or \code{obs_perturbation = "none"}.
 }
 
