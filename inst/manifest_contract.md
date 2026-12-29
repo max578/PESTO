@@ -23,7 +23,8 @@ and row names and every other field except `format`. It persists as a YAML index
   `schema_version` (currently `1.2.0`) on any breaking change; consumers branch
   on it. `1.2.0` added `manifest_hash` and `obs_perturbation`; a manifest without
   them still reads and has only its numbers verified. `1.1.0` added the optional `obs_schema` descriptor over `1.0.0`
-  additively.
+  additively. Since PESTO 0.14.0, `obs_perturbation` can also hold
+  `crossfit_folds` and `obs_cov_hash`, with no change of schema version.
 - `format = "rds"` (default) is integrity-verifiable: `verify_manifest()`
   recomputes both hashes from disk. `format = "csv_unverified"` records the hash but
   cannot recompute it (CSV precision loss) and carries `integrity: not_verifiable`

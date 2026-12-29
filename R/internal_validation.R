@@ -319,7 +319,7 @@
       paste0("With %d realisations for %d parameters, the posterior ",
              "spread is likely to be %s. Use at least %d (%g per ",
              "parameter). See \"%s\" in ?pesto_ies_callback."),
-      nreal, npar, if (crossfit) "wrong" else "too narrow",
+      nreal, npar, if (crossfit) "unreliable" else "too narrow",
       as.integer(ceiling(per_par * npar)), per_par,
       if (crossfit) "Small ensembles" else "Ensemble size"
     ))
@@ -439,7 +439,7 @@
   if (inherits(try(chol(obs_cov), silent = TRUE), "try-error")) {
     .stop_input(paste0("`obs_cov` must be positive definite. Every variance ",
                        "must be above zero and no error may be an exact ",
-                       "combination of others."))
+                       "linear combination of others."))
   }
   obs_cov
 }
