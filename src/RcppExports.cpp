@@ -98,6 +98,22 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// ensemble_solution_held_out
+Eigen::MatrixXd ensemble_solution_held_out(Eigen::MatrixXd par_diff, Eigen::MatrixXd obs_diff, Eigen::MatrixXd obs_resid, Eigen::VectorXd weights, double cur_lam, double eigthresh);
+RcppExport SEXP _PESTO_ensemble_solution_held_out(SEXP par_diffSEXP, SEXP obs_diffSEXP, SEXP obs_residSEXP, SEXP weightsSEXP, SEXP cur_lamSEXP, SEXP eigthreshSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Eigen::MatrixXd >::type par_diff(par_diffSEXP);
+    Rcpp::traits::input_parameter< Eigen::MatrixXd >::type obs_diff(obs_diffSEXP);
+    Rcpp::traits::input_parameter< Eigen::MatrixXd >::type obs_resid(obs_residSEXP);
+    Rcpp::traits::input_parameter< Eigen::VectorXd >::type weights(weightsSEXP);
+    Rcpp::traits::input_parameter< double >::type cur_lam(cur_lamSEXP);
+    Rcpp::traits::input_parameter< double >::type eigthresh(eigthreshSEXP);
+    rcpp_result_gen = Rcpp::wrap(ensemble_solution_held_out(par_diff, obs_diff, obs_resid, weights, cur_lam, eigthresh));
+    return rcpp_result_gen;
+END_RCPP
+}
 // ensemble_solution_mda
 Eigen::MatrixXd ensemble_solution_mda(Eigen::MatrixXd par_diff, Eigen::MatrixXd obs_diff, Eigen::MatrixXd obs_resid, Eigen::MatrixXd obs_err, double cur_lam, double eigthresh);
 RcppExport SEXP _PESTO_ensemble_solution_mda(SEXP par_diffSEXP, SEXP obs_diffSEXP, SEXP obs_residSEXP, SEXP obs_errSEXP, SEXP cur_lamSEXP, SEXP eigthreshSEXP) {
@@ -276,6 +292,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_PESTO_adaptive_svd", (DL_FUNC) &_PESTO_adaptive_svd, 3},
     {"_PESTO_ensemble_solution_adaptive", (DL_FUNC) &_PESTO_ensemble_solution_adaptive, 15},
     {"_PESTO_ensemble_solution", (DL_FUNC) &_PESTO_ensemble_solution, 13},
+    {"_PESTO_ensemble_solution_held_out", (DL_FUNC) &_PESTO_ensemble_solution_held_out, 6},
     {"_PESTO_ensemble_solution_mda", (DL_FUNC) &_PESTO_ensemble_solution_mda, 6},
     {"_PESTO_compute_phi", (DL_FUNC) &_PESTO_compute_phi, 2},
     {"_PESTO_ensemble_spread_ess", (DL_FUNC) &_PESTO_ensemble_spread_ess, 1},

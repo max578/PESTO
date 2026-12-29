@@ -626,6 +626,17 @@ pestpp_available <- function(which = "pestpp-ies") {
 #' spread is not usable: 100 parameters and 50 realisations gave coverage
 #' between 14 and 57%.
 #'
+#' @section Small ensembles:
+#' In the ordinary update every realisation helps to estimate the correction that
+#' is then applied to it. With few realisations this makes the ensemble shrink too
+#' much. `crossfit_folds = 5` splits the realisations into five random folds at
+#' each iteration, and corrects each fold with an estimate from the other four.
+#' It needs no extra model runs.
+#'
+#' Use it with about 2.5 to 7 realisations per parameter. Below 2.5 the call gives
+#' a warning of class `pesto_small_ensemble_warning`. It cannot be combined with
+#' `inflation`, `localisation` or `obs_perturbation = "none"`.
+#'
 #' @section Multi-fidelity:
 #' When `forward_model` is a [pesto_multifidelity_model()], `fidelity_schedule`
 #' gives the level each iteration evaluates. The last entry is repeated when
@@ -705,6 +716,9 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'   where [as_manifest()] carries it into the manifest's `seed` slot. `NULL`
 #'   (default) draws the observation noise from the session stream and records
 #'   `NA`; reproducibility is then the caller's own `set.seed()`.
+#' @param crossfit_folds Integer or `NULL`. The number of folds of the
+#'   cross-fitted update, for example 5. `NULL` (default) uses the ordinary
+#'   update. See *Small ensembles*.
 #' @param phi_tol Numeric scalar or `NULL`. Optional convergence tolerance:
 #'   when non-`NULL`, iteration stops early once the relative reduction in the
 #'   mean objective function (phi) between successive iterations falls below
@@ -750,9 +764,10 @@ pestpp_available <- function(which = "pestpp-ies") {
 #'       that fails at this last step is a row of `NA`.}
 #'     \item{obs_perturbation}{Assimilation-scheme provenance:
 #'       `scheme` (`"mda"` or `"none"`), the realised ES-MDA inflation
-#'       schedule `alpha`, the run `seed` (`NA` when none was supplied), and
+#'       schedule `alpha`, the run `seed` (`NA` when none was supplied),
 #'       `obs_noise` -- the `nobs x nreal` noise ensemble of the final
-#'       assimilation step (`NULL` under `"none"`).}
+#'       assimilation step (`NULL` under `"none"`) -- and `crossfit_folds`
+#'       when the update was cross-fitted.}
 #'     \item{iterations}{List of per-iteration metadata: `lambda`,
 #'       `mda_alpha`, `mean_phi`,
 #'       `n_failures`, and the dispersion diagnostics `spread_ess` /
@@ -831,7 +846,8 @@ pesto_ies_callback <- function(forward_model,
                                phi_tol = NULL,
                                obs_perturbation = c("mda", "none"),
                                mda_alpha = NULL,
-                               seed = NULL) {
+                               seed = NULL,
+                               crossfit_folds = NULL) {
 
   # Validate inputs -----------------------------------------------------
   lambda_supplied <- !missing(lambda)
@@ -874,7 +890,11 @@ pesto_ies_callback <- function(forward_model,
     .stop_input("`prior_ensemble` must contain at least 2 realisations.")
   }
   .check_prior_finite(par_mat)
-  if (obs_perturbation == "mda") .warn_small_ensemble(par_mat)
+  crossfit_folds <- .check_crossfit(crossfit_folds, nreal, obs_perturbation,
+                                    inflation, localisation)
+  if (obs_perturbation == "mda") {
+    .warn_small_ensemble(par_mat, crossfit = !is.null(crossfit_folds))
+  }
   # NOTE: an `nreal <= npar` structural guard was considered here as the
   # "over-determination guard" reliability gate and deliberately dropped --
   # PESTO's own srr-audited test-edge-conditions.R::G5.8d exercises exactly
@@ -998,15 +1018,17 @@ pesto_ies_callback <- function(forward_model,
     # A realisation is usable only if all its outputs are finite: this excludes
     # NA / NaN failures and any non-finite (Inf) outputs (srr G2.16).
     ok <- .finite_rows(obs_mat)
-    if (sum(ok) < 2L) {
+    if (!.enough_members(sum(ok), crossfit_folds)) {
       # Reliability gate: degenerate ensemble. Formerly a bare `stop()`;
       # now a typed abstention (P-08) carrying the same trigger condition
       # so the orchestra's refusal contract can see the decline.
       return(pesto_abstention(
         "degenerate_ensemble",
         detail = sprintf(
-          "iteration %d: %d of %d realisations succeeded (fewer than 2).%s",
-          k, sum(ok), length(ok), .failure_note(obs_mat)
+          "iteration %d: %d of %d realisations succeeded (%s).%s",
+          k, sum(ok), length(ok),
+          if (sum(ok) < 2L) "fewer than 2" else "too few to cross-fit",
+          .failure_note(obs_mat)
         ),
         diagnostics = list(iteration = k, n_ok = sum(ok), nreal = nreal)
       ))
@@ -1020,6 +1042,7 @@ pesto_ies_callback <- function(forward_model,
     # localised gain, the (optional) inflation, and the spread-ESS diagnostic.
     # The C++ kernels return the *negative-direction* step (Chen-Oliver 2013);
     # `.ies_apply_update()` applies it by subtraction so phi descends.
+    folds <- .draw_folds(nreal_ok, crossfit_folds)
     # ES-MDA: a fresh N(0, alpha_k C_D) noise ensemble per assimilation
     # step, so realisation j assimilates d + sqrt(alpha_k) e_j rather than
     # the bare d every other realisation also sees.
@@ -1042,7 +1065,8 @@ pesto_ies_callback <- function(forward_model,
       iter         = k,
       inflation    = inflation,
       localisation = localisation,
-      obs_noise    = obs_noise_last
+      obs_noise    = obs_noise_last,
+      folds        = folds
     )
     phi_vec <- step$phi
     phi_history[[k]] <- data.table::data.table(
@@ -1166,11 +1190,14 @@ pesto_ies_callback <- function(forward_model,
     # realised ES-MDA inflation schedule, the run seed (NA when the caller
     # relied on the session stream), and the noise ensemble of the final
     # assimilation step.
-    obs_perturbation = list(
-      scheme     = obs_perturbation,
-      alpha      = alpha_seq[seq_len(n_iter_run)],
-      seed       = noise_seed,
-      obs_noise  = obs_noise_last
+    obs_perturbation = c(
+      list(
+        scheme     = obs_perturbation,
+        alpha      = alpha_seq[seq_len(n_iter_run)],
+        seed       = noise_seed,
+        obs_noise  = obs_noise_last
+      ),
+      if (!is.null(crossfit_folds)) list(crossfit_folds = crossfit_folds)
     )
   )
   class(output) <- c("pesto_ies_callback_result", "pesto_ies_result")

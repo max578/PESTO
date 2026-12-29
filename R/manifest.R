@@ -769,6 +769,7 @@ S7::method(print, pesto_ensemble_manifest) <- function(x, ...) {
   if (x$scheme == "mda") {
     record$alpha <- as.numeric(unlist(x$alpha))
     if (is.list(x$alpha)) record$steps <- lengths(x$alpha)
+    record$crossfit_folds <- x$crossfit_folds
   }
   record
 }

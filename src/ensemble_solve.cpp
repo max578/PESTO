@@ -15,6 +15,80 @@ using Eigen::MatrixXd;
 using Eigen::VectorXd;
 using Eigen::DiagonalMatrix;
 
+// The GLM step, on checked inputs. `obs_resid` and `par_resid` have one column per
+// member to update; these need not be the members the anomalies come from.
+static MatrixXd glm_step(
+    MatrixXd par_diff, MatrixXd obs_diff, MatrixXd obs_resid,
+    const MatrixXd& par_resid, const VectorXd& weights, const MatrixXd& Am,
+    double cur_lam, double eigthresh, bool use_approx, int iter,
+    double reg_factor)
+{
+    int num_reals = par_diff.cols();
+    double scale = 1.0 / std::sqrt(static_cast<double>(num_reals - 1));
+
+    // Create diagonal matrices
+    DiagonalMatrix<double, Eigen::Dynamic> W = weights.asDiagonal();
+
+    // Scale residuals by weights
+    obs_resid = W * obs_resid;
+
+    // Scale differences
+    obs_diff = scale * (W * obs_diff);
+    par_diff = scale * par_diff;
+
+    // SVD of scaled observation difference matrix
+    // Using Eigen's BDCSVD for better performance on large matrices
+    ThinSVD svd = thin_svd(obs_diff);
+    VectorXd s = svd.singularValues();
+    MatrixXd U = svd.matrixU();
+    MatrixXd V = svd.matrixV();
+
+    // Apply eigenvalue threshold
+    int maxsing = s.size();
+    if (eigthresh > 0) {
+        double thresh = eigthresh * s(0);
+        for (int i = 0; i < s.size(); ++i) {
+            if (s(i) < thresh) {
+                maxsing = i;
+                break;
+            }
+        }
+        if (maxsing < s.size()) {
+            s.conservativeResize(maxsing);
+            U.conservativeResize(Eigen::NoChange, maxsing);
+            V.conservativeResize(Eigen::NoChange, maxsing);
+        }
+    }
+
+    // Compute inverse term: (s^2 + (lambda+1)*I)^{-1}
+    VectorXd s2 = s.cwiseProduct(s);
+    VectorXd ivec = (VectorXd::Ones(s2.size()) * (cur_lam + 1.0) + s2).cwiseInverse();
+
+    // Upgrade 1: standard GLM update
+    MatrixXd X1 = U.transpose() * obs_resid;
+    MatrixXd X2 = ivec.asDiagonal() * X1;
+    MatrixXd X3 = V * s.asDiagonal() * X2;
+    MatrixXd upgrade_1 = -1.0 * par_diff * X3;
+    upgrade_1.transposeInPlace();
+
+    // Upgrade 2: null-space correction (if not using approximation and iter > 1)
+    if (!use_approx && iter > 1 && Am.rows() > 0 && Am.cols() > 0) {
+        MatrixXd x4 = Am.transpose() * par_resid;
+        MatrixXd x5 = Am * x4;
+        MatrixXd x6 = par_diff.transpose() * x5;
+        MatrixXd x7 = V * ivec.asDiagonal() * V.transpose() * x6;
+        MatrixXd upgrade_2 = -1.0 * (par_diff * x7);
+        if (reg_factor >= 0) {
+            upgrade_1 = upgrade_1 + (reg_factor * upgrade_2.transpose());
+        } else {
+            upgrade_1 = upgrade_1 + upgrade_2.transpose();
+        }
+    }
+
+    return upgrade_1;
+}
+
+
 //' Ensemble Solution Kernel (GLM form)
 //'
 //' Implements the core IES ensemble update equation using the
@@ -87,69 +161,31 @@ Eigen::MatrixXd ensemble_solution(
                      parcov_inv, Am, cur_lam, eigthresh, use_approx, iter);
     if (use_prior_scaling) pesto::warn_prior_scaling();
 
-    int num_reals = par_diff.cols();
-    double scale = 1.0 / std::sqrt(static_cast<double>(num_reals - 1));
+    return glm_step(par_diff, obs_diff, obs_resid, par_resid, weights, Am,
+                    cur_lam, eigthresh, use_approx, iter, reg_factor);
+}
 
-    // Create diagonal matrices
-    DiagonalMatrix<double, Eigen::Dynamic> W = weights.asDiagonal();
-
-    // Scale residuals by weights
-    obs_resid = W * obs_resid;
-
-    // Scale differences
-    obs_diff = scale * (W * obs_diff);
-    par_diff = scale * par_diff;
-
-    // SVD of scaled observation difference matrix
-    // Using Eigen's BDCSVD for better performance on large matrices
-    ThinSVD svd = thin_svd(obs_diff);
-    VectorXd s = svd.singularValues();
-    MatrixXd U = svd.matrixU();
-    MatrixXd V = svd.matrixV();
-
-    // Apply eigenvalue threshold
-    int maxsing = s.size();
-    if (eigthresh > 0) {
-        double thresh = eigthresh * s(0);
-        for (int i = 0; i < s.size(); ++i) {
-            if (s(i) < thresh) {
-                maxsing = i;
-                break;
-            }
-        }
-        if (maxsing < s.size()) {
-            s.conservativeResize(maxsing);
-            U.conservativeResize(Eigen::NoChange, maxsing);
-            V.conservativeResize(Eigen::NoChange, maxsing);
-        }
-    }
-
-    // Compute inverse term: (s^2 + (lambda+1)*I)^{-1}
-    VectorXd s2 = s.cwiseProduct(s);
-    VectorXd ivec = (VectorXd::Ones(s2.size()) * (cur_lam + 1.0) + s2).cwiseInverse();
-
-    // Upgrade 1: standard GLM update
-    MatrixXd X1 = U.transpose() * obs_resid;
-    MatrixXd X2 = ivec.asDiagonal() * X1;
-    MatrixXd X3 = V * s.asDiagonal() * X2;
-    MatrixXd upgrade_1 = -1.0 * par_diff * X3;
-    upgrade_1.transposeInPlace();
-
-    // Upgrade 2: null-space correction (if not using approximation and iter > 1)
-    if (!use_approx && iter > 1 && Am.rows() > 0 && Am.cols() > 0) {
-        MatrixXd x4 = Am.transpose() * par_resid;
-        MatrixXd x5 = Am * x4;
-        MatrixXd x6 = par_diff.transpose() * x5;
-        MatrixXd x7 = V * ivec.asDiagonal() * V.transpose() * x6;
-        MatrixXd upgrade_2 = -1.0 * (par_diff * x7);
-        if (reg_factor >= 0) {
-            upgrade_1 = upgrade_1 + (reg_factor * upgrade_2.transpose());
-        } else {
-            upgrade_1 = upgrade_1 + upgrade_2.transpose();
-        }
-    }
-
-    return upgrade_1;
+// The same step for members that did not supply the anomalies: the cross-fitted
+// update calls it once for each fold.
+// [[Rcpp::export(.ensemble_solution_held_out)]]
+Eigen::MatrixXd ensemble_solution_held_out(
+    Eigen::MatrixXd par_diff,
+    Eigen::MatrixXd obs_diff,
+    Eigen::MatrixXd obs_resid,
+    Eigen::VectorXd weights,
+    double cur_lam,
+    double eigthresh)
+{
+    pesto::check_anomalies(par_diff, obs_diff);
+    pesto::check_min_dim(obs_resid, "obs_resid", 1, 1);
+    pesto::check_dim(obs_resid, "obs_resid", obs_diff.rows(), obs_resid.cols());
+    pesto::check_finite(obs_resid, "obs_resid");
+    pesto::check_length(weights, "weights", obs_diff.rows());
+    pesto::check_finite(weights, "weights");
+    pesto::check_damping(cur_lam);
+    pesto::check_eigthresh(eigthresh);
+    return glm_step(par_diff, obs_diff, obs_resid, MatrixXd(), weights,
+                    MatrixXd(), cur_lam, eigthresh, true, 1, -1.0);
 }
 
 

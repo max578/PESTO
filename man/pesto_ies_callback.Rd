@@ -22,7 +22,8 @@ pesto_ies_callback(
   phi_tol = NULL,
   obs_perturbation = c("mda", "none"),
   mda_alpha = NULL,
-  seed = NULL
+  seed = NULL,
+  crossfit_folds = NULL
 )
 }
 \arguments{
@@ -129,6 +130,10 @@ direct \code{set.seed()} would) and the value is recorded on the result, from
 where \code{\link[=as_manifest]{as_manifest()}} carries it into the manifest's \code{seed} slot. \code{NULL}
 (default) draws the observation noise from the session stream and records
 \code{NA}; reproducibility is then the caller's own \code{set.seed()}.}
+
+\item{crossfit_folds}{Integer or \code{NULL}. The number of folds of the
+cross-fitted update, for example 5. \code{NULL} (default) uses the ordinary
+update. See \emph{Small ensembles}.}
 }
 \value{
 A list of class \code{c("pesto_ies_callback_result", "pesto_ies_result")}
@@ -144,9 +149,10 @@ realisations in \code{missed_update}. \code{real_name} keeps their numbers in
 that fails at this last step is a row of \code{NA}.}
 \item{obs_perturbation}{Assimilation-scheme provenance:
 \code{scheme} (\code{"mda"} or \code{"none"}), the realised ES-MDA inflation
-schedule \code{alpha}, the run \code{seed} (\code{NA} when none was supplied), and
+schedule \code{alpha}, the run \code{seed} (\code{NA} when none was supplied),
 \code{obs_noise} -- the \verb{nobs x nreal} noise ensemble of the final
-assimilation step (\code{NULL} under \code{"none"}).}
+assimilation step (\code{NULL} under \code{"none"}) -- and \code{crossfit_folds}
+when the update was cross-fitted.}
 \item{iterations}{List of per-iteration metadata: \code{lambda},
 \code{mda_alpha}, \code{mean_phi},
 \code{n_failures}, and the dispersion diagnostics \code{spread_ess} /
@@ -246,6 +252,19 @@ parameter the coverage was 3 percentage points below that of exact draws.
 Below 10 the call gives a warning of class \code{pesto_small_ensemble_warning}. With more parameters than realisations the
 spread is not usable: 100 parameters and 50 realisations gave coverage
 between 14 and 57\%.
+}
+
+\section{Small ensembles}{
+
+In the ordinary update every realisation helps to estimate the correction that
+is then applied to it. With few realisations this makes the ensemble shrink too
+much. \code{crossfit_folds = 5} splits the realisations into five random folds at
+each iteration, and corrects each fold with an estimate from the other four.
+It needs no extra model runs.
+
+Use it with about 2.5 to 7 realisations per parameter. Below 2.5 the call gives
+a warning of class \code{pesto_small_ensemble_warning}. It cannot be combined with
+\code{inflation}, \code{localisation} or \code{obs_perturbation = "none"}.
 }
 
 \section{Multi-fidelity}{

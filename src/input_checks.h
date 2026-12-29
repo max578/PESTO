@@ -68,16 +68,21 @@ inline void warn_prior_scaling() {
                   "used to return a wrong update.");
 }
 
+inline void check_anomalies(const Eigen::MatrixXd& par_diff,
+                            const Eigen::MatrixXd& obs_diff) {
+    check_min_dim(par_diff, "par_diff", 1, 2);
+    check_min_dim(obs_diff, "obs_diff", 1, 2);
+    check_dim(obs_diff, "obs_diff", obs_diff.rows(), par_diff.cols());
+    check_finite(par_diff, "par_diff");
+    check_finite(obs_diff, "obs_diff");
+}
+
 // Inputs shared by every ensemble update: anomalies and residuals.
 inline void check_ensemble(const Eigen::MatrixXd& par_diff,
                            const Eigen::MatrixXd& obs_diff,
                            const Eigen::MatrixXd& obs_resid) {
-    check_min_dim(par_diff, "par_diff", 1, 2);
-    check_min_dim(obs_diff, "obs_diff", 1, 2);
-    check_dim(obs_diff, "obs_diff", obs_diff.rows(), par_diff.cols());
+    check_anomalies(par_diff, obs_diff);
     check_dim(obs_resid, "obs_resid", obs_diff.rows(), par_diff.cols());
-    check_finite(par_diff, "par_diff");
-    check_finite(obs_diff, "obs_diff");
     check_finite(obs_resid, "obs_resid");
 }
 
