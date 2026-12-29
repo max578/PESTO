@@ -62,6 +62,14 @@
 }
 
 
+# Remove the error correlation from the rows of `x` (nobs x anything), given the
+# upper Cholesky factor of the error covariance. No factor leaves `x` as it is.
+.whiten <- function(x, factor) {
+  if (is.null(factor) || is.null(x)) return(x)
+  backsolve(factor, x, transpose = TRUE)
+}
+
+
 # Resolve the ES-MDA inflation schedule for `n_steps` assimilations of the
 # same observation block, and return it together with the matching Marquardt
 # lambda schedule (alpha = lambda + 1). Three sources, in precedence order:

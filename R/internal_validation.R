@@ -410,3 +410,36 @@
   }
   invisible(TRUE)
 }
+
+# An error covariance in the order of `obs`: square, finite, symmetric and
+# positive definite.
+.check_obs_cov <- function(obs_cov, nobs, obs_names) {
+  if (!is.matrix(obs_cov) || !is.numeric(obs_cov) ||
+        any(dim(obs_cov) != nobs) || !all(is.finite(obs_cov))) {
+    .stop_input(sprintf(
+      "`obs_cov` must be a %d x %d matrix of finite numbers.", nobs, nobs
+    ))
+  }
+  labels <- colnames(obs_cov)
+  if (!is.null(rownames(obs_cov)) && !is.null(labels) &&
+        !identical(rownames(obs_cov), labels)) {
+    .stop_input("The row and column names of `obs_cov` must be the same.")
+  }
+  if (.usable_names(labels) && .usable_names(obs_names) &&
+        !identical(labels, obs_names)) {
+    if (setequal(labels, obs_names)) {
+      i <- match(obs_names, labels)
+      obs_cov <- obs_cov[i, i, drop = FALSE]
+    } else {
+      .warn_obs_names("`obs_cov`", labels, obs_names)
+    }
+  }
+  obs_cov <- unname(obs_cov)
+  if (!isSymmetric(obs_cov)) .stop_input("`obs_cov` must be symmetric.")
+  if (inherits(try(chol(obs_cov), silent = TRUE), "try-error")) {
+    .stop_input(paste0("`obs_cov` must be positive definite. Every variance ",
+                       "must be above zero and no error may be an exact ",
+                       "combination of others."))
+  }
+  obs_cov
+}

@@ -771,6 +771,12 @@ S7::method(print, pesto_ensemble_manifest) <- function(x, ...) {
     if (is.list(x$alpha)) record$steps <- lengths(x$alpha)
     record$crossfit_folds <- x$crossfit_folds
   }
+  if (!is.null(x$obs_cov)) {
+    record$obs_cov_hash <- paste0("sha256:", digest::digest(
+      paste(sprintf("%.10g", x$obs_cov), collapse = ","),
+      algo = "sha256", serialize = FALSE
+    ))
+  }
   record
 }
 

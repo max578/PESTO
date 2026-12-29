@@ -23,7 +23,8 @@ pesto_ies_callback(
   obs_perturbation = c("mda", "none"),
   mda_alpha = NULL,
   seed = NULL,
-  crossfit_folds = NULL
+  crossfit_folds = NULL,
+  obs_cov = NULL
 )
 }
 \arguments{
@@ -51,7 +52,8 @@ the posterior would be too narrow.}
 values are refused; leave out an observation that was not made.}
 
 \item{obs_sd}{Numeric scalar or vector of length \code{nobs}. Observation
-standard deviation(s); the IES weights are \code{1/obs_sd}.}
+standard deviation(s); the IES weights are \code{1/obs_sd}. Leave it out when
+you give \code{obs_cov}.}
 
 \item{noptmax}{Integer. Number of IES iterations (default 4).}
 
@@ -134,6 +136,10 @@ where \code{\link[=as_manifest]{as_manifest()}} carries it into the manifest's \
 \item{crossfit_folds}{Integer or \code{NULL}. The number of folds of the
 cross-fitted update, for example 5. \code{NULL} (default) uses the ordinary
 update. See \emph{Small ensembles}.}
+
+\item{obs_cov}{Covariance matrix of the observation errors (\verb{nobs x nobs}), or
+\code{NULL} (default). Give it in place of \code{obs_sd} when errors are correlated.
+See \emph{Correlated errors}.}
 }
 \value{
 A list of class \code{c("pesto_ies_callback_result", "pesto_ies_result")}
@@ -151,8 +157,8 @@ that fails at this last step is a row of \code{NA}.}
 \code{scheme} (\code{"mda"} or \code{"none"}), the realised ES-MDA inflation
 schedule \code{alpha}, the run \code{seed} (\code{NA} when none was supplied),
 \code{obs_noise} -- the \verb{nobs x nreal} noise ensemble of the final
-assimilation step (\code{NULL} under \code{"none"}) -- and \code{crossfit_folds}
-when the update was cross-fitted.}
+assimilation step (\code{NULL} under \code{"none"}) -- and, when they were used,
+\code{crossfit_folds} and \code{obs_cov}.}
 \item{iterations}{List of per-iteration metadata: \code{lambda},
 \code{mda_alpha}, \code{mean_phi},
 \code{n_failures}, and the dispersion diagnostics \code{spread_ess} /
@@ -265,6 +271,17 @@ It needs no extra model runs.
 Use it with about 2.5 to 7 realisations per parameter. Below 2.5 the call gives
 a warning of class \code{pesto_small_ensemble_warning}. It cannot be combined with
 \code{inflation}, \code{localisation} or \code{obs_perturbation = "none"}.
+}
+
+\section{Correlated errors}{
+
+\code{obs_sd} treats the observation errors as independent. Repeated measurements of
+one plot often share an error, and then count as more evidence than they are,
+which makes the posterior too narrow. \code{obs_cov} gives the covariance matrix of
+the errors instead. The noise is drawn from it and \code{phi} is computed with it.
+You must supply the matrix, as PESTO does not estimate it. A diagonal matrix
+gives the same result as \code{obs_sd}. A matrix with correlations cannot be combined
+with \code{localisation}.
 }
 
 \section{Multi-fidelity}{
