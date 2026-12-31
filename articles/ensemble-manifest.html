@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.14.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -162,24 +162,24 @@ here so the handover has something real to carry.</p>
 <code class="sourceCode R"><span><span class="va">man</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_manifest.html">as_manifest</a></span><span class="op">(</span><span class="va">fit</span>, seed <span class="op">=</span> <span class="fl">20260902L</span>, apsim_version <span class="op">=</span> <span class="cn">NA_character_</span><span class="op">)</span></span>
 <span><span class="va">man</span></span>
 <span><span class="co">#&gt; &lt;pesto_ensemble_manifest&gt; schema 1.2.0</span></span>
-<span><span class="co">#&gt;   run_id        : ies_callback_20261229_041343_4308ed0f</span></span>
+<span><span class="co">#&gt;   run_id        : ies_callback_20261231_051203_5a163dcb</span></span>
 <span><span class="co">#&gt;   method        : ies_callback  (noptmax=8)</span></span>
 <span><span class="co">#&gt;   ensemble      : 118 realisations x 3 parameters | 12 observations</span></span>
 <span><span class="co">#&gt;   failure rate  : 0.19%</span></span>
-<span><span class="co">#&gt;   pesto version : 0.13.0  apsim: NA</span></span>
-<span><span class="co">#&gt;   timestamp     : 2026-12-29T04:13:43+0000</span></span>
+<span><span class="co">#&gt;   pesto version : 0.14.0  apsim: NA</span></span>
+<span><span class="co">#&gt;   timestamp     : 2026-12-31T05:12:03+0000</span></span>
 <span><span class="co">#&gt;   data hash     : sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99</span></span></code></pre></div>
 <p>Every slot is reachable through the standard S7 accessor, which is
 what a consumer uses instead of reaching into a list:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">man</span><span class="op">@</span><span class="va">run_id</span></span>
-<span><span class="co">#&gt; [1] "ies_callback_20261229_041343_4308ed0f"</span></span>
+<span><span class="co">#&gt; [1] "ies_callback_20261231_051203_5a163dcb"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">schema_version</span></span>
 <span><span class="co">#&gt; [1] "1.2.0"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">data_hash</span></span>
 <span><span class="co">#&gt; [1] "sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">manifest_hash</span></span>
-<span><span class="co">#&gt; [1] "sha256:2a6d0109fb9d31c80c3dfee8498ab298ff7244bf43ce0908796c095018512a91"</span></span>
+<span><span class="co">#&gt; [1] "sha256:3d84a00b91ffb9458762259dcd41a448e34d2c252b7c29cc249d34231d671236"</span></span>
 <span><span class="va">man</span><span class="op">@</span><span class="va">failure_rate</span></span>
 <span><span class="co">#&gt; [1] 0.001870907</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">man</span><span class="op">@</span><span class="va">params</span>, <span class="fl">3L</span><span class="op">)</span></span>
@@ -257,7 +257,7 @@ SD</td>
 <td align="left">manifest_hash</td>
 <td align="left">the integrity check over the names and every other
 field</td>
-<td align="left">sha256:2a6d0109fb9d31c…</td>
+<td align="left">sha256:3d84a00b91ffb94…</td>
 </tr>
 </tbody>
 </table>
@@ -290,9 +290,9 @@ else:</p>
 <span>  collapse <span class="op">=</span> <span class="st">"\n"</span></span>
 <span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; schema_version: 1.2.0</span></span>
-<span><span class="co">#&gt; run_id: ies_callback_20261229_041343_4308ed0f</span></span>
+<span><span class="co">#&gt; run_id: ies_callback_20261231_051203_5a163dcb</span></span>
 <span><span class="co">#&gt; data_hash: sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99</span></span>
-<span><span class="co">#&gt; manifest_hash: sha256:2a6d0109fb9d31c80c3dfee8498ab298ff7244bf43ce0908796c095018512a91</span></span>
+<span><span class="co">#&gt; manifest_hash: sha256:3d84a00b91ffb9458762259dcd41a448e34d2c252b7c29cc249d34231d671236</span></span>
 <span><span class="co">#&gt; format: rds</span></span>
 <span><span class="co">#&gt; integrity: verifiable</span></span>
 <span><span class="co">#&gt; obs_schema: ~</span></span>
@@ -527,7 +527,7 @@ The short function below is that whole obligation:</p>
 <span><span class="op">}</span></span>
 <span></span>
 <span><span class="fu">consume</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_both</span>, <span class="st">"wagga_2026_run01.yaml"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "accepted: 118 realisations, run ies_callback_20261229_041343_4308ed0f"</span></span>
+<span><span class="co">#&gt; [1] "accepted: 118 realisations, run ies_callback_20261231_051203_5a163dcb"</span></span>
 <span><span class="fu">consume</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_export</span>, <span class="st">"snapshot.yaml"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "declined: integrity not verifiable"</span></span>
 <span><span class="fu">consume</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">dir_declined</span>, <span class="st">"declined.yaml"</span><span class="op">)</span><span class="op">)</span></span>
@@ -636,7 +636,7 @@ vignette. Package versions follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.13.0</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.14.0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
 <span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         </span></span>

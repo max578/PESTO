@@ -42,6 +42,12 @@ systems.
   fewer, the posterior spread is too narrow and PESTO warns. In linear
   tests with 20 parameters and 50 realisations, nominal 90% intervals
   contained the true value 75 to 82% of the time.
+- **Small ensembles.** With about 2.5 to 7 realisations per parameter,
+  use `crossfit_folds = 5` in
+  [`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md).
+  In simulated crop seasons with 7 parameters and 25 realisations, 90%
+  intervals then contained the true value 84% of the time, against 65%
+  without it.
 - **Accuracy.** On linear problems with a known posterior and a large
   ensemble, the posterior mean and covariance match the exact answer. In
   the *APSIM case study* vignette, run with an earlier release, the 90%
@@ -267,7 +273,7 @@ citation("PESTO")
 ```
 
 > Moldovan, M. (2026). PESTO: Parameter ESTimation Optimised. R package
-> version 0.13.0. <https://github.com/max578/PESTO>
+> version 0.14.0. <https://github.com/max578/PESTO>
 
 ## Acknowledgements
 

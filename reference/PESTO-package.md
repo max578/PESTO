@@ -10,11 +10,12 @@ Reynolds (2013)
 function that maps parameters to outputs can be the model, and an
 adapter runs the 'APSIM' agricultural-systems simulator through the
 'apsimx' package. The number of realisations should be at least ten
-times the number of parameters. Also includes templates for models
-written as ordinary differential equations, covariance inflation and
-localisation, experimental surrogate and multi-fidelity tools, functions
-to read and write 'PEST' control files, and wrappers that run the
-'PEST++' programs when they are installed.
+times the number of parameters, or about 2.5 to 7 times with the
+cross-fitted update for small ensembles. Also includes templates for
+models written as ordinary differential equations, covariance inflation
+and localisation, experimental surrogate and multi-fidelity tools,
+functions to read and write 'PEST' control files, and wrappers that run
+the 'PEST++' programs when they are installed.
 
 ## See also
 

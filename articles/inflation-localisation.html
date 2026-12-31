@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.14.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,9 +79,11 @@ decision on confidence that is not there. The question is: <em>is my
 ensemble collapsing, and if it is, will covariance inflation put the
 spread back?</em> The short answer is to use more realisations, at least
 10 per parameter, and to leave inflation off unless the spread can be
-checked. This vignette answers both on a linear-Gaussian problem whose
-posterior is known in closed form, so the ensemble spread can be checked
-against the exact value.</p>
+checked. If you can afford only 2.5 to 7 per parameter, set
+<code>crossfit_folds = 5</code> (see <em>Small ensembles</em> in <a href="../html/pesto_ies_callback.html"><code>?pesto_ies_callback</code></a>).
+This vignette answers both on a linear-Gaussian problem whose posterior
+is known in closed form, so the ensemble spread can be checked against
+the exact value.</p>
 </div>
 <div class="section level2">
 <h2 id="what">What<a class="anchor" aria-label="anchor" href="#what"></a>
@@ -481,7 +483,8 @@ strengths used here, <code>alpha = 0.2</code> and
 <code>alpha</code> between 0.5 and 0.8 made the spread 1.8 to 6 times
 too large when parameters were fewer than realisations. An ensemble that
 is too wide misleads a reader as much as one that is too narrow. When
-you can afford more realisations, use them instead.</p>
+you can afford more realisations, use them instead. When you cannot, try
+<code>crossfit_folds</code> before inflation: it needs no tuning.</p>
 </div>
 <div class="section level2">
 <h2 id="limits">Limits<a class="anchor" aria-label="anchor" href="#limits"></a>
@@ -565,7 +568,7 @@ versions follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.13.0</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.14.0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
 <span><span class="co">#&gt;  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         </span></span>

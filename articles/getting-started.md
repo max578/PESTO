@@ -414,7 +414,7 @@ res_svd <- adaptive_svd(mat_a, k = 20L, method = "auto")
 res_svd$method_used
 #> [1] "rsvd (Halko-Martinsson-Tropp)"
 round(res_svd$time_ms, 1)
-#> [1] 6.2
+#> [1] 5.6
 round(res_svd$d[seq_len(5L)], 2)
 #> [1] 52.23 51.33 50.47 50.02 49.74
 ```
@@ -646,7 +646,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.13.0
+#> [1] PESTO_0.14.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         

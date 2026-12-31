@@ -1,5 +1,26 @@
 # Changelog
 
+## PESTO 0.14.0
+
+Results are the same as in 0.13.0 unless you use one of the new
+arguments of
+[`pesto_ies_callback()`](https://max578.github.io/PESTO/reference/pesto_ies_callback.md).
+
+- `crossfit_folds = 5` gives more reliable intervals from small
+  ensembles, about 2.5 to 7 realisations per parameter, without extra
+  model runs. In simulated crop seasons with 7 parameters and 25
+  realisations, nominal 90% intervals contained the true value 84% of
+  the time, against 65% without it. The option is off by default. It
+  cannot be combined with inflation, localisation or
+  `obs_perturbation = "none"`.
+- `obs_cov` takes the covariance matrix of the observation errors in
+  place of `obs_sd`. Use it when errors are correlated, for example in
+  repeated measurements of one plot. Treating such errors as independent
+  makes the posterior too narrow. A matrix with correlations cannot be
+  combined with localisation.
+- Manifests record `crossfit_folds`, and a hash of an `obs_cov` that has
+  correlations.
+
 ## PESTO 0.13.0
 
 ### Changes that can break code

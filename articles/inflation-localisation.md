@@ -14,6 +14,9 @@ confidence that is not there. The question is: *is my ensemble
 collapsing, and if it is, will covariance inflation put the spread
 back?* The short answer is to use more realisations, at least 10 per
 parameter, and to leave inflation off unless the spread can be checked.
+If you can afford only 2.5 to 7 per parameter, set `crossfit_folds = 5`
+(see *Small ensembles* in
+[`?pesto_ies_callback`](https://max578.github.io/PESTO/html/pesto_ies_callback.md)).
 This vignette answers both on a linear-Gaussian problem whose posterior
 is known in closed form, so the ensemble spread can be checked against
 the exact value.
@@ -408,7 +411,8 @@ mild, and `alpha = 0.2` already overshoots. In the tests reported in
 `alpha` between 0.5 and 0.8 made the spread 1.8 to 6 times too large
 when parameters were fewer than realisations. An ensemble that is too
 wide misleads a reader as much as one that is too narrow. When you can
-afford more realisations, use them instead.
+afford more realisations, use them instead. When you cannot, try
+`crossfit_folds` before inflation: it needs no tuning.
 
 ## Limits
 
@@ -486,7 +490,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.13.0
+#> [1] PESTO_0.14.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         

@@ -466,10 +466,12 @@ never the standard error of an average:
   ensemble and reports false confidence.
 
 A correctly specified `obs_sd` is the first line of defence, and an
-ensemble of at least 10 realisations per parameter is the second. *My
+ensemble of at least 10 realisations per parameter is the second. When
+APSIM is too slow for that many, use `crossfit_folds = 5` with 2.5 to 7
+realisations per parameter. When repeated measurements share an error,
+give their covariance matrix as `obs_cov` in place of `obs_sd`. *My
 posterior looks too confident: is the ensemble collapsing?* shows what
-covariance inflation and localisation can and cannot do when neither is
-possible.
+covariance inflation and localisation can and cannot do.
 
 ### Driving APSIM through `apsim_callback()`
 
@@ -1087,7 +1089,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.13.0
+#> [1] PESTO_0.14.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] bit_4.6.0           gtable_0.3.6        jsonlite_2.1.0     

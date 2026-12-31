@@ -25,7 +25,9 @@ pesto_ies_callback(
   phi_tol = NULL,
   obs_perturbation = c("mda", "none"),
   mda_alpha = NULL,
-  seed = NULL
+  seed = NULL,
+  crossfit_folds = NULL,
+  obs_cov = NULL
 )
 ```
 
@@ -65,7 +67,8 @@ pesto_ies_callback(
 - obs_sd:
 
   Numeric scalar or vector of length `nobs`. Observation standard
-  deviation(s); the IES weights are `1/obs_sd`.
+  deviation(s); the IES weights are `1/obs_sd`. Leave it out when you
+  give `obs_cov`.
 
 - noptmax:
 
@@ -182,6 +185,18 @@ pesto_ies_callback(
   reproducibility is then the caller's own
   [`set.seed()`](https://rdrr.io/r/base/Random.html).
 
+- crossfit_folds:
+
+  Integer or `NULL`. The number of folds of the cross-fitted update, for
+  example 5. `NULL` (default) uses the ordinary update. See *Small
+  ensembles*.
+
+- obs_cov:
+
+  Covariance matrix of the observation errors (`nobs x nobs`), or `NULL`
+  (default). Give it in place of `obs_sd` when errors are correlated.
+  See *Correlated errors*.
+
 ## Value
 
 A list of class `c("pesto_ies_callback_result", "pesto_ies_result")`
@@ -207,7 +222,9 @@ with components:
   Assimilation-scheme provenance: `scheme` (`"mda"` or `"none"`), the
   realised ES-MDA inflation schedule `alpha`, the run `seed` (`NA` when
   none was supplied), and `obs_noise` – the `nobs x nreal` noise
-  ensemble of the final assimilation step (`NULL` under `"none"`).
+  ensemble of the final assimilation step (`NULL` under `"none"`). It
+  also has `crossfit_folds` when that was given, and `obs_cov` when it
+  has correlations.
 
 - iterations:
 
@@ -338,6 +355,46 @@ that of exact draws. Below 10 the call gives a warning of class
 the spread is not usable: 100 parameters and 50 realisations gave
 coverage between 14 and 57%.
 
+## Small ensembles
+
+With few realisations the ordinary update makes the posterior too
+narrow, because each realisation helps to estimate its own correction.
+`crossfit_folds = 5` splits the realisations into five random folds at
+each iteration, and corrects each fold with an estimate from the other
+four (Houtekamer and Mitchell 1998; Buehner 2020). It needs no extra
+model runs.
+
+In 999 simulated crop seasons with 7 parameters and 25 realisations,
+nominal 90% intervals contained the true value 84% of the time, against
+65% without the option. For 25 draws from the exact posterior it was
+also 84%, as so few draws cannot locate the ends of a 90% interval well.
+
+Use it with about 2.5 to 7 realisations per parameter. In that range the
+intervals were on average 12 to 20% wider than those of the exact
+posterior. From 10 per parameter the ordinary update is enough. Below
+2.5 the call gives a warning of class `pesto_small_ensemble_warning`,
+and a parameter that the data do not inform can get an interval wider
+than its prior. The option cannot be combined with `inflation`,
+`localisation` or `obs_perturbation = "none"`.
+
+## Correlated errors
+
+`obs_sd` treats the observation errors as independent. Repeated
+measurements of one plot often have correlated errors, and treating them
+as independent makes the posterior too narrow. `obs_cov` takes the
+covariance matrix of the errors instead, and `phi` is then computed with
+it. PESTO does not estimate the matrix. A diagonal matrix gives the same
+result as `obs_sd`. A matrix with correlations cannot be combined with
+`localisation`.
+
+In 400 simulated crop seasons with 50 realisations and the ordinary
+update, each value was read five times with an error correlation of 0.8.
+Nominal 90% intervals contained the true value 78% of the time with
+`obs_cov`, and 59% when the correlation was ignored. With a single
+independent reading of each value they did so 80% of the time. The small
+loss with `obs_cov` (2 percentage points, standard error 1) may be
+chance.
+
 ## Multi-fidelity
 
 When `forward_model` is a
@@ -371,6 +428,9 @@ name.
 
 ## References
 
+Buehner, M. (2020). Local ensemble transform Kalman filter with cross
+validation. *Monthly Weather Review*, 148(6), 2265–2282.
+
 Chen, Y. & Oliver, D.S. (2013). Levenberg-Marquardt forms of the
 iterative ensemble smoother for efficient history matching and
 uncertainty quantification. *Computational Geosciences*, 17(4), 689–703.
@@ -380,6 +440,10 @@ data assimilation. *Computers & Geosciences*, 55, 3–15.
 
 Evensen, G. (2018). Analysis of iterative ensemble smoothers for solving
 inverse problems. *Computational Geosciences*, 22(3), 885–908.
+
+Houtekamer, P.L. & Mitchell, H.L. (1998). Data assimilation using an
+ensemble Kalman filter technique. *Monthly Weather Review*, 126(3),
+796–811.
 
 White, J.T. (2018). A model-independent iterative ensemble smoother for
 efficient history-matching and uncertainty quantification in very high

@@ -11,7 +11,7 @@ Each iteration:"><meta property="og:image" content="https://max578.github.io/PES
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.14.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -66,7 +66,9 @@ Each iteration:</p>
 <span>  phi_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  obs_perturbation <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mda"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
 <span>  mda_alpha <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  seed <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  crossfit_folds <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  obs_cov <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -105,7 +107,8 @@ values are refused; leave out an observation that was not made.</p></dd>
 
 <dt id="arg-obs-sd">obs_sd<a class="anchor" aria-label="anchor" href="#arg-obs-sd"></a></dt>
 <dd><p>Numeric scalar or vector of length <code>nobs</code>. Observation
-standard deviation(s); the IES weights are <code>1/obs_sd</code>.</p></dd>
+standard deviation(s); the IES weights are <code>1/obs_sd</code>. Leave it out when
+you give <code>obs_cov</code>.</p></dd>
 
 
 <dt id="arg-noptmax">noptmax<a class="anchor" aria-label="anchor" href="#arg-noptmax"></a></dt>
@@ -213,6 +216,18 @@ where <code><a href="as_manifest.html">as_manifest()</a></code> carries it into 
 (default) draws the observation noise from the session stream and records
 <code>NA</code>; reproducibility is then the caller's own <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>.</p></dd>
 
+
+<dt id="arg-crossfit-folds">crossfit_folds<a class="anchor" aria-label="anchor" href="#arg-crossfit-folds"></a></dt>
+<dd><p>Integer or <code>NULL</code>. The number of folds of the
+cross-fitted update, for example 5. <code>NULL</code> (default) uses the ordinary
+update. See <em>Small ensembles</em>.</p></dd>
+
+
+<dt id="arg-obs-cov">obs_cov<a class="anchor" aria-label="anchor" href="#arg-obs-cov"></a></dt>
+<dd><p>Covariance matrix of the observation errors (<code>nobs x nobs</code>), or
+<code>NULL</code> (default). Give it in place of <code>obs_sd</code> when errors are correlated.
+See <em>Correlated errors</em>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -236,7 +251,8 @@ that fails at this last step is a row of <code>NA</code>.</p></dd>
 <code>scheme</code> (<code>"mda"</code> or <code>"none"</code>), the realised ES-MDA inflation
 schedule <code>alpha</code>, the run <code>seed</code> (<code>NA</code> when none was supplied), and
 <code>obs_noise</code> – the <code>nobs x nreal</code> noise ensemble of the final
-assimilation step (<code>NULL</code> under <code>"none"</code>).</p></dd>
+assimilation step (<code>NULL</code> under <code>"none"</code>). It also has <code>crossfit_folds</code>
+when that was given, and <code>obs_cov</code> when it has correlations.</p></dd>
 
 <dt>iterations</dt>
 <dd><p>List of per-iteration metadata: <code>lambda</code>,
@@ -351,6 +367,42 @@ spread is not usable: 100 parameters and 50 realisations gave coverage
 between 14 and 57%.</p>
     </div>
     <div class="section level2">
+    <h2 id="small-ensembles">Small ensembles<a class="anchor" aria-label="anchor" href="#small-ensembles"></a></h2>
+
+
+<p>With few realisations the ordinary update makes the posterior too narrow, because
+each realisation helps to estimate its own correction. <code>crossfit_folds = 5</code>
+splits the realisations into five random folds at each iteration, and corrects
+each fold with an estimate from the other four (Houtekamer and Mitchell 1998;
+Buehner 2020). It needs no extra model runs.</p>
+<p>In 999 simulated crop seasons with 7 parameters and 25 realisations, nominal
+90% intervals contained the true value 84% of the time, against 65% without the
+option. For 25 draws from the exact posterior it was also 84%, as so few draws
+cannot locate the ends of a 90% interval well.</p>
+<p>Use it with about 2.5 to 7 realisations per parameter. In that range the
+intervals were on average 12 to 20% wider than those of the exact posterior.
+From 10 per parameter the ordinary update is enough. Below 2.5 the call gives a
+warning of class <code>pesto_small_ensemble_warning</code>, and a parameter that the data do
+not inform can get an interval wider than its prior. The option cannot be
+combined with <code>inflation</code>, <code>localisation</code> or <code>obs_perturbation = "none"</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="correlated-errors">Correlated errors<a class="anchor" aria-label="anchor" href="#correlated-errors"></a></h2>
+
+
+<p><code>obs_sd</code> treats the observation errors as independent. Repeated measurements of
+one plot often have correlated errors, and treating them as independent makes the
+posterior too narrow. <code>obs_cov</code> takes the covariance matrix of the errors instead,
+and <code>phi</code> is then computed with it. PESTO does not estimate the matrix. A
+diagonal matrix gives the same result as <code>obs_sd</code>. A matrix with correlations
+cannot be combined with <code>localisation</code>.</p>
+<p>In 400 simulated crop seasons with 50 realisations and the ordinary update, each
+value was read five times with an error correlation of 0.8. Nominal 90% intervals contained the true
+value 78% of the time with <code>obs_cov</code>, and 59% when the correlation was ignored.
+With a single independent reading of each value they did so 80% of the time. The
+small loss with <code>obs_cov</code> (2 percentage points, standard error 1) may be chance.</p>
+    </div>
+    <div class="section level2">
     <h2 id="multi-fidelity">Multi-fidelity<a class="anchor" aria-label="anchor" href="#multi-fidelity"></a></h2>
 
 
@@ -385,13 +437,17 @@ not positive or has the wrong length, stop the call with an error of class <code
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
-    <p>Chen, Y. &amp; Oliver, D.S. (2013). Levenberg-Marquardt forms of the
+    <p>Buehner, M. (2020). Local ensemble transform Kalman filter with cross
+validation. <em>Monthly Weather Review</em>, 148(6), 2265–2282.</p>
+<p>Chen, Y. &amp; Oliver, D.S. (2013). Levenberg-Marquardt forms of the
 iterative ensemble smoother for efficient history matching and
 uncertainty quantification. <em>Computational Geosciences</em>, 17(4), 689–703.</p>
 <p>Emerick, A.A. &amp; Reynolds, A.C. (2013). Ensemble smoother with multiple
 data assimilation. <em>Computers &amp; Geosciences</em>, 55, 3–15.</p>
 <p>Evensen, G. (2018). Analysis of iterative ensemble smoothers for solving
 inverse problems. <em>Computational Geosciences</em>, 22(3), 885–908.</p>
+<p>Houtekamer, P.L. &amp; Mitchell, H.L. (1998). Data assimilation using an
+ensemble Kalman filter technique. <em>Monthly Weather Review</em>, 126(3), 796–811.</p>
 <p>White, J.T. (2018). A model-independent iterative ensemble smoother for
 efficient history-matching and uncertainty quantification in very high
 dimensions. <em>Environmental Modelling &amp; Software</em>, 109, 191–201.</p>

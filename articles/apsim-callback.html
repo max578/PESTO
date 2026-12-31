@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">PESTO</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.13.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.14.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -566,9 +566,13 @@ destroys the ensemble and reports false confidence.</li>
 </ul>
 <p>A correctly specified <code>obs_sd</code> is the first line of
 defence, and an ensemble of at least 10 realisations per parameter is
-the second. <em>My posterior looks too confident: is the ensemble
-collapsing?</em> shows what covariance inflation and localisation can
-and cannot do when neither is possible.</p>
+the second. When APSIM is too slow for that many, use
+<code>crossfit_folds = 5</code> with 2.5 to 7 realisations per
+parameter. When repeated measurements share an error, give their
+covariance matrix as <code>obs_cov</code> in place of
+<code>obs_sd</code>. <em>My posterior looks too confident: is the
+ensemble collapsing?</em> shows what covariance inflation and
+localisation can and cannot do.</p>
 </div>
 <div class="section level3">
 <h3 id="driving-apsim-through-apsim_callback">Driving APSIM through <code>apsim_callback()</code><a class="anchor" aria-label="anchor" href="#driving-apsim-through-apsim_callback"></a>
@@ -1234,7 +1238,7 @@ or binary is used. Package versions follow.</p>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] PESTO_0.13.0</span></span>
+<span><span class="co">#&gt; [1] PESTO_0.14.0</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
 <span><span class="co">#&gt;  [1] bit_4.6.0           gtable_0.3.6        jsonlite_2.1.0     </span></span>

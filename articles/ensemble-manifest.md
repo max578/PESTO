@@ -104,12 +104,12 @@ fit <- pesto_ies_callback(
 man <- as_manifest(fit, seed = 20260902L, apsim_version = NA_character_)
 man
 #> <pesto_ensemble_manifest> schema 1.2.0
-#>   run_id        : ies_callback_20261229_041343_4308ed0f
+#>   run_id        : ies_callback_20261231_051203_5a163dcb
 #>   method        : ies_callback  (noptmax=8)
 #>   ensemble      : 118 realisations x 3 parameters | 12 observations
 #>   failure rate  : 0.19%
-#>   pesto version : 0.13.0  apsim: NA
-#>   timestamp     : 2026-12-29T04:13:43+0000
+#>   pesto version : 0.14.0  apsim: NA
+#>   timestamp     : 2026-12-31T05:12:03+0000
 #>   data hash     : sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99
 ```
 
@@ -119,13 +119,13 @@ a consumer uses instead of reaching into a list:
 ``` r
 
 man@run_id
-#> [1] "ies_callback_20261229_041343_4308ed0f"
+#> [1] "ies_callback_20261231_051203_5a163dcb"
 man@schema_version
 #> [1] "1.2.0"
 man@data_hash
 #> [1] "sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99"
 man@manifest_hash
-#> [1] "sha256:2a6d0109fb9d31c80c3dfee8498ab298ff7244bf43ce0908796c095018512a91"
+#> [1] "sha256:3d84a00b91ffb9458762259dcd41a448e34d2c252b7c29cc249d34231d671236"
 man@failure_rate
 #> [1] 0.001870907
 head(man@params, 3L)
@@ -147,7 +147,7 @@ head(man@params, 3L)
 | obs_target | the observations the ensemble was conditioned on | 12 values |
 | weights | the observation weights, one over the observation SD | 12 values |
 | data_hash | the integrity check over the numbers | sha256:3ad33533c759af8… |
-| manifest_hash | the integrity check over the names and every other field | sha256:2a6d0109fb9d31c… |
+| manifest_hash | the integrity check over the names and every other field | sha256:3d84a00b91ffb94… |
 
 The manifest slots a downstream consumer reads, and what this run put in
 them. {.table}
@@ -188,9 +188,9 @@ cat(paste(
   collapse = "\n"
 ))
 #> schema_version: 1.2.0
-#> run_id: ies_callback_20261229_041343_4308ed0f
+#> run_id: ies_callback_20261231_051203_5a163dcb
 #> data_hash: sha256:3ad33533c759af8c6571ce076b78d4c6efd36aff1c3899f51cafc44c8c13ba99
-#> manifest_hash: sha256:2a6d0109fb9d31c80c3dfee8498ab298ff7244bf43ce0908796c095018512a91
+#> manifest_hash: sha256:3d84a00b91ffb9458762259dcd41a448e34d2c252b7c29cc249d34231d671236
 #> format: rds
 #> integrity: verifiable
 #> obs_schema: ~
@@ -431,7 +431,7 @@ consume <- function(path, max_failure = 0.05) {
 }
 
 consume(file.path(dir_both, "wagga_2026_run01.yaml"))
-#> [1] "accepted: 118 realisations, run ies_callback_20261229_041343_4308ed0f"
+#> [1] "accepted: 118 realisations, run ies_callback_20261231_051203_5a163dcb"
 consume(file.path(dir_export, "snapshot.yaml"))
 #> [1] "declined: integrity not verifiable"
 consume(file.path(dir_declined, "declined.yaml"))
@@ -541,7 +541,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] PESTO_0.13.0
+#> [1] PESTO_0.14.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] vctrs_0.7.4         cli_3.6.6           knitr_1.53         
