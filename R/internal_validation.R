@@ -310,18 +310,63 @@
 #'
 #' @noRd
 #' @keywords internal
-.warn_small_ensemble <- function(par_mat) {
+.warn_small_ensemble <- function(par_mat, crossfit = FALSE) {
   npar <- sum(.col_sd(par_mat) > 0)
   nreal <- nrow(par_mat)
-  if (nreal < 10 * npar) {
+  per_par <- if (crossfit) 2.5 else 10
+  if (nreal < per_par * npar) {
     .warn_class("pesto_small_ensemble_warning", sprintf(
       paste0("With %d realisations for %d parameters, the posterior ",
-             "spread is likely to be too narrow. Use at least %d (10 per ",
-             "parameter). See \"Ensemble size\" in ?pesto_ies_callback."),
-      nreal, npar, 10L * npar
+             "spread is likely to be %s. Use at least %d (%g per ",
+             "parameter). See \"%s\" in ?pesto_ies_callback."),
+      nreal, npar, if (crossfit) "unreliable" else "too narrow",
+      as.integer(ceiling(per_par * npar)), per_par,
+      if (crossfit) "Small ensembles" else "Ensemble size"
     ))
   }
   invisible(TRUE)
+}
+
+# The cross-fitted update estimates each fold's gain from the other folds, so
+# these must hold at least two realisations.
+.check_crossfit <- function(folds, nreal, obs_perturbation, inflation,
+                            localisation) {
+  if (is.null(folds)) return(NULL)
+  if (length(folds) != 1L || !.is_count(folds) || folds < 2 || folds > nreal) {
+    .stop_input(sprintf(
+      paste0("`crossfit_folds` must be a whole number from 2 to the number of ",
+             "realisations (%d)."), nreal
+    ))
+  }
+  folds <- as.integer(folds)
+  if (!.enough_members(nreal, folds)) {
+    .stop_input(sprintf(
+      paste0("%d realisations are too few for `crossfit_folds = %d`: at least ",
+             "2 must remain outside every fold."), nreal, folds
+    ))
+  }
+  clash <- c("`inflation`"[!is.null(inflation) && inflation$method != "none"],
+             "`localisation`"[!is.null(localisation) &&
+                                localisation$method != "none"],
+             "`obs_perturbation = \"none\"`"[obs_perturbation == "none"])
+  if (length(clash) > 0L) {
+    .stop_input(sprintf("`crossfit_folds` cannot be combined with %s.",
+                        paste(clash, collapse = " or ")))
+  }
+  folds
+}
+
+# Can `n` realisations be updated? Failed runs can leave fewer than folds, and
+# then each realisation is a fold of its own.
+.enough_members <- function(n, folds = NULL) {
+  if (is.null(folds)) return(n >= 2L)
+  n >= 3L && n - ceiling(n / min(folds, n)) >= 2L
+}
+
+# Random folds whose sizes differ by at most one, or NULL.
+.draw_folds <- function(n, folds) {
+  if (is.null(folds)) return(NULL)
+  sample(rep_len(seq_len(min(folds, n)), n))
 }
 
 #' Warn when a cheaper fidelity level is assimilated
@@ -364,4 +409,37 @@
     )
   }
   invisible(TRUE)
+}
+
+# An error covariance in the order of `obs`: square, finite, symmetric and
+# positive definite.
+.check_obs_cov <- function(obs_cov, nobs, obs_names) {
+  if (!is.matrix(obs_cov) || !is.numeric(obs_cov) ||
+        any(dim(obs_cov) != nobs) || !all(is.finite(obs_cov))) {
+    .stop_input(sprintf(
+      "`obs_cov` must be a %d x %d matrix of finite numbers.", nobs, nobs
+    ))
+  }
+  labels <- colnames(obs_cov)
+  if (!is.null(rownames(obs_cov)) && !is.null(labels) &&
+        !identical(rownames(obs_cov), labels)) {
+    .stop_input("The row and column names of `obs_cov` must be the same.")
+  }
+  if (.usable_names(labels) && .usable_names(obs_names) &&
+        !identical(labels, obs_names)) {
+    if (setequal(labels, obs_names)) {
+      i <- match(obs_names, labels)
+      obs_cov <- obs_cov[i, i, drop = FALSE]
+    } else {
+      .warn_obs_names("`obs_cov`", labels, obs_names)
+    }
+  }
+  obs_cov <- unname(obs_cov)
+  if (!isSymmetric(obs_cov)) .stop_input("`obs_cov` must be symmetric.")
+  if (inherits(try(chol(obs_cov), silent = TRUE), "try-error")) {
+    .stop_input(paste0("`obs_cov` must be positive definite. Every variance ",
+                       "must be above zero and no error may be an exact ",
+                       "linear combination of others."))
+  }
+  obs_cov
 }

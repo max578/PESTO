@@ -136,8 +136,12 @@ test_that("write_pst() changes only what was changed", {
   one <- pst
   one$observations$weight[1] <- 1 / 3
   after <- .written(one)
-  expect_identical(after[after != before], c("h1 13 0.33333333333333331 og",
-                                             "h2 6 0.333333333333 og"))
+  # Platforms may write the last digits differently, so weights are compared as
+  # numbers and the rest as text.
+  changed <- do.call(rbind, strsplit(after[after != before], " +"))
+  expect_identical(changed[, -3L], cbind(c("h1", "h2"), c("13", "6"), "og"))
+  expect_equal(as.numeric(changed[, 3L]), c(1 / 3, 0.333333333333),
+               tolerance = 1e-15)
 
   # A new observation changes the count too; tied parameters stay.
   two <- pst

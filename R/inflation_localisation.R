@@ -376,6 +376,9 @@ print.pesto_localisation <- function(x, ...) {
 # per-realisation phi, and a diagnostics list (spread-ESS + inflation +
 # localisation).
 #
+# `folds` gives a fold number to each realisation for the cross-fitted update, or
+# is NULL. A fold is then updated with the gain of the realisations outside it.
+#
 # Each realisation assimilates its own perturbed data d_j = d + e_j, which is
 # what makes the updated ensemble a posterior sample rather than a cloud
 # around the maximum-likelihood fit (see R/obs_perturbation.R). The reported
@@ -386,7 +389,7 @@ print.pesto_localisation <- function(x, ...) {
 .ies_apply_update <- function(par_ok, obs_ok, obs_vec, weights, parcov_inv,
                               prior_mean, lambda, eigthresh, use_approx, iter,
                               inflation = NULL, localisation = NULL,
-                              obs_noise = NULL) {
+                              obs_noise = NULL, folds = NULL) {
   nreal_ok <- nrow(par_ok)
   npar     <- ncol(par_ok)
   nobs     <- ncol(obs_ok)
@@ -407,7 +410,22 @@ print.pesto_localisation <- function(x, ...) {
   loc_thresh <- if (is.null(loc_block)) NA_real_ else loc_block$threshold
   loc_frac   <- if (is.null(loc_block)) NA_real_ else loc_block$frac_active
 
-  if (!is.null(loc_block)) {
+  if (!is.null(folds)) {
+    upgrade <- matrix(0.0, nrow = nreal_ok, ncol = npar)
+    for (f in unique(folds)) {
+      held <- folds == f
+      rest_par <- par_diff[, !held, drop = FALSE]
+      rest_obs <- obs_diff[, !held, drop = FALSE]
+      upgrade[held, ] <- .ensemble_solution_held_out(
+        par_diff  = rest_par - rowMeans(rest_par),
+        obs_diff  = rest_obs - rowMeans(rest_obs),
+        obs_resid = obs_resid[, held, drop = FALSE],
+        weights   = weights,
+        cur_lam   = lambda,
+        eigthresh = eigthresh
+      )
+    }
+  } else if (!is.null(loc_block)) {
     upgrade <- ensemble_solution_localised(
       par_diff  = par_diff,
       obs_diff  = obs_diff,

@@ -22,7 +22,9 @@ pesto_ies_callback(
   phi_tol = NULL,
   obs_perturbation = c("mda", "none"),
   mda_alpha = NULL,
-  seed = NULL
+  seed = NULL,
+  crossfit_folds = NULL,
+  obs_cov = NULL
 )
 }
 \arguments{
@@ -50,7 +52,8 @@ the posterior would be too narrow.}
 values are refused; leave out an observation that was not made.}
 
 \item{obs_sd}{Numeric scalar or vector of length \code{nobs}. Observation
-standard deviation(s); the IES weights are \code{1/obs_sd}.}
+standard deviation(s); the IES weights are \code{1/obs_sd}. Leave it out when
+you give \code{obs_cov}.}
 
 \item{noptmax}{Integer. Number of IES iterations (default 4).}
 
@@ -129,6 +132,14 @@ direct \code{set.seed()} would) and the value is recorded on the result, from
 where \code{\link[=as_manifest]{as_manifest()}} carries it into the manifest's \code{seed} slot. \code{NULL}
 (default) draws the observation noise from the session stream and records
 \code{NA}; reproducibility is then the caller's own \code{set.seed()}.}
+
+\item{crossfit_folds}{Integer or \code{NULL}. The number of folds of the
+cross-fitted update, for example 5. \code{NULL} (default) uses the ordinary
+update. See \emph{Small ensembles}.}
+
+\item{obs_cov}{Covariance matrix of the observation errors (\verb{nobs x nobs}), or
+\code{NULL} (default). Give it in place of \code{obs_sd} when errors are correlated.
+See \emph{Correlated errors}.}
 }
 \value{
 A list of class \code{c("pesto_ies_callback_result", "pesto_ies_result")}
@@ -146,7 +157,8 @@ that fails at this last step is a row of \code{NA}.}
 \code{scheme} (\code{"mda"} or \code{"none"}), the realised ES-MDA inflation
 schedule \code{alpha}, the run \code{seed} (\code{NA} when none was supplied), and
 \code{obs_noise} -- the \verb{nobs x nreal} noise ensemble of the final
-assimilation step (\code{NULL} under \code{"none"}).}
+assimilation step (\code{NULL} under \code{"none"}). It also has \code{crossfit_folds}
+when that was given, and \code{obs_cov} when it has correlations.}
 \item{iterations}{List of per-iteration metadata: \code{lambda},
 \code{mda_alpha}, \code{mean_phi},
 \code{n_failures}, and the dispersion diagnostics \code{spread_ess} /
@@ -248,6 +260,43 @@ spread is not usable: 100 parameters and 50 realisations gave coverage
 between 14 and 57\%.
 }
 
+\section{Small ensembles}{
+
+With few realisations the ordinary update makes the posterior too narrow, because
+each realisation helps to estimate its own correction. \code{crossfit_folds = 5}
+splits the realisations into five random folds at each iteration, and corrects
+each fold with an estimate from the other four (Houtekamer and Mitchell 1998;
+Buehner 2020). It needs no extra model runs.
+
+In 999 simulated crop seasons with 7 parameters and 25 realisations, nominal
+90\% intervals contained the true value 84\% of the time, against 65\% without the
+option. For 25 draws from the exact posterior it was also 84\%, as so few draws
+cannot locate the ends of a 90\% interval well.
+
+Use it with about 2.5 to 7 realisations per parameter. In that range the
+intervals were on average 12 to 20\% wider than those of the exact posterior.
+From 10 per parameter the ordinary update is enough. Below 2.5 the call gives a
+warning of class \code{pesto_small_ensemble_warning}, and a parameter that the data do
+not inform can get an interval wider than its prior. The option cannot be
+combined with \code{inflation}, \code{localisation} or \code{obs_perturbation = "none"}.
+}
+
+\section{Correlated errors}{
+
+\code{obs_sd} treats the observation errors as independent. Repeated measurements of
+one plot often have correlated errors, and treating them as independent makes the
+posterior too narrow. \code{obs_cov} takes the covariance matrix of the errors instead,
+and \code{phi} is then computed with it. PESTO does not estimate the matrix. A
+diagonal matrix gives the same result as \code{obs_sd}. A matrix with correlations
+cannot be combined with \code{localisation}.
+
+In 400 simulated crop seasons with 50 realisations and the ordinary update, each
+value was read five times with an error correlation of 0.8. Nominal 90\% intervals contained the true
+value 78\% of the time with \code{obs_cov}, and 59\% when the correlation was ignored.
+With a single independent reading of each value they did so 80\% of the time. The
+small loss with \code{obs_cov} (2 percentage points, standard error 1) may be chance.
+}
+
 \section{Multi-fidelity}{
 
 When \code{forward_model} is a \code{\link[=pesto_multifidelity_model]{pesto_multifidelity_model()}}, \code{fidelity_schedule}
@@ -297,6 +346,9 @@ fit <- pesto_ies_callback(
 colMeans(as.matrix(fit$par_ensemble[, -1]))  # should approach theta_true
 }
 \references{
+Buehner, M. (2020). Local ensemble transform Kalman filter with cross
+validation. \emph{Monthly Weather Review}, 148(6), 2265--2282.
+
 Chen, Y. & Oliver, D.S. (2013). Levenberg-Marquardt forms of the
 iterative ensemble smoother for efficient history matching and
 uncertainty quantification. \emph{Computational Geosciences}, 17(4), 689--703.
@@ -306,6 +358,9 @@ data assimilation. \emph{Computers & Geosciences}, 55, 3--15.
 
 Evensen, G. (2018). Analysis of iterative ensemble smoothers for solving
 inverse problems. \emph{Computational Geosciences}, 22(3), 885--908.
+
+Houtekamer, P.L. & Mitchell, H.L. (1998). Data assimilation using an
+ensemble Kalman filter technique. \emph{Monthly Weather Review}, 126(3), 796--811.
 
 White, J.T. (2018). A model-independent iterative ensemble smoother for
 efficient history-matching and uncertainty quantification in very high

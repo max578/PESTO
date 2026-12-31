@@ -1,7 +1,7 @@
 # cran-comments.md
 
 PESTO has not been submitted to CRAN. This file records the state of the checks
-at version 0.13.0.
+at version 0.14.0.
 
 ## Test environments
 

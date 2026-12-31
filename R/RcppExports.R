@@ -197,6 +197,10 @@ ensemble_solution <- function(par_diff, obs_diff, obs_resid, par_resid, weights,
     .Call(`_PESTO_ensemble_solution`, par_diff, obs_diff, obs_resid, par_resid, weights, parcov_inv, Am, cur_lam, eigthresh, use_approx, use_prior_scaling, iter, reg_factor)
 }
 
+.ensemble_solution_held_out <- function(par_diff, obs_diff, obs_resid, weights, cur_lam, eigthresh) {
+    .Call(`_PESTO_ensemble_solution_held_out`, par_diff, obs_diff, obs_resid, weights, cur_lam, eigthresh)
+}
+
 #' Ensemble Solution Kernel (MDA / Evensen form)
 #'
 #' Implements the Multiple Data Assimilation (MDA) update from
